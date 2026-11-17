@@ -1,0 +1,60 @@
+# Dependencies
+node_modules/
+package-lock.json.bak
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native builds & Pods
+Pods/
+ios/Pods/
+build/
+ios/build/
+DerivedData/
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+xcuserdata/
+*.xcuserstate
+project.xcworkspace/
+.xcode.env.local
+
+# Android
+.gradle/
+android/.gradle/
+android/build/
+android/app/build/
+local.properties
+*.iml
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Metro & Logs
+.metro-health-check*
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Environment files
+.env
+.env*.local
+
+# System & IDE
+.DS_Store
+.idea/
+.vscode/
+simulator_screenshot.png
+*.db
+*.db.bak

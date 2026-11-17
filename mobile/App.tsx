@@ -1,0 +1,4479 @@
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  SafeAreaView,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  FlatList,
+  Modal,
+  StyleSheet,
+  StatusBar,
+  KeyboardAvoidingView,
+  Platform,
+  LogBox,
+  Image,
+  Alert,
+  ActivityIndicator,
+  Switch,
+} from 'react-native';
+import { io, Socket } from 'socket.io-client';
+import { Product, UpiAccount, Order, PaymentLog } from './src/types';
+import { SupabaseData } from './src/services/supabaseData';
+
+LogBox.ignoreAllLogs(true);
+import { Colors } from './src/theme/colors';
+import {
+  HomeIcon,
+  CheckIcon,
+  IsometricCubeIcon,
+  ReceiptIcon,
+  ChartBarIcon,
+  UserIcon,
+  UsersIcon,
+  BellIcon,
+  SearchIcon,
+  RefreshIcon,
+  PlusIcon,
+  CloseIcon,
+  ShoppingBagIcon,
+  CheckCircleIcon,
+  ShieldCheckIcon,
+  QrCodeIcon,
+  ZapIcon,
+  ClockIcon,
+  TrashIcon,
+  SettingsIcon,
+  StoreIcon,
+  EditIcon,
+  CameraIcon,
+  PowerIcon,
+  UserCheckIcon,
+  UserXIcon,
+  VolumeIcon,
+  PrinterIcon,
+  SmartphoneIcon,
+  DatabaseIcon,
+  ChevronRightIcon,
+} from './src/components/Icons';
+import { CustomSpinner } from './src/components/CustomSpinner';
+import { ProductSkeletonGrid } from './src/components/SkeletonLoader';
+import { ToastNotification, ToastConfig } from './src/components/ToastNotification';
+import { ProductCard } from './src/components/ProductCard';
+import { CartBottomBar } from './src/components/CartBottomBar';
+import { CartSheetModal } from './src/components/CartSheetModal';
+import { ManualQuantityModal } from './src/components/ManualQuantityModal';
+import { CheckoutModal } from './src/components/CheckoutModal';
+import { DynamicQrSheet } from './src/components/DynamicQrSheet';
+import { HoldOrdersView } from './src/components/HoldOrdersView';
+import { AnalyzerView } from './src/components/AnalyzerView';
+import { InventoryView } from './src/components/InventoryView';
+import { UpiManagementView } from './src/components/UpiManagementView';
+import { SimulatorView } from './src/components/SimulatorView';
+import { AuthScreen } from './src/components/AuthScreen';
+import { SplashScreen } from './src/components/SplashScreen';
+import { EditOrganizationModal } from './src/components/EditOrganizationModal';
+import { EditUserModal } from './src/components/EditUserModal';
+import { SupabaseAuth, UserProfile, TeamMember } from './src/services/supabaseAuth';
+import { supabase } from './src/services/supabase';
+import { ImageService } from './src/services/imageService';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const MAX_STOCK_STORAGE_KEY = '@udan_product_max_stock_v1';
+
+async function getMaxStockMap(): Promise<Record<string, number>> {
+  try {
+    const raw = await AsyncStorage.getItem(MAX_STOCK_STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {
+    console.error('Failed to load max stock map', e);
+  }
+  return {};
+}
+
+async function saveMaxStockMap(map: Record<string, number>) {
+  try {
+    await AsyncStorage.setItem(MAX_STOCK_STORAGE_KEY, JSON.stringify(map));
+  } catch (e) {
+    console.error('Failed to save max stock map', e);
+  }
+}
+
+export default function App() {
+  // Navigation: HOME | POS | REPORTS | PROFILE | SETTINGS
+  const [activeTab, setActiveTab] = useState<'HOME' | 'POS' | 'REPORTS' | 'PROFILE' | 'SETTINGS'>('HOME');
+
+  // Auth & Org State
+  const [isCheckingSession, setIsCheckingSession] = useState<boolean>(true);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [user, setUser] = useState<any>(null);
+  const [organization, setOrganization] = useState<any>(null);
+  const isGstStore = Boolean(organization?.gstNumber && organization.gstNumber !== 'Not Registered');
+  const [activeUserRole, setActiveUserRole] = useState<'OWNER' | 'CASHIER'>('OWNER');
+  const [authModalVisible, setAuthModalVisible] = useState<boolean>(true);
+  const [editOrgModalVisible, setEditOrgModalVisible] = useState<boolean>(false);
+
+  // Floating Toast Notification
+  const [toast, setToast] = useState<ToastConfig | null>(null);
+
+  // WebSocket
+  const socketRef = useRef<Socket | null>(null);
+  const [socketConnected, setSocketConnected] = useState<boolean>(false);
+
+  // Backend Data
+  const [products, setProducts] = useState<Product[]>([]);
+  const [upiAccounts, setUpiAccounts] = useState<UpiAccount[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [paymentLogs, setPaymentLogs] = useState<PaymentLog[]>([]);
+
+  // Filtering & Search in POS Catalog
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+
+  // POS Cart State
+  const [cart, setCart] = useState<{ product: Product; quantity: number }[]>([]);
+  const [discount, setDiscount] = useState<string>('0');
+  const [discountType, setDiscountType] = useState<'FIXED' | 'PERCENT'>('PERCENT');
+
+  // Sheets & Modals
+  const posFlatListRef = useRef<FlatList<Product> | null>(null);
+  const [manualQtyProduct, setManualQtyProduct] = useState<{ product: Product; quantity: number } | null>(null);
+  const [cartSheetVisible, setCartSheetVisible] = useState<boolean>(false);
+  const [checkoutModalVisible, setCheckoutModalVisible] = useState<boolean>(false);
+  const [qrSheetVisible, setQrSheetVisible] = useState<boolean>(false);
+  const [paymentMode, setPaymentMode] = useState<'CASH' | 'UPI'>('UPI');
+  const [selectedUpiId, setSelectedUpiId] = useState<string>('');
+  const [currentOrder, setCurrentOrder] = useState<Order | null>(null);
+  const [qrCodeData, setQrCodeData] = useState<string | null>(null);
+  const [isProcessingOrder, setIsProcessingOrder] = useState<boolean>(false);
+
+  // Notifications Drawer Modal
+  const [notificationModalVisible, setNotificationModalVisible] = useState<boolean>(false);
+
+  // FAB Quick Action Sheet Modal
+  const [fabMenuVisible, setFabMenuVisible] = useState<boolean>(false);
+
+  // Management Modals (Products, Restock, UPI)
+  const [newProductModalVisible, setNewProductModalVisible] = useState<boolean>(false);
+  const [newProdName, setNewProdName] = useState<string>('');
+  const [newProdSku, setNewProdSku] = useState<string>('');
+  const [newProdPrice, setNewProdPrice] = useState<string>('');
+  const [newProdCost, setNewProdCost] = useState<string>('');
+  const [newProdStock, setNewProdStock] = useState<string>('20');
+  const [newProdTax, setNewProdTax] = useState<string>('5');
+  const [newProdCategory, setNewProdCategory] = useState<string>('Grocery');
+
+  const [restockModalVisible, setRestockModalVisible] = useState<boolean>(false);
+  const [selectedProductToRestock, setSelectedProductToRestock] = useState<Product | null>(null);
+  const [restockQty, setRestockQty] = useState<string>('15');
+
+  const [addUpiModalVisible, setAddUpiModalVisible] = useState<boolean>(false);
+  const [newUpiId, setNewUpiId] = useState<string>('');
+  const [newUpiBank, setNewUpiBank] = useState<string>('HDFC Bank');
+
+  // Edit Stock State
+  const [editStockModalVisible, setEditStockModalVisible] = useState<boolean>(false);
+  const [selectedProductToEdit, setSelectedProductToEdit] = useState<Product | null>(null);
+  const [editStockQty, setEditStockQty] = useState<string>('');
+  const [editStockLowThreshold, setEditStockLowThreshold] = useState<string>('5');
+  const [editStockSellingPrice, setEditStockSellingPrice] = useState<string>('');
+  const [editStockCostPrice, setEditStockCostPrice] = useState<string>('');
+  const [editStockSku, setEditStockSku] = useState<string>('');
+  const [editStockMaxCapacity, setEditStockMaxCapacity] = useState<string>('');
+  const [deleteProductModalVisible, setDeleteProductModalVisible] = useState<boolean>(false);
+  const [productToDelete, setProductToDelete] = useState<Product | null>(null);
+
+  // Edit & Delete UPI State
+  const [editUpiModalVisible, setEditUpiModalVisible] = useState<boolean>(false);
+  const [selectedUpiToEdit, setSelectedUpiToEdit] = useState<UpiAccount | null>(null);
+  const [editUpiId, setEditUpiId] = useState<string>('');
+  const [editUpiBank, setEditUpiBank] = useState<string>('HDFC Bank');
+  const [editUpiPayee, setEditUpiPayee] = useState<string>('');
+  const [editUpiDailyCap, setEditUpiDailyCap] = useState<string>('50000');
+  const [editUpiIsDefault, setEditUpiIsDefault] = useState<boolean>(false);
+
+  const [deleteUpiModalVisible, setDeleteUpiModalVisible] = useState<boolean>(false);
+  const [upiToDelete, setUpiToDelete] = useState<{ id: string; vpa: string } | null>(null);
+
+  // Simulator Test Bench Inputs
+  const [simAmount, setSimAmount] = useState<string>('616');
+  const [simUtr, setSimUtr] = useState<string>('');
+
+  // Team & Staff Management
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([
+    { id: 'staff-demo-1', name: 'Rohan Verma', email: 'rohan.cashier@udan.store', role: 'CASHIER' }
+  ]);
+  const [addUserModalVisible, setAddUserModalVisible] = useState<boolean>(false);
+  const [newMemberName, setNewMemberName] = useState<string>('');
+  const [newMemberEmail, setNewMemberEmail] = useState<string>('');
+  const [newMemberRole, setNewMemberRole] = useState<'CASHIER' | 'ADMIN'>('CASHIER');
+  const [newMemberPassword, setNewMemberPassword] = useState<string>('UdanPass2026!');
+  const [isAddingUser, setIsAddingUser] = useState<boolean>(false);
+  const [addUserError, setAddUserError] = useState<string | null>(null);
+
+  // Edit Staff Member State
+  const [editUserModalVisible, setEditUserModalVisible] = useState<boolean>(false);
+  const [selectedMemberToEdit, setSelectedMemberToEdit] = useState<TeamMember | null>(null);
+  const [isEditingOwner, setIsEditingOwner] = useState<boolean>(false);
+
+  // Dedicated App Settings & Terminal Preferences
+  const [soundAlertsEnabled, setSoundAlertsEnabled] = useState<boolean>(true);
+  const [hapticFeedbackEnabled, setHapticFeedbackEnabled] = useState<boolean>(true);
+  const [fastCheckoutEnabled, setFastCheckoutEnabled] = useState<boolean>(false);
+  const [autoPrintReceipt, setAutoPrintReceipt] = useState<boolean>(false);
+  const [askCustomerMobile, setAskCustomerMobile] = useState<boolean>(true);
+  const [receiptPaperWidth, setReceiptPaperWidth] = useState<'58mm' | '80mm'>('80mm');
+  const [offlineSyncEnabled, setOfflineSyncEnabled] = useState<boolean>(true);
+
+  useEffect(() => {
+    async function loadStoredAppSettings() {
+      try {
+        const stored = await AsyncStorage.getItem('@udan_app_settings');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed.soundAlerts !== undefined) setSoundAlertsEnabled(parsed.soundAlerts);
+          if (parsed.hapticFeedback !== undefined) setHapticFeedbackEnabled(parsed.hapticFeedback);
+          if (parsed.fastCheckout !== undefined) setFastCheckoutEnabled(parsed.fastCheckout);
+          if (parsed.autoPrintReceipt !== undefined) setAutoPrintReceipt(parsed.autoPrintReceipt);
+          if (parsed.askCustomerMobile !== undefined) setAskCustomerMobile(parsed.askCustomerMobile);
+          if (parsed.receiptPaperWidth) setReceiptPaperWidth(parsed.receiptPaperWidth);
+          if (parsed.offlineSync !== undefined) setOfflineSyncEnabled(parsed.offlineSync);
+        }
+      } catch {}
+    }
+    loadStoredAppSettings();
+  }, []);
+
+  const updateAppSetting = async (key: string, value: any) => {
+    try {
+      const stored = await AsyncStorage.getItem('@udan_app_settings');
+      const current = stored ? JSON.parse(stored) : {};
+      current[key] = value;
+      await AsyncStorage.setItem('@udan_app_settings', JSON.stringify(current));
+    } catch {}
+  };
+
+  // Session verification triggered directly on Splash Screen
+  const handleSessionCheckResult = async (profile: UserProfile | null) => {
+    if (profile) {
+      await handleAuthSuccess(profile);
+      setActiveTab('HOME');
+      setIsAuthenticated(true);
+    } else {
+      setIsAuthenticated(false);
+    }
+    setIsCheckingSession(false);
+  };
+
+  const handleAuthSuccess = async (profile: UserProfile) => {
+    setUser({
+      id: profile.id,
+      name: profile.name,
+      email: profile.email,
+      role: profile.role,
+      phone: profile.phone,
+      avatarUrl: profile.profileImage,
+    });
+    setOrganization({
+      id: profile.orgId,
+      name: profile.orgName || 'udan',
+      phone: profile.phone,
+      gstNumber: profile.gstNumber || undefined,
+      address: profile.address || undefined,
+      currency: 'INR',
+      orgImage: profile.orgImage,
+    });
+    setActiveUserRole(profile.role === 'ADMIN' ? 'OWNER' : 'CASHIER');
+    setIsAuthenticated(true);
+    setAuthModalVisible(false);
+
+    showToast({
+      id: Date.now().toString(),
+      type: 'SUCCESS',
+      title: `Welcome, ${profile.name}`,
+      message: `Terminal connected to ${profile.orgName} (${profile.role})`,
+    });
+
+    await refreshAllData(profile.orgId);
+  };
+
+  const handleSaveOrganization = async (updates: {
+    name: string;
+    hasGst: boolean;
+    gstNumber: string | null;
+    address?: string;
+    phone?: string;
+    orgImage?: string | null;
+  }) => {
+    const orgId = organization?.id || user?.id;
+    if (!orgId) return;
+    try {
+      const targetGst = updates.hasGst && updates.gstNumber ? updates.gstNumber.trim().toUpperCase() : 'Not Registered';
+      const updated = await SupabaseData.updateOrganization(orgId, {
+        name: updates.name,
+        gstNumber: targetGst,
+        address: updates.address,
+        phone: updates.phone,
+      });
+
+      if (updates.orgImage !== undefined) {
+        await ImageService.saveOrgImage(orgId, updates.orgImage);
+        await ImageService.syncToSupabase({ orgImage: updates.orgImage });
+      }
+
+      setOrganization((prev: any) => ({
+        ...prev,
+        id: orgId,
+        name: updated.name,
+        gstNumber: targetGst !== 'Not Registered' ? targetGst : undefined,
+        address: updated.address,
+        phone: updated.phone,
+        orgImage: updates.orgImage !== undefined ? updates.orgImage : prev?.orgImage,
+      }));
+
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Store Details Saved',
+        message: 'Organization details and picture saved.',
+      });
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Save Failed',
+        message: err.message || 'Could not update organization.',
+      });
+    }
+  };
+
+  const handlePickProfileImage = async () => {
+    if (!user?.id) return;
+    const uri = await ImageService.pickImage();
+    if (uri) {
+      await ImageService.saveProfileAvatar(user.id, uri);
+      await ImageService.syncToSupabase({ profileImage: uri });
+      setUser((prev: any) => ({ ...prev, avatarUrl: uri }));
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Profile Picture Updated',
+        message: 'Your profile picture has been updated.',
+      });
+    }
+  };
+
+  const handleRemoveProfileImage = async () => {
+    if (!user?.id) return;
+    await ImageService.saveProfileAvatar(user.id, null);
+    await ImageService.syncToSupabase({ profileImage: null });
+    setUser((prev: any) => ({ ...prev, avatarUrl: undefined }));
+    showToast({
+      id: Date.now().toString(),
+      type: 'INFO',
+      title: 'Profile Picture Removed',
+      message: 'Default user initials avatar restored.',
+    });
+  };
+
+  const handleLogout = async () => {
+    try {
+      await SupabaseAuth.signOut();
+      await AsyncStorage.clear();
+      setIsAuthenticated(false);
+      setUser(null);
+      setOrganization(null);
+      setCart([]);
+      setOrders([]);
+      setProducts([]);
+      setUpiAccounts([]);
+      setPaymentLogs([]);
+      setAuthModalVisible(true);
+      showToast({
+        id: Date.now().toString(),
+        type: 'INFO',
+        title: 'Logged Out',
+        message: 'Supabase session and local cache cleared.',
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // Realtime subscription via Supabase
+  useEffect(() => {
+    if (!isAuthenticated || !organization) return;
+
+    const channel = supabase
+      .channel('udan-pos-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'orders' },
+        (payload: any) => {
+          loadOrders(organization.id);
+          if (payload.new && payload.new.payment_status === 'PAID') {
+            if (currentOrder && currentOrder.id === payload.new.id) {
+              setQrSheetVisible(false);
+              setCurrentOrder(null);
+              setQrCodeData(null);
+            }
+            showToast({
+              id: Date.now().toString(),
+              type: 'SUCCESS',
+              title: 'Payment Received',
+              message: `Order #${payload.new.order_number} marked PAID in Supabase!`,
+            });
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'products' },
+        () => {
+          loadProducts(organization.id);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'upi_accounts' },
+        () => {
+          loadUpiAccounts(organization.id);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'payment_logs' },
+        (payload: any) => {
+          loadPaymentLogs(organization.id);
+          if (payload.new) {
+            showToast({
+              id: Date.now().toString(),
+              type: 'INFO',
+              title: 'Bank Payment Logged',
+              message: `Incoming ₹${payload.new.amount} received via ${payload.new.source || 'UPI'}.`,
+            });
+          }
+        }
+      )
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          setSocketConnected(true);
+        }
+      });
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [isAuthenticated, organization, currentOrder]);
+
+  function showToast(config: ToastConfig) {
+    setToast(config);
+  }
+
+  async function refreshAllData(orgId?: string) {
+    const targetOrgId = orgId || organization?.id;
+    await Promise.all([
+      loadProducts(targetOrgId),
+      loadUpiAccounts(targetOrgId),
+      loadOrders(targetOrgId),
+      loadPaymentLogs(targetOrgId),
+      loadTeamMembers(targetOrgId),
+    ]);
+  }
+
+  async function loadProducts(orgId?: string) {
+    try {
+      const targetOrg = orgId || organization?.id;
+      const list = await SupabaseData.getProducts(targetOrg);
+      const maxMap = await getMaxStockMap();
+      let hasUpdates = false;
+
+      const enriched: Product[] = list.map((p) => {
+        const storedMax = maxMap[p.id];
+        let resolvedMax = storedMax !== undefined && storedMax > 0 ? storedMax : p.currentStock;
+        if (p.currentStock > resolvedMax) {
+          resolvedMax = p.currentStock;
+          maxMap[p.id] = resolvedMax;
+          hasUpdates = true;
+        } else if (storedMax === undefined && p.currentStock > 0) {
+          maxMap[p.id] = p.currentStock;
+          hasUpdates = true;
+        }
+
+        return {
+          ...p,
+          maxStock: Math.max(resolvedMax, 20),
+        };
+      });
+
+      if (hasUpdates) {
+        await saveMaxStockMap(maxMap);
+      }
+
+      setProducts(enriched);
+      setCart((prev) =>
+        prev
+          .map((c) => {
+            const fresh = enriched.find((p: Product) => p.id === c.product.id);
+            return fresh ? { ...c, product: fresh } : null;
+          })
+          .filter(Boolean) as { product: Product; quantity: number }[]
+      );
+    } catch (err) {
+      console.log('Failed to load products from Supabase', err);
+    }
+  }
+
+  async function loadUpiAccounts(orgId?: string) {
+    try {
+      const targetOrg = orgId || organization?.id;
+      const accounts = await SupabaseData.getUpiAccounts(targetOrg);
+      setUpiAccounts(accounts);
+      if (accounts.length > 0 && !selectedUpiId) {
+        const defaultAcc = accounts.find((a) => a.isDefault) || accounts[0];
+        setSelectedUpiId(defaultAcc.id);
+      }
+    } catch (err) {
+      console.log('Failed to load UPI accounts from Supabase', err);
+    }
+  }
+
+  async function loadOrders(orgId?: string) {
+    try {
+      const targetOrg = orgId || organization?.id;
+      const ordersList = await SupabaseData.getOrders(targetOrg);
+      setOrders(ordersList);
+    } catch (err) {
+      console.log('Failed to load orders from Supabase', err);
+    }
+  }
+
+  async function loadPaymentLogs(orgId?: string) {
+    try {
+      const targetOrg = orgId || organization?.id;
+      const logs = await SupabaseData.getPaymentLogs(targetOrg);
+      setPaymentLogs(logs);
+    } catch (err) {
+      console.log('Failed to load payment logs from Supabase', err);
+    }
+  }
+
+  async function loadTeamMembers(orgId?: string) {
+    try {
+      const targetOrg = orgId || organization?.id;
+      if (!targetOrg) return;
+      const members = await SupabaseData.getTeamMembers(targetOrg);
+      setTeamMembers(members);
+    } catch (err) {
+      console.log('Failed to load team members from Supabase', err);
+    }
+  }
+
+  const handleAddUserSubmit = async () => {
+    setAddUserError(null);
+    if (!newMemberName.trim()) {
+      setAddUserError('Please enter full name.');
+      return;
+    }
+    if (!newMemberEmail.trim() || !newMemberEmail.includes('@') || !newMemberEmail.includes('.')) {
+      setAddUserError('Please enter a valid work email address.');
+      return;
+    }
+    if (newMemberPassword.trim().length < 6) {
+      setAddUserError('Password must be at least 6 characters.');
+      return;
+    }
+
+    const orgId = organization?.id || user?.id || 'cb64a099-71de-4be8-b809-09d93605ca05';
+    const newMember: TeamMember = {
+      id: '',
+      name: newMemberName.trim(),
+      email: newMemberEmail.trim().toLowerCase(),
+      role: newMemberRole,
+      basePassword: newMemberPassword.trim() || 'UdanPass2026!',
+    };
+
+    setIsAddingUser(true);
+    try {
+      const updated = await SupabaseData.addTeamMember(orgId, newMember, organization?.name);
+      setTeamMembers(updated);
+      setAddUserModalVisible(false);
+      setNewMemberName('');
+      setNewMemberEmail('');
+      setNewMemberRole('CASHIER');
+      setNewMemberPassword('UdanPass2026!');
+      setAddUserError(null);
+
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Staff Member Added',
+        message: `${newMember.name} registered as ${newMemberRole}.`,
+      });
+    } catch (e: any) {
+      console.warn('handleAddUserSubmit error:', e);
+      setAddUserError(e?.message || 'Could not save member to Supabase.');
+    } finally {
+      setIsAddingUser(false);
+    }
+  };
+
+  const handleRemoveTeamMember = (member: TeamMember) => {
+    Alert.alert(
+      'Remove Staff Member',
+      `Revoke retail terminal access for ${member.name} (${member.email})?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            const orgId = organization?.id || user?.id || 'cb64a099-71de-4be8-b809-09d93605ca05';
+            const updated = await SupabaseData.removeTeamMember(orgId, member.id);
+            setTeamMembers(updated);
+            showToast({
+              id: Date.now().toString(),
+              type: 'SUCCESS',
+              title: 'Access Revoked',
+              message: `${member.name} has been removed.`,
+            });
+          },
+        },
+      ]
+    );
+  };
+
+  const handleOpenEditMember = (member: TeamMember, isOwner: boolean = false) => {
+    setSelectedMemberToEdit(member);
+    setIsEditingOwner(isOwner);
+    setEditUserModalVisible(true);
+  };
+
+  const handleToggleMemberActive = (member: TeamMember) => {
+    const isCurrentlyActive = member.isActive !== false;
+    const actionWord = isCurrentlyActive ? 'Disable' : 'Reactivate';
+    Alert.alert(
+      `${actionWord} User Account?`,
+      isCurrentlyActive
+        ? `Are you sure you want to disable ${member.name}? They will not be able to log in to the POS terminal.`
+        : `Reactivate ${member.name} for POS terminal access?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: actionWord,
+          style: isCurrentlyActive ? 'destructive' : 'default',
+          onPress: async () => {
+            const orgId = organization?.id || user?.id || 'cb64a099-71de-4be8-b809-09d93605ca05';
+            try {
+              const updated = await SupabaseData.toggleTeamMemberActive(orgId, member.id, !isCurrentlyActive);
+              setTeamMembers(updated);
+              showToast({
+                id: Date.now().toString(),
+                type: isCurrentlyActive ? 'INFO' : 'SUCCESS',
+                title: isCurrentlyActive ? 'Account Disabled' : 'Account Reactivated',
+                message: `${member.name} is now ${isCurrentlyActive ? 'disabled' : 'active'}.`,
+              });
+            } catch (err: any) {
+              Alert.alert('Status Update Failed', err?.message || 'Could not update user status.');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleSaveMemberUpdates = async (updates: {
+    id: string;
+    name: string;
+    role: 'ADMIN' | 'CASHIER';
+    phone?: string;
+    isActive: boolean;
+    newPassword?: string;
+  }) => {
+    const orgId = organization?.id || user?.id || 'cb64a099-71de-4be8-b809-09d93605ca05';
+
+    if (isEditingOwner || updates.id === user?.id) {
+      const updated = await SupabaseData.updateTeamMember(orgId, updates.id, updates);
+      setTeamMembers(updated);
+      setUser((prev: any) => ({
+        ...prev,
+        name: updates.name,
+        phone: updates.phone || prev?.phone,
+      }));
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Profile Updated',
+        message: 'Your administrator profile details have been saved.',
+      });
+      return;
+    }
+
+    const updated = await SupabaseData.updateTeamMember(orgId, updates.id, updates);
+    setTeamMembers(updated);
+    showToast({
+      id: Date.now().toString(),
+      type: 'SUCCESS',
+      title: 'Staff Member Updated',
+      message: `${updates.name}'s details have been saved.`,
+    });
+  };
+
+  // Cart Management
+  function addToCart(product: Product) {
+    if (product.currentStock <= 0) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Out of Stock',
+        message: `${product.name} is currently sold out.`,
+      });
+      return;
+    }
+
+    setCart((prev) => {
+      const existing = prev.find((item) => item.product.id === product.id);
+      if (existing) {
+        if (existing.quantity >= product.currentStock) {
+          showToast({
+            id: Date.now().toString(),
+            type: 'WARNING',
+            title: 'Stock Limit Reached',
+            message: `Only ${product.currentStock} units available for ${product.name}.`,
+          });
+          return prev;
+        }
+        const updated = { ...existing, quantity: existing.quantity + 1 };
+        return [updated, ...prev.filter((item) => item.product.id !== product.id)];
+      }
+      return [{ product, quantity: 1 }, ...prev];
+    });
+
+    // Auto-scroll product grid to top so newly added item block is immediately visible
+    setTimeout(() => {
+      posFlatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }, 50);
+  }
+
+  function removeFromCart(productId: string) {
+    setCart((prev) => {
+      const existing = prev.find((item) => item.product.id === productId);
+      if (existing && existing.quantity > 1) {
+        return prev.map((item) =>
+          item.product.id === productId ? { ...item, quantity: item.quantity - 1 } : item
+        );
+      }
+      return prev.filter((item) => item.product.id !== productId);
+    });
+  }
+
+  function updateCartQuantity(product: Product, quantity: number) {
+    if (quantity <= 0) {
+      removeFromCart(product.id);
+      return;
+    }
+
+    if (product.currentStock <= 0) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Out of Stock',
+        message: `${product.name} is currently sold out.`,
+      });
+      return;
+    }
+
+    const clampedQty = Math.min(quantity, product.currentStock);
+    if (quantity > product.currentStock) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Stock Limit Reached',
+        message: `Only ${product.currentStock} units available for ${product.name}. Quantity set to maximum stock.`,
+      });
+    }
+
+    setCart((prev) => {
+      const existing = prev.find((item) => item.product.id === product.id);
+      if (existing) {
+        const updated = { ...existing, quantity: clampedQty };
+        return [updated, ...prev.filter((item) => item.product.id !== product.id)];
+      }
+      return [{ product, quantity: clampedQty }, ...prev];
+    });
+
+    showToast({
+      id: Date.now().toString(),
+      type: 'SUCCESS',
+      title: 'Quantity Updated',
+      message: `${product.name} quantity set to ${clampedQty}.`,
+      duration: 1500,
+    });
+  }
+
+  function clearCart() {
+    setCart([]);
+    setDiscount('0');
+    showToast({
+      id: Date.now().toString(),
+      type: 'INFO',
+      title: 'Cart Cleared',
+      message: 'All items removed from active checkout.',
+      duration: 1500,
+    });
+  }
+
+  // Price Computations
+  const subtotal = cart.reduce((sum, item) => sum + item.product.sellingPrice * item.quantity, 0);
+  const taxAmount = cart.reduce(
+    (sum, item) => sum + ((item.product.sellingPrice * item.quantity) * item.product.taxRate) / 100,
+    0
+  );
+  const discountNum = parseFloat(discount) || 0;
+  const discountVal =
+    discountType === 'PERCENT'
+      ? (subtotal * discountNum) / 100
+      : discountNum;
+  const grandTotal = Math.max(0, subtotal + taxAmount - discountVal);
+  const totalItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  // Order & Payment Handlers
+  async function handleConfirmOrder(putOnHold = false) {
+    try {
+      setIsProcessingOrder(true);
+      const itemsPayload = cart.map((i) => ({
+        productId: i.product.id,
+        productName: i.product.name,
+        quantity: i.quantity,
+        unitPrice: i.product.sellingPrice,
+        taxRate: i.product.taxRate,
+        totalPrice: i.product.sellingPrice * i.quantity,
+      }));
+
+      const created: Order = await SupabaseData.createOrder(
+        {
+          items: itemsPayload,
+          discount: discountVal,
+          subtotal,
+          taxAmount,
+          totalAmount: grandTotal,
+          paymentMode,
+          assignedUpiId: paymentMode === 'UPI' ? selectedUpiId : undefined,
+        },
+        organization?.id,
+        user?.id
+      );
+
+      if (paymentMode === 'CASH') {
+        clearCart();
+        setCheckoutModalVisible(false);
+        showToast({
+          id: Date.now().toString(),
+          type: 'SUCCESS',
+          title: 'Cash Payment Recorded',
+          message: `Bill #${created.orderNumber} settled in cash (₹${created.totalAmount.toFixed(2)}).`,
+        });
+        await refreshAllData();
+      } else if (putOnHold) {
+        await SupabaseData.holdOrder(created.id, 'Parked on hold during checkout');
+        created.paymentStatus = 'HOLD';
+        clearCart();
+        setCheckoutModalVisible(false);
+        setCurrentOrder(null);
+        setQrCodeData(null);
+        showToast({
+          id: Date.now().toString(),
+          type: 'INFO',
+          title: 'Order Placed on Hold',
+          message: `Invoice #${created.orderNumber} parked in background queue.`,
+        });
+        await refreshAllData();
+      } else {
+        // Show Dynamic QR Sheet
+        setCurrentOrder(created);
+        setQrCodeData(created.dynamicUpiUri || null);
+        clearCart();
+        setCheckoutModalVisible(false);
+        setQrSheetVisible(true);
+      }
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Order Failed',
+        message: err.message || 'Could not process order.',
+      });
+    } finally {
+      setIsProcessingOrder(false);
+    }
+  }
+
+  async function handleParkCurrentOrderOnHold() {
+    if (!currentOrder) return;
+    try {
+      await SupabaseData.holdOrder(currentOrder.id, 'Customer scanning UPI QR');
+      setQrSheetVisible(false);
+      setCurrentOrder(null);
+      setQrCodeData(null);
+      await refreshAllData();
+      showToast({
+        id: Date.now().toString(),
+        type: 'INFO',
+        title: 'Order Parked in Queue',
+        message: `Order #${currentOrder.orderNumber} is held in Supabase. Line is clear for next customer.`,
+      });
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Error Parking Order',
+        message: err.message,
+      });
+    }
+  }
+
+  // Add Product Submit
+  async function handleCreateProductSubmit() {
+    if (!newProdName || !newProdPrice || !newProdCost) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Missing Details',
+        message: 'Product name, selling price, and cost price are required.',
+      });
+      return;
+    }
+    try {
+      const created = await SupabaseData.createProduct(
+        {
+          name: newProdName,
+          sku: newProdSku || undefined,
+          category: newProdCategory,
+          costPrice: parseFloat(newProdCost),
+          sellingPrice: parseFloat(newProdPrice),
+          taxRate: isGstStore ? (parseFloat(newProdTax) || 0) : 0,
+          currentStock: parseFloat(newProdStock) || 0,
+          unit: 'PACK',
+        },
+        organization?.id
+      );
+
+      const openingStock = parseFloat(newProdStock) || 0;
+      if (created?.id && openingStock > 0) {
+        const maxMap = await getMaxStockMap();
+        maxMap[created.id] = openingStock;
+        await saveMaxStockMap(maxMap);
+      }
+
+      setNewProductModalVisible(false);
+      setNewProdName('');
+      setNewProdPrice('');
+      setNewProdCost('');
+      await loadProducts();
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Product Added',
+        message: `${newProdName} added to Supabase catalog.`,
+      });
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Failed to Add',
+        message: err.message,
+      });
+    }
+  }
+
+  // Restock Submit
+  async function handleRestockSubmit() {
+    if (!selectedProductToRestock || !restockQty) return;
+    try {
+      await SupabaseData.restockProduct(
+        selectedProductToRestock.id,
+        parseFloat(restockQty),
+        organization?.id
+      );
+      const addedQty = parseFloat(restockQty);
+      if (!isNaN(addedQty) && addedQty > 0) {
+        const maxMap = await getMaxStockMap();
+        const newStock = selectedProductToRestock.currentStock + addedQty;
+        maxMap[selectedProductToRestock.id] = Math.max(maxMap[selectedProductToRestock.id] || 0, newStock);
+        await saveMaxStockMap(maxMap);
+      }
+      setRestockModalVisible(false);
+      setSelectedProductToRestock(null);
+      await loadProducts();
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Stock Updated',
+        message: `Added +${restockQty} units to ${selectedProductToRestock.name}.`,
+      });
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Restock Error',
+        message: err.message,
+      });
+    }
+  }
+
+  // Add UPI Submit
+  async function handleAddUpiSubmit() {
+    if (!newUpiId) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'UPI ID Required',
+        message: 'Please provide a valid UPI VPA address.',
+      });
+      return;
+    }
+    try {
+      await SupabaseData.createUpiAccount(
+        {
+          upiId: newUpiId,
+          payeeName: organization?.name || 'Store Payee',
+          bankName: newUpiBank,
+          dailyCap: 50000.0,
+        },
+        organization?.id
+      );
+      setAddUpiModalVisible(false);
+      setNewUpiId('');
+      await loadUpiAccounts();
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'UPI Endpoint Added',
+        message: `${newUpiId} saved to Supabase.`,
+      });
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Error Adding UPI',
+        message: err.message,
+      });
+    }
+  }
+
+  // Edit UPI Handlers
+  function handleOpenEditUpi(account: UpiAccount) {
+    setSelectedUpiToEdit(account);
+    setEditUpiId(account.upiId);
+    setEditUpiBank(account.bankName || 'HDFC Bank');
+    setEditUpiPayee(account.payeeName || organization?.name || 'Store Payee');
+    setEditUpiDailyCap(account.dailyCap ? account.dailyCap.toString() : '50000');
+    setEditUpiIsDefault(account.isDefault);
+    setEditUpiModalVisible(true);
+  }
+
+  async function handleUpdateUpiSubmit() {
+    if (!selectedUpiToEdit || !editUpiId) return;
+    try {
+      await SupabaseData.updateUpiAccount(selectedUpiToEdit.id, {
+        upiId: editUpiId,
+        bankName: editUpiBank,
+        payeeName: editUpiPayee,
+        dailyCap: parseFloat(editUpiDailyCap) || 50000,
+        isDefault: editUpiIsDefault,
+      });
+      setEditUpiModalVisible(false);
+      await loadUpiAccounts();
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'UPI Endpoint Updated',
+        message: `${editUpiId} details saved to Supabase.`,
+      });
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Update Failed',
+        message: err.message,
+      });
+    }
+  }
+
+  function handlePromptDeleteUpi(id: string, vpa: string) {
+    setUpiToDelete({ id, vpa });
+    setDeleteUpiModalVisible(true);
+  }
+
+  async function handleConfirmDeleteUpi() {
+    if (!upiToDelete) return;
+    const deletedId = upiToDelete.id;
+    const deletedVpa = upiToDelete.vpa;
+    const removedAccount = upiAccounts.find((a) => a.id === deletedId);
+
+    try {
+      await SupabaseData.deleteUpiAccount(deletedId);
+      setDeleteUpiModalVisible(false);
+      setUpiToDelete(null);
+      await loadUpiAccounts();
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'UPI Removed',
+        message: `${deletedVpa} was removed from Supabase.`,
+        duration: 7000,
+        action: removedAccount
+          ? {
+              label: 'Undo',
+              onPress: async () => {
+                try {
+                  await SupabaseData.createUpiAccount(
+                    {
+                      upiId: removedAccount.upiId,
+                      bankName: removedAccount.bankName,
+                      payeeName: removedAccount.payeeName,
+                      dailyCap: removedAccount.dailyCap,
+                      isDefault: removedAccount.isDefault,
+                    },
+                    organization?.id
+                  );
+                  await loadUpiAccounts();
+                  showToast({
+                    id: Date.now().toString(),
+                    type: 'SUCCESS',
+                    title: 'Restored',
+                    message: `${deletedVpa} restored to active routing.`,
+                  });
+                } catch (undoErr: any) {
+                  showToast({
+                    id: Date.now().toString(),
+                    type: 'WARNING',
+                    title: 'Undo Failed',
+                    message: undoErr.message,
+                  });
+                }
+              },
+            }
+          : undefined,
+      });
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Delete Failed',
+        message: err.message,
+      });
+    }
+  }
+
+  // Edit Stock Handlers
+  function handleOpenEditStock(product: Product) {
+    setSelectedProductToEdit(product);
+    setEditStockQty(product.currentStock.toString());
+    setEditStockLowThreshold(product.lowStockThreshold.toString());
+    setEditStockSellingPrice(product.sellingPrice.toString());
+    setEditStockCostPrice(product.costPrice.toString());
+    setEditStockSku(product.sku || '');
+    const baseline = product.maxStock && product.maxStock > 0
+      ? product.maxStock
+      : Math.max(product.currentStock, 20);
+    setEditStockMaxCapacity(baseline.toString());
+    setEditStockModalVisible(true);
+  }
+
+  async function handleSaveEditStockSubmit() {
+    if (!selectedProductToEdit) return;
+    try {
+      const newQty = parseFloat(editStockQty);
+      const newThreshold = parseFloat(editStockLowThreshold);
+      const newSell = parseFloat(editStockSellingPrice);
+      const newCost = parseFloat(editStockCostPrice);
+      const explicitMax = parseFloat(editStockMaxCapacity);
+
+      const finalQty = isNaN(newQty) ? selectedProductToEdit.currentStock : newQty;
+
+      await SupabaseData.updateProduct(selectedProductToEdit.id, {
+        currentStock: finalQty,
+        lowStockThreshold: isNaN(newThreshold) ? selectedProductToEdit.lowStockThreshold : newThreshold,
+        sellingPrice: isNaN(newSell) ? selectedProductToEdit.sellingPrice : newSell,
+        costPrice: isNaN(newCost) ? selectedProductToEdit.costPrice : newCost,
+        sku: editStockSku,
+      });
+
+      // Update max stock benchmark in persistent storage
+      const maxMap = await getMaxStockMap();
+      const prevBenchmark = maxMap[selectedProductToEdit.id] || selectedProductToEdit.maxStock || selectedProductToEdit.currentStock;
+      
+      let resolvedMax = !isNaN(explicitMax) && explicitMax > 0
+        ? Math.max(explicitMax, finalQty)
+        : Math.max(prevBenchmark, finalQty);
+
+      maxMap[selectedProductToEdit.id] = resolvedMax;
+      await saveMaxStockMap(maxMap);
+
+      setEditStockModalVisible(false);
+      await loadProducts();
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Stock Updated',
+        message: `${selectedProductToEdit.name} updated: ${finalQty} / ${resolvedMax} units.`,
+      });
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Stock Update Error',
+        message: err.message,
+      });
+    }
+  }
+
+  // Delete Product Handlers
+  function handlePromptDeleteProduct(product: Product) {
+    setProductToDelete(product);
+    setDeleteProductModalVisible(true);
+  }
+
+  async function handleConfirmDeleteProduct() {
+    if (!productToDelete) return;
+    const removedProduct = { ...productToDelete };
+
+    try {
+      await SupabaseData.deleteProduct(removedProduct.id);
+      setDeleteProductModalVisible(false);
+      setProductToDelete(null);
+      setCart((prev) => prev.filter((item) => item.product.id !== removedProduct.id));
+      await loadProducts();
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Product Removed',
+        message: `${removedProduct.name} removed from Supabase.`,
+        duration: 7000,
+        action: {
+          label: 'Undo',
+          onPress: async () => {
+            try {
+              await SupabaseData.createProduct(
+                {
+                  name: removedProduct.name,
+                  sku: removedProduct.sku,
+                  barcode: removedProduct.barcode,
+                  category: removedProduct.category,
+                  costPrice: removedProduct.costPrice,
+                  sellingPrice: removedProduct.sellingPrice,
+                  taxRate: removedProduct.taxRate,
+                  unit: removedProduct.unit,
+                  currentStock: removedProduct.currentStock,
+                  lowStockThreshold: removedProduct.lowStockThreshold,
+                },
+                organization?.id
+              );
+              await loadProducts();
+              showToast({
+                id: Date.now().toString(),
+                type: 'SUCCESS',
+                title: 'Restored',
+                message: `${removedProduct.name} restored to catalog.`,
+              });
+            } catch (undoErr: any) {
+              showToast({
+                id: Date.now().toString(),
+                type: 'WARNING',
+                title: 'Undo Failed',
+                message: undoErr.message,
+              });
+            }
+          },
+        },
+      });
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Delete Failed',
+        message: err.message,
+      });
+    }
+  }
+
+  // Open QR Again Handler for Pending/Hold Orders
+  function handleOpenQrAgain(order: Order) {
+    setCurrentOrder(order);
+    let uri = order.dynamicUpiUri;
+    if (!uri) {
+      const upi = order.assignedUpi || upiAccounts.find((u) => u.isDefault) || upiAccounts[0];
+      if (upi) {
+        const payeeNameEncoded = encodeURIComponent(upi.payeeName);
+        const noteEncoded = encodeURIComponent(`Bill ${order.orderNumber}`);
+        uri = `upi://pay?pa=${upi.upiId}&pn=${payeeNameEncoded}&am=${order.totalAmount.toFixed(
+          2
+        )}&tr=${order.orderNumber}&cu=INR&tn=${noteEncoded}`;
+      }
+    }
+    setQrCodeData(uri || null);
+    setQrSheetVisible(true);
+  }
+
+  // Simulator Trigger
+  async function handleTriggerSimulation() {
+    try {
+      const amt = parseFloat(simAmount) || grandTotal || 616;
+      const targetUtr = simUtr || `UTR${Date.now()}`;
+      const res = await SupabaseData.simulatePayment(organization?.id, {
+        amount: amt,
+        utr: targetUtr,
+        senderName: 'Test Customer',
+        receiverUpi: selectedUpiAccount?.upiId || upiAccounts[0]?.upiId || '',
+      });
+
+      if (res.matchedOrder) {
+        showToast({
+          id: Date.now().toString(),
+          type: 'SUCCESS',
+          title: 'Payment Ingested & Matched',
+          message: `Order #${res.matchedOrder.orderNumber} verified in Supabase!`,
+        });
+      } else {
+        showToast({
+          id: Date.now().toString(),
+          type: 'INFO',
+          title: 'Unmatched Notification Logged',
+          message: `Logged ₹${amt} in Supabase payment_logs.`,
+        });
+      }
+      await refreshAllData();
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Simulation Error',
+        message: err.message,
+      });
+    }
+  }
+
+  // Catalog Filters
+  const categories = ['All', ...Array.from(new Set(products.map((p) => p.category || 'General')))];
+
+  const filteredProducts = useMemo(() => {
+    const list = products.filter((p) => {
+      const matchesSearch =
+        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (p.sku && p.sku.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (p.barcode && p.barcode.includes(searchQuery));
+      const matchesCat = selectedCategory === 'All' || p.category === selectedCategory;
+      return matchesSearch && matchesCat;
+    });
+
+    // Bring items currently in cart to the top, ordered by most recently added/updated (cart index)
+    return [...list].sort((a, b) => {
+      const indexA = cart.findIndex((item) => item.product.id === a.id);
+      const indexB = cart.findIndex((item) => item.product.id === b.id);
+      const inCartA = indexA !== -1;
+      const inCartB = indexB !== -1;
+
+      if (inCartA && inCartB) {
+        return indexA - indexB;
+      }
+      if (inCartA) return -1;
+      if (inCartB) return 1;
+      return 0;
+    });
+  }, [products, searchQuery, selectedCategory, cart]);
+
+  const holdOrdersCount = orders.filter(
+    (o) => o.paymentStatus === 'HOLD' || o.paymentStatus === 'PENDING'
+  ).length;
+
+  const selectedUpiAccount = upiAccounts.find((u) => u.id === selectedUpiId);
+
+  if (isCheckingSession) {
+    return <SplashScreen onSessionCheckComplete={handleSessionCheckResult} />;
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <View style={styles.appRoot}>
+        <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+        <ToastNotification toast={toast} onDismiss={() => setToast(null)} />
+        <AuthScreen onAuthSuccess={handleAuthSuccess} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.appRoot}>
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="dark-content" backgroundColor="#F8F9FA" />
+
+        {/* Floating Animated Toast Banner */}
+        <ToastNotification toast={toast} onDismiss={() => setToast(null)} />
+
+      {/* Milo Neo-Fintech Top Bar */}
+      <View style={styles.topHeader}>
+        <View style={styles.headerLeftGroup}>
+          <View style={styles.headerBrandBadge}>
+            <Image
+              source={require('./assets/images/udan_logo.png')}
+              style={styles.headerLogoImg}
+            />
+          </View>
+        </View>
+
+        <View style={styles.headerRightActions}>
+          <TouchableOpacity
+            style={styles.bellBtn}
+            onPress={() => setNotificationModalVisible(true)}
+            activeOpacity={0.8}
+          >
+            <BellIcon size={17} color={Colors.textPrimary} strokeWidth={2} />
+            {holdOrdersCount > 0 && <View style={styles.bellDot} />}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.bellBtn, activeTab === 'SETTINGS' && { backgroundColor: '#F3F4F6', borderColor: '#111827' }]}
+            onPress={() => setActiveTab(activeTab === 'SETTINGS' ? 'PROFILE' : 'SETTINGS')}
+            activeOpacity={0.8}
+          >
+            <SettingsIcon size={17} color={activeTab === 'SETTINGS' ? Colors.black : Colors.textPrimary} strokeWidth={activeTab === 'SETTINGS' ? 2.4 : 2} />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Main Content Area */}
+      <View style={styles.mainContainer}>
+        {/* ===================== TAB 1: HOME (Inventory Screen) ===================== */}
+        {activeTab === 'HOME' && (
+          <InventoryView
+            products={products}
+            holdOrdersCount={holdOrdersCount}
+            isAdmin={activeUserRole === 'OWNER'}
+            onOpenNewProduct={() => setNewProductModalVisible(true)}
+            onOpenRestock={(product) => {
+              setSelectedProductToRestock(product);
+              setRestockModalVisible(true);
+            }}
+            onOpenEditStock={(product) => handleOpenEditStock(product)}
+            onDeleteProduct={(product) => handlePromptDeleteProduct(product)}
+            onGoToPos={() => setActiveTab('POS')}
+            onGoToReports={() => setActiveTab('REPORTS')}
+            onGoToProfile={() => setActiveTab('PROFILE')}
+          />
+        )}
+
+        {/* ===================== TAB 2: ITEMS / POS BILLING TERMINAL ===================== */}
+        {activeTab === 'POS' && (
+          <View style={styles.posContainer}>
+            {/* Search & Category Filter Section */}
+            <View style={styles.searchSection}>
+              <View style={styles.searchBar}>
+                <SearchIcon size={16} color={Colors.muted} />
+                <TextInput
+                  style={styles.searchInput}
+                  placeholder="Search products by name, SKU, or barcode..."
+                  placeholderTextColor={Colors.muted}
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  clearButtonMode="while-editing"
+                />
+              </View>
+
+              {/* Obsidian Gold Category Filter Carousel */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.categoryScroll}
+                contentContainerStyle={styles.categoryContent}
+              >
+                {categories.map((cat) => {
+                  const isActive = selectedCategory === cat;
+                  const catCount =
+                    cat === 'All'
+                      ? products.length
+                      : products.filter((p) => p.category === cat).length;
+                  return (
+                    <TouchableOpacity
+                      key={cat}
+                      style={[styles.categoryPill, isActive && styles.categoryPillActive]}
+                      onPress={() => setSelectedCategory(cat)}
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={[
+                          styles.categoryPillText,
+                          isActive && styles.categoryPillTextActive,
+                        ]}
+                      >
+                        {cat}
+                      </Text>
+                      <View
+                        style={[
+                          styles.categoryBadge,
+                          isActive && styles.categoryBadgeActive,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.categoryBadgeText,
+                            isActive && styles.categoryBadgeTextActive,
+                          ]}
+                        >
+                          {catCount}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            {/* Product Grid Area */}
+            {loading && products.length === 0 ? (
+              <ProductSkeletonGrid />
+            ) : (
+              <FlatList
+                ref={posFlatListRef}
+                data={filteredProducts}
+                keyExtractor={(item) => item.id}
+                numColumns={2}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.productGridContent}
+                columnWrapperStyle={filteredProducts.length > 0 ? styles.gridRowWrapper : undefined}
+                renderItem={({ item }) => {
+                  const cartItem = cart.find((c) => c.product.id === item.id);
+                  const qty = cartItem ? cartItem.quantity : 0;
+                  return (
+                    <View style={styles.gridItemContainer}>
+                      <ProductCard
+                        product={item}
+                        quantityInCart={qty}
+                        onAddToCart={addToCart}
+                        onRemoveFromCart={removeFromCart}
+                        onUpdateQuantity={updateCartQuantity}
+                      />
+                    </View>
+                  );
+                }}
+                ListEmptyComponent={
+                  <View style={styles.posEmptyCard}>
+                    <View style={styles.posEmptyIconCircle}>
+                      <ShoppingBagIcon size={32} color={Colors.muted} />
+                    </View>
+                    <Text style={styles.posEmptyTitle}>
+                      {products.length === 0 ? 'No Products in Catalog' : 'No Matching Products'}
+                    </Text>
+                    <Text style={styles.posEmptySub}>
+                      {products.length === 0
+                        ? 'Your catalog is clean with no mock items. Go to Home to add your real products.'
+                        : 'No items match the selected category or search filter.'}
+                    </Text>
+                  </View>
+                }
+              />
+            )}
+
+            {/* Docked Thumb-Zone Cart Bottom Bar in Obsidian Gold */}
+            <CartBottomBar
+              itemCount={totalItemCount}
+              totalAmount={grandTotal}
+              onOpenCartSheet={() => setCartSheetVisible(true)}
+              onQuickCheckout={() => setCheckoutModalVisible(true)}
+              onClearCart={clearCart}
+            />
+          </View>
+        )}
+
+        {/* ===================== TAB 3: ANALYSER (Business Intelligence Dashboard) ===================== */}
+        {activeTab === 'REPORTS' && (
+          <AnalyzerView
+            orders={orders}
+            products={products}
+            paymentLogs={paymentLogs}
+            onManualVerify={async (orderId, orderNum) => {
+              await SupabaseData.manualVerifyPayment(orderId);
+              showToast({
+                id: Date.now().toString(),
+                type: 'SUCCESS',
+                title: 'Order Verified',
+                message: `Invoice #${orderNum} confirmed as PAID in Supabase.`,
+              });
+              refreshAllData();
+            }}
+            onCancelOrder={async (orderId) => {
+              try {
+                const res = await SupabaseData.cancelOrder(orderId);
+                const restoredCount = res.restoredItems.reduce((acc, it) => acc + it.quantity, 0);
+                showToast({
+                  id: Date.now().toString(),
+                  type: 'INFO',
+                  title: 'Order Cancelled',
+                  message: `Invoice #${res.order?.orderNumber || ''} cancelled. Restored ${restoredCount} units to stock.`,
+                });
+                await refreshAllData();
+              } catch (err: any) {
+                showToast({
+                  id: Date.now().toString(),
+                  type: 'WARNING',
+                  title: 'Error Cancelling Order',
+                  message: err.message || 'Could not cancel order.',
+                });
+              }
+            }}
+            onOpenQrAgain={handleOpenQrAgain}
+          />
+        )}
+
+        {/* ===================== TAB 4: PROFILE & SETTINGS ===================== */}
+        {activeTab === 'PROFILE' && (
+          <ScrollView
+            style={styles.profileContainer}
+            contentContainerStyle={{ paddingBottom: 50 }}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Store & Team Profile Header */}
+            <View style={styles.settingsHeader}>
+              <Text style={styles.settingsHeaderTitle}>Store & Team Profile</Text>
+              <Text style={styles.settingsHeaderSub}>
+                Manage organization identity, operator profile & staff permissions
+              </Text>
+            </View>
+
+            {/* Organization Settings Card */}
+            <View style={styles.profileCard}>
+              <View style={styles.settingsSectionHeader}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <StoreIcon size={18} color={Colors.black} />
+                  <Text style={styles.settingsSectionTitle}>Organization Details</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.editOrgBtn}
+                  onPress={() => setEditOrgModalVisible(true)}
+                  activeOpacity={0.8}
+                >
+                  <EditIcon size={13} color={Colors.textPrimary} />
+                  <Text style={styles.editOrgBtnText}>Edit</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.profileHeader}>
+                <View style={styles.profileAvatarBox}>
+                  <Image
+                    source={organization?.orgImage ? { uri: organization.orgImage } : require('./assets/images/udan_logo.png')}
+                    style={styles.profileAvatarLogo}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.profileOrgName}>{organization?.name || 'udan'}</Text>
+                  
+                  {/* GST Status Badge */}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, marginBottom: 4 }}>
+                    {organization?.gstNumber && organization.gstNumber !== 'Not Registered' ? (
+                      <View style={styles.gstRegisteredBadge}>
+                        <CheckIcon size={11} color="#065F46" strokeWidth={3} />
+                        <Text style={styles.gstRegisteredBadgeText}>GSTIN: {organization.gstNumber}</Text>
+                      </View>
+                    ) : (
+                      <View style={styles.gstUnregisteredBadge}>
+                        <Text style={styles.gstUnregisteredBadgeText}>Unregistered (No GST)</Text>
+                      </View>
+                    )}
+                  </View>
+
+                  <Text style={styles.profileOrgSub}>
+                    Address: {organization?.address || 'Not Configured'}
+                  </Text>
+                  {organization?.phone ? (
+                    <Text style={styles.profileOrgSub}>
+                      Phone: {organization.phone}
+                    </Text>
+                  ) : null}
+                  <Text style={styles.profileOrgSub}>
+                    Currency: {organization?.currency || 'INR'} (₹)
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* User Profile Card */}
+            <View style={styles.profileCard}>
+              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <UserIcon size={18} color={Colors.black} />
+                  <Text style={styles.settingsSectionTitle}>User Profile & Access</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.editOrgBtn}
+                  onPress={() => handleOpenEditMember({
+                    id: user?.id || 'admin-profile',
+                    name: user?.name || 'Store Owner',
+                    email: user?.email || '',
+                    role: 'ADMIN',
+                    phone: user?.phone,
+                    isActive: true,
+                  }, true)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.editOrgBtnText}>Edit</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Profile Avatar Header */}
+              <View style={styles.userAvatarHeaderRow}>
+                <View style={styles.userAvatarCircle}>
+                  {user?.avatarUrl ? (
+                    <Image source={{ uri: user.avatarUrl }} style={styles.userAvatarImage} />
+                  ) : (
+                    <Text style={styles.userAvatarInitials}>
+                      {(user?.name || 'U').split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase()}
+                    </Text>
+                  )}
+                  <TouchableOpacity
+                    style={styles.userAvatarCameraBtn}
+                    onPress={handlePickProfileImage}
+                    activeOpacity={0.8}
+                  >
+                    <CameraIcon size={11} color="#FFFFFF" strokeWidth={2.4} />
+                  </TouchableOpacity>
+                </View>
+                <View style={{ flex: 1, marginLeft: 14 }}>
+                  <Text style={styles.userAvatarName}>{user?.name || 'Store User'}</Text>
+                  <Text style={styles.userAvatarEmail}>{user?.email || 'admin@udan.store'}</Text>
+                  <View style={styles.userAvatarBtnRow}>
+                    <TouchableOpacity onPress={handlePickProfileImage} style={styles.userAvatarBtn} activeOpacity={0.8}>
+                      <Text style={styles.userAvatarBtnText}>{user?.avatarUrl ? 'Change Photo' : 'Upload Photo (Optional)'}</Text>
+                    </TouchableOpacity>
+                    {user?.avatarUrl && (
+                      <TouchableOpacity onPress={handleRemoveProfileImage} style={styles.userAvatarRemoveBtn} activeOpacity={0.8}>
+                        <Text style={styles.userAvatarRemoveBtnText}>Remove</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              </View>
+
+              <View style={styles.settingsFieldRow}>
+                <Text style={styles.settingsFieldLabel}>Operator Name</Text>
+                <Text style={styles.settingsFieldValue}>{user?.name || 'Store User'}</Text>
+              </View>
+
+              <View style={styles.settingsFieldRow}>
+                <Text style={styles.settingsFieldLabel}>Email Account</Text>
+                <Text style={styles.settingsFieldValue}>{user?.email || 'Not Signed In'}</Text>
+              </View>
+
+              <View style={styles.settingsFieldRow}>
+                <Text style={styles.settingsFieldLabel}>Access Role</Text>
+                <View style={[styles.roleBadge, user?.role === 'ADMIN' ? styles.roleBadgeAdmin : styles.roleBadgeCashier]}>
+                  <ShieldCheckIcon size={12} color={user?.role === 'ADMIN' ? '#92400E' : '#1E40AF'} />
+                  <Text style={[styles.roleBadgeText, user?.role === 'ADMIN' ? styles.roleBadgeTextAdmin : styles.roleBadgeTextCashier]}>
+                    {user?.role === 'ADMIN' ? 'ADMIN (Full Access)' : 'CASHIER (Billing Only)'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Team & Staff Access Card */}
+            <View style={styles.profileCard}>
+              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <UsersIcon size={18} color={Colors.black} />
+                  <Text style={styles.settingsSectionTitle}>Team & Staff Access</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.addStaffHeaderBtn}
+                  onPress={() => setAddUserModalVisible(true)}
+                  activeOpacity={0.85}
+                >
+                  <PlusIcon size={12} color="#FFFFFF" strokeWidth={2.6} />
+                  <Text style={styles.addStaffHeaderBtnText}>Add User</Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.profileSectionSubtitle}>
+                Authorize store cashiers and administrators for terminal access
+              </Text>
+
+              {/* Primary Owner / Current User Row */}
+              <View style={styles.teamMemberItem}>
+                <View style={styles.memberAvatar}>
+                  <Text style={styles.memberAvatarText}>
+                    {(user?.name || 'OU').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.memberInfo}
+                  onPress={() => handleOpenEditMember({
+                    id: user?.id || 'admin-profile',
+                    name: user?.name || 'Store Owner',
+                    email: user?.email || '',
+                    role: 'ADMIN',
+                    phone: user?.phone,
+                    isActive: true,
+                  }, true)}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.memberNameRow}>
+                    <Text style={styles.memberName}>{user?.name || 'Store Owner'}</Text>
+                    <View style={styles.ownerBadge}>
+                      <Text style={styles.ownerBadgeText}>OWNER</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.memberEmail}>{user?.email || 'admin@store.in'}</Text>
+                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={[styles.roleBadge, styles.roleBadgeAdmin]}>
+                    <ShieldCheckIcon size={11} color="#92400E" />
+                    <Text style={[styles.roleBadgeText, styles.roleBadgeTextAdmin]}>ADMIN</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.memberEditBtn}
+                    onPress={() => handleOpenEditMember({
+                      id: user?.id || 'admin-profile',
+                      name: user?.name || 'Store Owner',
+                      email: user?.email || '',
+                      role: 'ADMIN',
+                      phone: user?.phone,
+                      isActive: true,
+                    }, true)}
+                    hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                    activeOpacity={0.75}
+                  >
+                    <EditIcon size={12} color="#4B5563" strokeWidth={2.2} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              {/* Additional Team Members */}
+              {teamMembers
+                .filter((member) => member.email?.toLowerCase() !== user?.email?.toLowerCase())
+                .map((member) => {
+                  const isMemberActive = member.isActive !== false;
+                  return (
+                    <View
+                      key={member.id}
+                      style={[styles.teamMemberItem, !isMemberActive && styles.teamMemberItemDisabled]}
+                    >
+                      <View
+                        style={[
+                          styles.memberAvatar,
+                          !isMemberActive
+                            ? { backgroundColor: '#E2E8F0' }
+                            : { backgroundColor: '#F1F5F9' },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.memberAvatarText,
+                            !isMemberActive ? { color: '#94A3B8' } : { color: '#334155' },
+                          ]}
+                        >
+                          {member.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.memberInfo}
+                        onPress={() => handleOpenEditMember(member, false)}
+                        activeOpacity={0.7}
+                      >
+                        <View style={styles.memberNameRow}>
+                          <Text
+                            style={[styles.memberName, !isMemberActive && styles.memberNameDisabled]}
+                            numberOfLines={1}
+                          >
+                            {member.name}
+                          </Text>
+                          {!isMemberActive && (
+                            <View style={styles.disabledBadge}>
+                              <Text style={styles.disabledBadgeText}>DISABLED</Text>
+                            </View>
+                          )}
+                        </View>
+                        <Text
+                          style={[styles.memberEmail, !isMemberActive && { color: '#94A3B8' }]}
+                          numberOfLines={1}
+                        >
+                          {member.email}
+                        </Text>
+                      </TouchableOpacity>
+
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <View
+                          style={[
+                            styles.roleBadge,
+                            member.role === 'ADMIN' ? styles.roleBadgeAdmin : styles.roleBadgeCashier,
+                            !isMemberActive && { opacity: 0.6 },
+                          ]}
+                        >
+                          <ShieldCheckIcon
+                            size={11}
+                            color={member.role === 'ADMIN' ? '#92400E' : '#1E40AF'}
+                          />
+                          <Text
+                            style={[
+                              styles.roleBadgeText,
+                              member.role === 'ADMIN'
+                                ? styles.roleBadgeTextAdmin
+                                : styles.roleBadgeTextCashier,
+                            ]}
+                          >
+                            {member.role}
+                          </Text>
+                        </View>
+
+                        {/* Quick Toggle Active / Disabled Button */}
+                        <TouchableOpacity
+                          style={[
+                            styles.memberActionBtn,
+                            isMemberActive ? styles.memberDisableBtn : styles.memberEnableBtn,
+                          ]}
+                          onPress={() => handleToggleMemberActive(member)}
+                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                          activeOpacity={0.75}
+                        >
+                          {isMemberActive ? (
+                            <PowerIcon size={13} color="#64748B" strokeWidth={2.2} />
+                          ) : (
+                            <UserCheckIcon size={13} color="#10B981" strokeWidth={2.4} />
+                          )}
+                        </TouchableOpacity>
+
+                        {/* Edit Button */}
+                        <TouchableOpacity
+                          style={styles.memberEditBtn}
+                          onPress={() => handleOpenEditMember(member, false)}
+                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                          activeOpacity={0.75}
+                        >
+                          <EditIcon size={12} color="#4B5563" strokeWidth={2.2} />
+                        </TouchableOpacity>
+
+                        {/* Delete Button */}
+                        <TouchableOpacity
+                          style={styles.memberDeleteBtn}
+                          onPress={() => handleRemoveTeamMember(member)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          activeOpacity={0.75}
+                        >
+                          <TrashIcon size={13} color={Colors.red} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })}
+
+              {teamMembers.filter((member) => member.email?.toLowerCase() !== user?.email?.toLowerCase()).length === 0 && (
+                <TouchableOpacity
+                  style={styles.emptyTeamPrompt}
+                  onPress={() => setAddUserModalVisible(true)}
+                  activeOpacity={0.8}
+                >
+                  <PlusIcon size={13} color={Colors.muted} strokeWidth={2.4} />
+                  <Text style={styles.emptyTeamPromptText}>
+                    Tap here to add your first Cashier or Manager
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* Store UPI Routing & Limits */}
+            <UpiManagementView
+              upiAccounts={upiAccounts}
+              selectedUpiId={selectedUpiId}
+              onSelectUpiId={(id) => {
+                setSelectedUpiId(id);
+                const found = upiAccounts.find((a) => a.id === id);
+                showToast({
+                  id: Date.now().toString(),
+                  type: 'SUCCESS',
+                  title: 'Billing VPA Set',
+                  message: `Dynamic QR will now generate for ${found?.upiId || id}`,
+                  duration: 2500,
+                });
+              }}
+              onOpenAddUpi={() => setAddUpiModalVisible(true)}
+              onOpenEditUpi={(account) => handleOpenEditUpi(account)}
+              onDeleteUpi={(id, vpa) => handlePromptDeleteUpi(id, vpa)}
+              onResetDailyVolumes={async () => {
+                await SupabaseData.resetUpiDailyVolumes(organization?.id);
+                showToast({
+                  id: Date.now().toString(),
+                  type: 'SUCCESS',
+                  title: 'Daily Counters Reset',
+                  message: 'All UPI daily totals reset to ₹0 in Supabase.',
+                });
+                loadUpiAccounts();
+              }}
+            />
+
+            {/* Dedicated App Settings Entry in Profile */}
+            <TouchableOpacity
+              style={styles.appSettingsEntryCard}
+              onPress={() => setActiveTab('SETTINGS')}
+              activeOpacity={0.8}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#F3F4F6', justifyContent: 'center', alignItems: 'center' }}>
+                  <SettingsIcon size={18} color={Colors.black} strokeWidth={2.2} />
+                </View>
+                <View>
+                  <Text style={{ fontSize: 13.5, fontWeight: '700', color: Colors.black }}>App & POS Settings</Text>
+                  <Text style={{ fontSize: 11, color: Colors.muted, marginTop: 1 }}>Soundbox alerts, thermal printer, haptics & cache</Text>
+                </View>
+              </View>
+              <ChevronRightIcon size={16} color="#9CA3AF" strokeWidth={2.2} />
+            </TouchableOpacity>
+
+            {/* Session Action in Profile */}
+            <View style={[styles.profileActionsRow, { marginTop: 4, marginBottom: 20 }]}>
+              <TouchableOpacity
+                style={[styles.profileRoleBtn, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}
+                onPress={handleLogout}
+              >
+                <Text style={[styles.profileRoleBtnText, { color: '#DC2626' }]}>
+                  Sign Out & Clear Session
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        )}
+
+        {/* ===================== TAB 5: APP SETTINGS ===================== */}
+        {activeTab === 'SETTINGS' && (
+          <ScrollView
+            style={styles.profileContainer}
+            contentContainerStyle={{ paddingBottom: 50 }}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Settings Header */}
+            <View style={styles.settingsHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={styles.settingsHeaderTitle}>App Settings</Text>
+                <TouchableOpacity
+                  style={styles.settingsDoneBtn}
+                  onPress={() => setActiveTab('PROFILE')}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.settingsDoneBtnText}>Done</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.settingsHeaderSub}>
+                Sound alerts, POS billing behavior, thermal printing & cloud sync
+              </Text>
+            </View>
+
+            {/* Section 1: Audio & Voice Alerts */}
+            <View style={styles.profileCard}>
+              <View style={styles.settingsSectionHeader}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <VolumeIcon size={18} color={Colors.black} />
+                  <Text style={styles.settingsSectionTitle}>Audio & Voice Alerts</Text>
+                </View>
+              </View>
+
+              <View style={styles.settingToggleRow}>
+                <View style={styles.settingToggleContent}>
+                  <Text style={styles.settingToggleLabel}>Smart Soundbox Voice Alerts</Text>
+                  <Text style={styles.settingToggleSub}>
+                    Speak payment received announcements when UPI payment is confirmed
+                  </Text>
+                </View>
+                <Switch
+                  value={soundAlertsEnabled}
+                  onValueChange={(val) => {
+                    setSoundAlertsEnabled(val);
+                    updateAppSetting('soundAlerts', val);
+                    showToast({
+                      id: Date.now().toString(),
+                      type: 'INFO',
+                      title: val ? 'Soundbox Enabled' : 'Soundbox Muted',
+                      message: val ? 'Voice alerts will announce incoming payments.' : 'Voice announcements disabled.',
+                      duration: 2000,
+                    });
+                  }}
+                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              <View style={[styles.settingToggleRow, { borderBottomWidth: 0, paddingBottom: 4 }]}>
+                <View style={styles.settingToggleContent}>
+                  <Text style={styles.settingToggleLabel}>Haptic Touch Feedback</Text>
+                  <Text style={styles.settingToggleSub}>
+                    Tactile vibration when scanning barcodes, tapping numpad & checking out
+                  </Text>
+                </View>
+                <Switch
+                  value={hapticFeedbackEnabled}
+                  onValueChange={(val) => {
+                    setHapticFeedbackEnabled(val);
+                    updateAppSetting('hapticFeedback', val);
+                  }}
+                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+            </View>
+
+            {/* Section 2: POS Terminal & Billing Preferences */}
+            <View style={styles.profileCard}>
+              <View style={styles.settingsSectionHeader}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <ReceiptIcon size={18} color={Colors.black} />
+                  <Text style={styles.settingsSectionTitle}>POS Terminal & Billing</Text>
+                </View>
+              </View>
+
+              <View style={styles.settingToggleRow}>
+                <View style={styles.settingToggleContent}>
+                  <Text style={styles.settingToggleLabel}>Fast 1-Tap Cash Checkout</Text>
+                  <Text style={styles.settingToggleSub}>
+                    Instantly complete exact cash transactions without confirmation popup
+                  </Text>
+                </View>
+                <Switch
+                  value={fastCheckoutEnabled}
+                  onValueChange={(val) => {
+                    setFastCheckoutEnabled(val);
+                    updateAppSetting('fastCheckout', val);
+                  }}
+                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              <View style={styles.settingToggleRow}>
+                <View style={styles.settingToggleContent}>
+                  <Text style={styles.settingToggleLabel}>Prompt Customer Mobile</Text>
+                  <Text style={styles.settingToggleSub}>
+                    Ask cashier for phone number at checkout for digital SMS / WhatsApp bill
+                  </Text>
+                </View>
+                <Switch
+                  value={askCustomerMobile}
+                  onValueChange={(val) => {
+                    setAskCustomerMobile(val);
+                    updateAppSetting('askCustomerMobile', val);
+                  }}
+                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              <View style={styles.settingToggleRow}>
+                <View style={styles.settingToggleContent}>
+                  <Text style={styles.settingToggleLabel}>Auto-Print Thermal Receipt</Text>
+                  <Text style={styles.settingToggleSub}>
+                    Automatically dispatch print job to thermal printer on payment success
+                  </Text>
+                </View>
+                <Switch
+                  value={autoPrintReceipt}
+                  onValueChange={(val) => {
+                    setAutoPrintReceipt(val);
+                    updateAppSetting('autoPrintReceipt', val);
+                  }}
+                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              {/* Receipt Paper Width Segmented Control */}
+              <View style={{ paddingTop: 10, paddingBottom: 4 }}>
+                <Text style={styles.settingToggleLabel}>Thermal Printer Paper Width</Text>
+                <Text style={styles.settingToggleSub}>
+                  Select roll width format for ESC/POS receipt layout
+                </Text>
+                <View style={styles.paperWidthRow}>
+                  <TouchableOpacity
+                    style={[styles.paperWidthPill, receiptPaperWidth === '58mm' && styles.paperWidthPillActive]}
+                    onPress={() => {
+                      setReceiptPaperWidth('58mm');
+                      updateAppSetting('receiptPaperWidth', '58mm');
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.paperWidthPillText, receiptPaperWidth === '58mm' && styles.paperWidthPillTextActive]}>
+                      58mm (2-Inch Mini)
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.paperWidthPill, receiptPaperWidth === '80mm' && styles.paperWidthPillActive]}
+                    onPress={() => {
+                      setReceiptPaperWidth('80mm');
+                      updateAppSetting('receiptPaperWidth', '80mm');
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.paperWidthPillText, receiptPaperWidth === '80mm' && styles.paperWidthPillTextActive]}>
+                      80mm (3-Inch Standard)
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+
+            {/* Section 3: Cloud Sync & Diagnostics */}
+            <View style={styles.profileCard}>
+              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <DatabaseIcon size={18} color={Colors.black} />
+                  <Text style={styles.settingsSectionTitle}>Cloud Sync & Diagnostics</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.profileRefreshBtn}
+                  onPress={() => {
+                    refreshAllData();
+                    showToast({
+                      id: Date.now().toString(),
+                      type: 'INFO',
+                      title: 'Data Synced',
+                      message: 'Latest catalog & store records fetched from Supabase.',
+                    });
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <RefreshIcon size={14} color={Colors.black} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.settingsFieldRow}>
+                <Text style={styles.settingsFieldLabel}>Database Provider</Text>
+                <View style={styles.cloudBadge}>
+                  <View style={styles.greenDot} />
+                  <Text style={styles.cloudBadgeText}>Supabase PostgreSQL (Live)</Text>
+                </View>
+              </View>
+
+              <View style={styles.settingsFieldRow}>
+                <Text style={styles.settingsFieldLabel}>Realtime Synchronization</Text>
+                <Text style={styles.settingsFieldValue}>Active (Postgres Pub/Sub)</Text>
+              </View>
+
+              <View style={styles.settingToggleRow}>
+                <View style={styles.settingToggleContent}>
+                  <Text style={styles.settingToggleLabel}>Offline Cache Fallback</Text>
+                  <Text style={styles.settingToggleSub}>
+                    Retain catalog & offline pending sales if internet disconnects
+                  </Text>
+                </View>
+                <Switch
+                  value={offlineSyncEnabled}
+                  onValueChange={(val) => {
+                    setOfflineSyncEnabled(val);
+                    updateAppSetting('offlineSync', val);
+                  }}
+                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              <View style={styles.settingsFieldRow}>
+                <Text style={styles.settingsFieldLabel}>App Version</Text>
+                <Text style={styles.settingsFieldValue}>v2.4.0 (Retail Terminal)</Text>
+              </View>
+
+              <TouchableOpacity
+                style={styles.syncActionBtn}
+                onPress={() => {
+                  refreshAllData();
+                  showToast({
+                    id: Date.now().toString(),
+                    type: 'SUCCESS',
+                    title: 'Cache Refreshed',
+                    message: 'Local memory cache flushed & latest store state reloaded.',
+                  });
+                }}
+                activeOpacity={0.8}
+              >
+                <RefreshIcon size={14} color={Colors.black} />
+                <Text style={styles.syncActionBtnText}>Clear Local Cache & Force Sync</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Section 4: Terminal Session Action */}
+            <View style={[styles.profileActionsRow, { marginTop: 4, marginBottom: 20 }]}>
+              <TouchableOpacity
+                style={[styles.profileRoleBtn, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}
+                onPress={handleLogout}
+              >
+                <Text style={[styles.profileRoleBtnText, { color: '#DC2626' }]}>
+                  Sign Out & Clear Session
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        )}
+      </View>
+    </SafeAreaView>
+
+    {/* Responsive Bottom Navigation Bar */}
+    <View style={styles.navBar}>
+        {/* 1. Home */}
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => setActiveTab('HOME')}
+          activeOpacity={0.75}
+        >
+          <HomeIcon
+            size={22}
+            color={activeTab === 'HOME' ? Colors.black : Colors.muted}
+            strokeWidth={activeTab === 'HOME' ? 2.5 : 1.8}
+          />
+          <Text style={[styles.navLabel, activeTab === 'HOME' && styles.navLabelActive]}>
+            Home
+          </Text>
+        </TouchableOpacity>
+
+        {/* 2. Bill */}
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => setActiveTab('POS')}
+          activeOpacity={0.75}
+        >
+          <ReceiptIcon
+            size={22}
+            color={activeTab === 'POS' ? Colors.black : Colors.muted}
+            strokeWidth={activeTab === 'POS' ? 2.5 : 1.8}
+          />
+          <Text style={[styles.navLabel, activeTab === 'POS' && styles.navLabelActive]}>
+            Bill
+          </Text>
+        </TouchableOpacity>
+
+        {/* 3. Analyze */}
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => setActiveTab('REPORTS')}
+          activeOpacity={0.75}
+        >
+          <View style={styles.navIconWrapper}>
+            <ChartBarIcon
+              size={22}
+              color={activeTab === 'REPORTS' ? Colors.black : Colors.muted}
+              strokeWidth={activeTab === 'REPORTS' ? 2.5 : 1.8}
+            />
+            {holdOrdersCount > 0 && (
+              <View style={styles.holdBadge}>
+                <Text style={styles.holdBadgeText}>{holdOrdersCount}</Text>
+              </View>
+            )}
+          </View>
+          <Text style={[styles.navLabel, activeTab === 'REPORTS' && styles.navLabelActive]}>
+            Analyze
+          </Text>
+        </TouchableOpacity>
+
+        {/* 4. Profile */}
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => setActiveTab('PROFILE')}
+          activeOpacity={0.75}
+        >
+          <UserIcon
+            size={22}
+            color={activeTab === 'PROFILE' ? Colors.black : Colors.muted}
+            strokeWidth={activeTab === 'PROFILE' ? 2.5 : 1.8}
+          />
+          <Text style={[styles.navLabel, activeTab === 'PROFILE' && styles.navLabelActive]}>
+            Profile
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* ===================== NOTIFICATIONS & RECENT SYNC MODAL ===================== */}
+      <Modal visible={notificationModalVisible} animationType="slide" transparent>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.notificationCard}>
+            <View style={styles.dialogHeader}>
+              <View style={styles.dialogHeaderLeft}>
+                <BellIcon size={18} color={Colors.gold} />
+                <Text style={styles.dialogTitle}>Activity & Sync Alerts</Text>
+              </View>
+              <TouchableOpacity onPress={() => setNotificationModalVisible(false)}>
+                <CloseIcon size={20} color={Colors.muted} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Socket Status Row */}
+            <View style={styles.socketStatusRow}>
+              <View style={[styles.statusDot, { backgroundColor: socketConnected ? Colors.green : Colors.red }]} />
+              <Text style={styles.socketStatusText}>
+                {socketConnected ? 'Live POS Socket Active (Port 5001)' : 'Reconnecting to Server...'}
+              </Text>
+            </View>
+
+            <Text style={styles.notifSectionTitle}>Recent UPI Notifications ({paymentLogs.length})</Text>
+
+            <ScrollView style={styles.notifScroll} showsVerticalScrollIndicator={false}>
+              {paymentLogs.length === 0 ? (
+                <View style={styles.emptyNotifs}>
+                  <Text style={styles.emptyNotifText}>No recent payments received yet.</Text>
+                </View>
+              ) : (
+                paymentLogs.slice(0, 10).map((log) => (
+                  <View key={log.id} style={styles.notifItem}>
+                    <View style={styles.notifItemTop}>
+                      <Text style={styles.notifAmount}>+₹{log.amount.toFixed(2)}</Text>
+                      <View style={[styles.notifTag, log.isMatched ? styles.notifTagOk : styles.notifTagPending]}>
+                        <Text style={[styles.notifTagText, log.isMatched ? styles.textOk : styles.textLow]}>
+                          {log.isMatched ? 'MATCHED' : 'UNMATCHED'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.notifSender}>
+                      {log.senderName || log.receiverUpi || 'UPI Payment Alert'} • UTR: {log.utr || 'N/A'}
+                    </Text>
+                    <Text style={styles.notifTime}>
+                      {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </Text>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={styles.notifCloseBtn}
+              onPress={() => setNotificationModalVisible(false)}
+            >
+              <Text style={styles.notifCloseText}>Dismiss</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ===================== FAB QUICK ACTION SHEET MODAL ===================== */}
+      <Modal visible={fabMenuVisible} animationType="fade" transparent>
+        <TouchableOpacity
+          style={styles.modalBackdrop}
+          activeOpacity={1}
+          onPress={() => setFabMenuVisible(false)}
+        >
+          <View style={styles.fabMenuCard}>
+            <Text style={styles.fabMenuHeading}>Quick Actions</Text>
+
+            <TouchableOpacity
+              style={styles.fabMenuItem}
+              onPress={() => {
+                setFabMenuVisible(false);
+                setActiveTab('POS');
+              }}
+            >
+              <View style={styles.fabMenuIcon}>
+                <ShoppingBagIcon size={18} color={Colors.goldTextDark} />
+              </View>
+              <View>
+                <Text style={styles.fabMenuTitle}>Start New POS Bill</Text>
+                <Text style={styles.fabMenuSub}>Add items and charge via Dynamic UPI QR</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.fabMenuItem}
+              onPress={() => {
+                setFabMenuVisible(false);
+                setNewProductModalVisible(true);
+              }}
+            >
+              <View style={styles.fabMenuIcon}>
+                <IsometricCubeIcon size={18} color={Colors.goldTextDark} />
+              </View>
+              <View>
+                <Text style={styles.fabMenuTitle}>Add New Product</Text>
+                <Text style={styles.fabMenuSub}>Register new SKU into inventory catalog</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.fabMenuItem}
+              onPress={() => {
+                setFabMenuVisible(false);
+                if (products.length > 0) {
+                  setSelectedProductToRestock(products[0]);
+                  setRestockModalVisible(true);
+                }
+              }}
+            >
+              <View style={styles.fabMenuIcon}>
+                <RefreshIcon size={18} color={Colors.goldTextDark} />
+              </View>
+              <View>
+                <Text style={styles.fabMenuTitle}>Restock Inventory</Text>
+                <Text style={styles.fabMenuSub}>Replenish opening stock levels</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.fabMenuItem}
+              onPress={() => {
+                setFabMenuVisible(false);
+                setActiveTab('PROFILE');
+              }}
+            >
+              <View style={styles.fabMenuIcon}>
+                <ZapIcon size={18} color={Colors.goldTextDark} />
+              </View>
+              <View>
+                <Text style={styles.fabMenuTitle}>Test Sync & UPI Routing</Text>
+                <Text style={styles.fabMenuSub}>Simulate incoming bank notifications</Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* ===================== CART REVIEW SHEET MODAL ===================== */}
+      <CartSheetModal
+        visible={cartSheetVisible}
+        cart={cart}
+        discount={discount}
+        discountType={discountType}
+        onSetDiscount={setDiscount}
+        onSetDiscountType={setDiscountType}
+        onAddToCart={addToCart}
+        onRemoveFromCart={removeFromCart}
+        onUpdateQuantity={updateCartQuantity}
+        onClearCart={clearCart}
+        onClose={() => setCartSheetVisible(false)}
+        onProceedToCheckout={() => setCheckoutModalVisible(true)}
+      />
+
+      {/* ===================== MANUAL QUANTITY MODAL ===================== */}
+      <ManualQuantityModal
+        visible={manualQtyProduct !== null}
+        product={manualQtyProduct?.product || null}
+        initialQuantity={manualQtyProduct?.quantity || 1}
+        isModal={true}
+        onClose={() => setManualQtyProduct(null)}
+        onConfirm={(prod, qty) => {
+          updateCartQuantity(prod, qty);
+          setManualQtyProduct(null);
+        }}
+      />
+
+      {/* ===================== CHECKOUT & TENDER MODAL ===================== */}
+      <CheckoutModal
+        visible={checkoutModalVisible}
+        grandTotal={grandTotal}
+        paymentMode={paymentMode}
+        onSetPaymentMode={setPaymentMode}
+        upiAccounts={upiAccounts}
+        selectedUpiId={selectedUpiId}
+        onSelectUpiId={setSelectedUpiId}
+        isProcessing={isProcessingOrder}
+        onConfirmPayment={handleConfirmOrder}
+        onClose={() => setCheckoutModalVisible(false)}
+      />
+
+      {/* ===================== DYNAMIC UPI QR SHEET (FINTECH RECEIPT STYLE) ===================== */}
+      <DynamicQrSheet
+        visible={qrSheetVisible}
+        order={currentOrder}
+        qrData={qrCodeData}
+        selectedUpi={selectedUpiAccount}
+        onPutOnHold={handleParkCurrentOrderOnHold}
+        onManualPaid={async (orderId, orderNum) => {
+          try {
+            await SupabaseData.manualVerifyPayment(orderId);
+            setQrSheetVisible(false);
+            setCurrentOrder(null);
+            setQrCodeData(null);
+            setCart([]);
+            showToast({
+              id: Date.now().toString(),
+              type: 'SUCCESS',
+              title: 'UPI Payment Confirmed',
+              message: `Invoice #${orderNum} marked as PAID via UPI.`,
+            });
+            await refreshAllData();
+          } catch (err: any) {
+            showToast({
+              id: Date.now().toString(),
+              type: 'WARNING',
+              title: 'Verification Failed',
+              message: err?.message || 'Could not verify payment.',
+            });
+          }
+        }}
+        onCancelOrder={async (orderId) => {
+          try {
+            const res = await SupabaseData.cancelOrder(orderId);
+            setQrSheetVisible(false);
+            setCurrentOrder(null);
+            setQrCodeData(null);
+            const restoredCount = res.restoredItems.reduce((acc, it) => acc + it.quantity, 0);
+            showToast({
+              id: Date.now().toString(),
+              type: 'INFO',
+              title: 'Order Cancelled',
+              message: `Invoice #${res.order?.orderNumber || ''} cancelled. Restored ${restoredCount} units to stock.`,
+            });
+            await refreshAllData();
+          } catch (err: any) {
+            showToast({
+              id: Date.now().toString(),
+              type: 'WARNING',
+              title: 'Error Cancelling Order',
+              message: err.message || 'Could not cancel order.',
+            });
+          }
+        }}
+        onClose={() => {
+          setQrSheetVisible(false);
+          setCurrentOrder(null);
+          setQrCodeData(null);
+        }}
+      />
+
+      {/* ===================== RESTOCK MODAL ===================== */}
+      <Modal visible={restockModalVisible} animationType="fade" transparent>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.dialogCard}>
+            <Text style={styles.dialogTitle}>Restock Inventory</Text>
+            <Text style={styles.dialogSub}>{selectedProductToRestock?.name}</Text>
+
+            <Text style={styles.fieldLabel}>Quantity to Add:</Text>
+            <TextInput
+              style={styles.fieldInput}
+              value={restockQty}
+              onChangeText={setRestockQty}
+              keyboardType="numeric"
+            />
+
+            <View style={styles.dialogButtons}>
+              <TouchableOpacity
+                style={styles.dialogCancelBtn}
+                onPress={() => setRestockModalVisible(false)}
+              >
+                <Text style={styles.dialogCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.dialogSubmitBtn}
+                onPress={handleRestockSubmit}
+              >
+                <Text style={styles.dialogSubmitText}>Confirm Restock</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ===================== NEW PRODUCT MODAL ===================== */}
+      <Modal visible={newProductModalVisible} animationType="slide" transparent>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={styles.formCard}>
+            <View style={styles.formHeader}>
+              <Text style={styles.formTitle}>Add Product to Catalog</Text>
+              <TouchableOpacity onPress={() => setNewProductModalVisible(false)}>
+                <CloseIcon size={20} color={Colors.muted} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              style={styles.formBody}
+              contentContainerStyle={styles.formBodyContent}
+              keyboardShouldPersistTaps="handled"
+              bounces={false}
+            >
+              <Text style={styles.fieldLabel}>Product Name *</Text>
+              <TextInput
+                style={styles.fieldInput}
+                placeholder="e.g. Basmati Rice 25 kg"
+                placeholderTextColor={Colors.muted}
+                value={newProdName}
+                onChangeText={setNewProdName}
+              />
+
+              <View style={styles.rowTwo}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={styles.fieldLabel}>Selling Price (₹) *</Text>
+                  <TextInput
+                    style={styles.fieldInput}
+                    placeholder="250"
+                    placeholderTextColor={Colors.muted}
+                    value={newProdPrice}
+                    onChangeText={setNewProdPrice}
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.fieldLabel}>Cost Price (₹) *</Text>
+                  <TextInput
+                    style={styles.fieldInput}
+                    placeholder="210"
+                    placeholderTextColor={Colors.muted}
+                    value={newProdCost}
+                    onChangeText={setNewProdCost}
+                    keyboardType="numeric"
+                  />
+                </View>
+              </View>
+
+              {isGstStore ? (
+                <View style={styles.rowTwo}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={styles.fieldLabel}>Opening Stock</Text>
+                    <TextInput
+                      style={styles.fieldInput}
+                      placeholder="20"
+                      placeholderTextColor={Colors.muted}
+                      value={newProdStock}
+                      onChangeText={setNewProdStock}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.fieldLabel}>GST Rate (%)</Text>
+                    <TextInput
+                      style={styles.fieldInput}
+                      placeholder="5"
+                      placeholderTextColor={Colors.muted}
+                      value={newProdTax}
+                      onChangeText={setNewProdTax}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                </View>
+              ) : (
+                <View style={{ marginBottom: 2 }}>
+                  <Text style={styles.fieldLabel}>Opening Stock</Text>
+                  <TextInput
+                    style={styles.fieldInput}
+                    placeholder="20"
+                    placeholderTextColor={Colors.muted}
+                    value={newProdStock}
+                    onChangeText={setNewProdStock}
+                    keyboardType="numeric"
+                  />
+                </View>
+              )}
+
+              <Text style={styles.fieldLabel}>Category</Text>
+              <TextInput
+                style={styles.fieldInput}
+                placeholder="Grocery"
+                placeholderTextColor={Colors.muted}
+                value={newProdCategory}
+                onChangeText={setNewProdCategory}
+              />
+
+              <Text style={styles.fieldLabel}>SKU / Aisle Location</Text>
+              <TextInput
+                style={styles.fieldInput}
+                placeholder="e.g. SKU-101 / Aisle 2"
+                placeholderTextColor={Colors.muted}
+                value={newProdSku}
+                onChangeText={setNewProdSku}
+              />
+
+              <TouchableOpacity
+                style={styles.formSubmitBtn}
+                onPress={handleCreateProductSubmit}
+              >
+                <Text style={styles.formSubmitBtnText}>Save Product to Inventory</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ===================== ADD UPI MODAL ===================== */}
+      <Modal visible={addUpiModalVisible} animationType="slide" transparent>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.dialogCard}>
+            <View style={styles.formHeader}>
+              <Text style={styles.dialogTitle}>Add UPI Payment VPA</Text>
+              <TouchableOpacity onPress={() => setAddUpiModalVisible(false)}>
+                <CloseIcon size={20} color={Colors.muted} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.fieldLabel}>UPI Address (VPA) *</Text>
+            <TextInput
+              style={styles.fieldInput}
+              placeholder="e.g. storename@okhdfcbank"
+              placeholderTextColor={Colors.muted}
+              value={newUpiId}
+              onChangeText={setNewUpiId}
+              autoCapitalize="none"
+            />
+
+            <Text style={styles.fieldLabel}>Settlement Bank Name</Text>
+            <TextInput
+              style={styles.fieldInput}
+              placeholder="HDFC Bank"
+              placeholderTextColor={Colors.muted}
+              value={newUpiBank}
+              onChangeText={setNewUpiBank}
+            />
+
+            <View style={styles.dialogButtons}>
+              <TouchableOpacity
+                style={styles.dialogCancelBtn}
+                onPress={() => setAddUpiModalVisible(false)}
+              >
+                <Text style={styles.dialogCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.dialogSubmitBtn}
+                onPress={handleAddUpiSubmit}
+              >
+                <Text style={styles.dialogSubmitText}>Save UPI Account</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ===================== EDIT STOCK MODAL ===================== */}
+      <Modal visible={editStockModalVisible} animationType="fade" transparent>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={styles.dialogCard}>
+            <View style={styles.formHeader}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={styles.dialogTitle}>Edit Stock & Details</Text>
+                <Text style={styles.dialogSub} numberOfLines={1}>{selectedProductToEdit?.name}</Text>
+              </View>
+              <TouchableOpacity onPress={() => setEditStockModalVisible(false)}>
+                <CloseIcon size={20} color={Colors.muted} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.rowTwo}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <Text style={styles.fieldLabel}>Current Stock *</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  value={editStockQty}
+                  onChangeText={setEditStockQty}
+                  keyboardType="numeric"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldLabel}>Low Threshold</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  value={editStockLowThreshold}
+                  onChangeText={setEditStockLowThreshold}
+                  keyboardType="numeric"
+                />
+              </View>
+            </View>
+
+            <View style={styles.rowTwo}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <Text style={styles.fieldLabel}>Max Stock Capacity</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  value={editStockMaxCapacity}
+                  onChangeText={setEditStockMaxCapacity}
+                  placeholder="e.g. 124"
+                  placeholderTextColor={Colors.muted}
+                  keyboardType="numeric"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldLabel}>SKU / Aisle</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  value={editStockSku}
+                  onChangeText={setEditStockSku}
+                  placeholder="e.g. SKU-101 / Aisle 2"
+                  placeholderTextColor={Colors.muted}
+                />
+              </View>
+            </View>
+
+            <View style={styles.rowTwo}>
+              <View style={{ flex: 1, marginRight: 8 }}>
+                <Text style={styles.fieldLabel}>Selling Price (₹)</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  value={editStockSellingPrice}
+                  onChangeText={setEditStockSellingPrice}
+                  keyboardType="numeric"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.fieldLabel}>Cost Price (₹)</Text>
+                <TextInput
+                  style={styles.fieldInput}
+                  value={editStockCostPrice}
+                  onChangeText={setEditStockCostPrice}
+                  keyboardType="numeric"
+                />
+              </View>
+            </View>
+
+            <View style={styles.dialogButtons}>
+              <TouchableOpacity
+                style={styles.dialogCancelBtn}
+                onPress={() => setEditStockModalVisible(false)}
+              >
+                <Text style={styles.dialogCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.dialogSubmitBtn}
+                onPress={handleSaveEditStockSubmit}
+              >
+                <Text style={styles.dialogSubmitText}>Save Stock Changes</Text>
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              style={styles.dialogDeleteProdBtn}
+              onPress={() => {
+                if (selectedProductToEdit) {
+                  setEditStockModalVisible(false);
+                  handlePromptDeleteProduct(selectedProductToEdit);
+                }
+              }}
+              activeOpacity={0.8}
+            >
+              <TrashIcon size={14} color={Colors.red} />
+              <Text style={styles.dialogDeleteProdBtnText}>Remove Product from Catalog</Text>
+            </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ===================== EDIT UPI MODAL ===================== */}
+      <Modal visible={editUpiModalVisible} animationType="slide" transparent>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={styles.dialogCard}>
+            <View style={styles.formHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.dialogTitle}>Edit UPI Account</Text>
+                <Text style={styles.dialogSub}>Update endpoint routing & daily threshold</Text>
+              </View>
+              <TouchableOpacity onPress={() => setEditUpiModalVisible(false)}>
+                <CloseIcon size={20} color={Colors.muted} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.fieldLabel}>UPI Address (VPA) *</Text>
+            <TextInput
+              style={styles.fieldInput}
+              value={editUpiId}
+              onChangeText={setEditUpiId}
+              autoCapitalize="none"
+            />
+
+            <Text style={styles.fieldLabel}>Settlement Bank</Text>
+            <TextInput
+              style={styles.fieldInput}
+              value={editUpiBank}
+              onChangeText={setEditUpiBank}
+            />
+
+            <Text style={styles.fieldLabel}>Payee Display Name</Text>
+            <TextInput
+              style={styles.fieldInput}
+              value={editUpiPayee}
+              onChangeText={setEditUpiPayee}
+            />
+
+            <Text style={styles.fieldLabel}>Daily Cap Threshold (₹)</Text>
+            <TextInput
+              style={styles.fieldInput}
+              value={editUpiDailyCap}
+              onChangeText={setEditUpiDailyCap}
+              keyboardType="numeric"
+            />
+
+            <TouchableOpacity
+              style={styles.toggleRow}
+              onPress={() => setEditUpiIsDefault(!editUpiIsDefault)}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.toggleCheckbox, editUpiIsDefault && styles.toggleCheckboxActive]}>
+                {editUpiIsDefault && <CheckIcon size={12} color={Colors.goldTextDark} strokeWidth={3} />}
+              </View>
+              <Text style={styles.toggleText}>Set as primary default for dynamic QR</Text>
+            </TouchableOpacity>
+
+            <View style={styles.dialogButtons}>
+              <TouchableOpacity
+                style={styles.dialogCancelBtn}
+                onPress={() => setEditUpiModalVisible(false)}
+              >
+                <Text style={styles.dialogCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.dialogSubmitBtn}
+                onPress={handleUpdateUpiSubmit}
+              >
+                <Text style={styles.dialogSubmitText}>Save UPI Changes</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ===================== DELETE UPI CONFIRMATION MODAL ===================== */}
+      <Modal visible={deleteUpiModalVisible} animationType="fade" transparent>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.dialogCard}>
+            <Text style={styles.dialogTitle}>Remove UPI Account?</Text>
+            <Text style={styles.dialogSub}>
+              Are you sure you want to remove {upiToDelete?.vpa}? It will no longer receive or route customer payments.
+            </Text>
+
+            <View style={styles.dialogButtons}>
+              <TouchableOpacity
+                style={styles.dialogCancelBtn}
+                onPress={() => {
+                  setDeleteUpiModalVisible(false);
+                  setUpiToDelete(null);
+                }}
+              >
+                <Text style={styles.dialogCancelText}>Keep Account</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.dialogSubmitBtn, { backgroundColor: Colors.red }]}
+                onPress={handleConfirmDeleteUpi}
+              >
+                <Text style={[styles.dialogSubmitText, { color: '#FFFFFF' }]}>Delete Endpoint</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ===================== DELETE PRODUCT CONFIRMATION MODAL ===================== */}
+      <Modal visible={deleteProductModalVisible} animationType="fade" transparent>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.dialogCard}>
+            <Text style={styles.dialogTitle}>Remove Product?</Text>
+            <Text style={styles.dialogSub}>
+              Are you sure you want to remove &quot;{productToDelete?.name}&quot;? It will be removed from inventory and the POS catalog.
+            </Text>
+
+            <View style={styles.dialogButtons}>
+              <TouchableOpacity
+                style={styles.dialogCancelBtn}
+                onPress={() => {
+                  setDeleteProductModalVisible(false);
+                  setProductToDelete(null);
+                }}
+              >
+                <Text style={styles.dialogCancelText}>Keep Product</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.dialogSubmitBtn, { backgroundColor: Colors.red }]}
+                onPress={handleConfirmDeleteProduct}
+              >
+                <Text style={[styles.dialogSubmitText, { color: '#FFFFFF' }]}>Delete Product</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      {/* Edit Organization Details Modal */}
+      <EditOrganizationModal
+        visible={editOrgModalVisible}
+        organization={organization}
+        onClose={() => setEditOrgModalVisible(false)}
+        onSave={handleSaveOrganization}
+      />
+
+      {/* Edit Staff Member Modal */}
+      <EditUserModal
+        visible={editUserModalVisible}
+        member={selectedMemberToEdit}
+        isOwner={isEditingOwner}
+        onClose={() => setEditUserModalVisible(false)}
+        onSave={handleSaveMemberUpdates}
+        onToggleStatus={handleToggleMemberActive}
+      />
+
+      {/* ===================== ADD USER / STAFF MODAL ===================== */}
+      <Modal
+        visible={addUserModalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => {
+          if (!isAddingUser) {
+            setAddUserModalVisible(false);
+            setAddUserError(null);
+          }
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={styles.formCard}>
+            <View style={styles.formHeader}>
+              <View style={{ flex: 1, paddingRight: 8 }}>
+                <Text style={styles.formTitle}>Add Team Member</Text>
+                <Text style={styles.dialogSub}>
+                  Create staff credentials for store POS operations
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  if (!isAddingUser) {
+                    setAddUserModalVisible(false);
+                    setAddUserError(null);
+                  }
+                }}
+                disabled={isAddingUser}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <CloseIcon size={20} color={Colors.muted} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              style={styles.formBody}
+              contentContainerStyle={styles.formBodyContent}
+              keyboardShouldPersistTaps="handled"
+              bounces={false}
+            >
+              <Text style={styles.fieldLabel}>Full Name *</Text>
+              <TextInput
+                style={styles.fieldInput}
+                placeholder="e.g. Rahul Sharma"
+                placeholderTextColor={Colors.muted}
+                value={newMemberName}
+                onChangeText={(text) => {
+                  setNewMemberName(text);
+                  if (addUserError) setAddUserError(null);
+                }}
+                autoCapitalize="words"
+                editable={!isAddingUser}
+              />
+
+              <Text style={styles.fieldLabel}>Work Email *</Text>
+              <TextInput
+                style={styles.fieldInput}
+                placeholder="e.g. rahul@store.in"
+                placeholderTextColor={Colors.muted}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={newMemberEmail}
+                onChangeText={(text) => {
+                  setNewMemberEmail(text);
+                  if (addUserError) setAddUserError(null);
+                }}
+                editable={!isAddingUser}
+              />
+
+              <Text style={styles.fieldLabel}>Access Role *</Text>
+              <View style={styles.roleSelectorRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.roleSelectBox,
+                    newMemberRole === 'CASHIER' && styles.roleSelectBoxActive,
+                  ]}
+                  onPress={() => setNewMemberRole('CASHIER')}
+                  activeOpacity={0.85}
+                  disabled={isAddingUser}
+                >
+                  <Text style={[styles.roleSelectTitle, newMemberRole === 'CASHIER' && styles.roleSelectTitleActive]}>
+                    CASHIER
+                  </Text>
+                  <Text style={styles.roleSelectDesc}>
+                    Billing & POS checkout only. Cannot edit bank UPI or inventory prices.
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.roleSelectBox,
+                    newMemberRole === 'ADMIN' && styles.roleSelectBoxActive,
+                  ]}
+                  onPress={() => setNewMemberRole('ADMIN')}
+                  activeOpacity={0.85}
+                  disabled={isAddingUser}
+                >
+                  <Text style={[styles.roleSelectTitle, newMemberRole === 'ADMIN' && styles.roleSelectTitleActive]}>
+                    ADMIN
+                  </Text>
+                  <Text style={styles.roleSelectDesc}>
+                    Full access to inventory, pricing, analytics & UPI routing.
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.fieldLabel}>Initial Password</Text>
+              <TextInput
+                style={styles.fieldInput}
+                placeholder="e.g. UdanPass2026!"
+                placeholderTextColor={Colors.muted}
+                value={newMemberPassword}
+                onChangeText={(text) => {
+                  setNewMemberPassword(text);
+                  if (addUserError) setAddUserError(null);
+                }}
+                editable={!isAddingUser}
+              />
+
+              {addUserError && (
+                <View style={styles.modalErrorBanner}>
+                  <Text style={styles.modalErrorBannerText}>{addUserError}</Text>
+                </View>
+              )}
+
+              <TouchableOpacity
+                style={[styles.formSubmitBtn, isAddingUser && { opacity: 0.7 }]}
+                onPress={handleAddUserSubmit}
+                activeOpacity={0.85}
+                disabled={isAddingUser}
+              >
+                {isAddingUser ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.dialogSubmitText}>Add Staff Member</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  appRoot: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#F8F9FA',
+  },
+  topHeader: {
+    backgroundColor: '#F8F9FA',
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'android' ? 12 : 8,
+    paddingBottom: 8,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  headerLeftGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  gridBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  headerRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  bellBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  bellDot: {
+    position: 'absolute',
+    top: 9,
+    right: 9,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#EF4444',
+  },
+  mainContainer: {
+    flex: 1,
+    backgroundColor: Colors.obsidian,
+  },
+  posContainer: {
+    flex: 1,
+  },
+  searchSection: {
+    backgroundColor: '#F8F9FA',
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#ECEFF2',
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    height: 44,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: '#ECEFF2',
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13,
+    color: Colors.black,
+    paddingVertical: 0,
+    fontWeight: '500',
+  },
+  categoryScroll: {
+    marginTop: 10,
+  },
+  categoryContent: {
+    gap: 8,
+    paddingBottom: 4,
+  },
+  categoryPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#ECEFF2',
+    gap: 6,
+  },
+  categoryPillActive: {
+    backgroundColor: Colors.black,
+    borderColor: Colors.black,
+  },
+  categoryPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.black,
+  },
+  categoryPillTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  categoryBadge: {
+    backgroundColor: '#F1F3F5',
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  categoryBadgeActive: {
+    backgroundColor: '#262930',
+  },
+  categoryBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: Colors.muted,
+  },
+  categoryBadgeTextActive: {
+    color: '#FFFFFF',
+  },
+  productGridContent: {
+    padding: 12,
+    paddingBottom: 16,
+  },
+  gridRowWrapper: {
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  gridItemContainer: {
+    width: '48.5%',
+  },
+  profileContainer: {
+    flex: 1,
+    padding: 14,
+  },
+  profileCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#ECEFF2',
+    marginBottom: 14,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  profileHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  profileAvatarBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#F1F3F5',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  profileAvatarText: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: Colors.black,
+  },
+  profileOrgName: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: Colors.black,
+    marginBottom: 2,
+  },
+  profileOrgSub: {
+    fontSize: 11,
+    color: Colors.muted,
+    fontWeight: '500',
+  },
+  profileActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#ECEFF2',
+  },
+  profileRoleBtn: {
+    backgroundColor: '#F1F3F5',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  profileRoleBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: Colors.black,
+  },
+  profileRefreshBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#F1F3F5',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  settingsHeader: {
+    marginBottom: 16,
+  },
+  settingsHeaderTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: Colors.black,
+    letterSpacing: -0.5,
+  },
+  settingsHeaderSub: {
+    fontSize: 12,
+    color: Colors.muted,
+    marginTop: 4,
+  },
+  settingsSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 14,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F3F5',
+  },
+  settingsSectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.black,
+    letterSpacing: -0.2,
+  },
+  settingsFieldRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F9FAFB',
+  },
+  settingsFieldLabel: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  settingsFieldValue: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.black,
+  },
+  roleBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  roleBadgeAdmin: {
+    backgroundColor: '#FEF3C7',
+  },
+  roleBadgeCashier: {
+    backgroundColor: '#DBEAFE',
+  },
+  roleBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  roleBadgeTextAdmin: {
+    color: '#92400E',
+  },
+  roleBadgeTextCashier: {
+    color: '#1E40AF',
+  },
+  cloudBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  greenDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#10B981',
+  },
+  cloudBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#065F46',
+  },
+  addStaffHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.black,
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    gap: 4,
+  },
+  addStaffHeaderBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  profileSectionSubtitle: {
+    fontSize: 11,
+    color: Colors.muted,
+    lineHeight: 15,
+    marginBottom: 12,
+  },
+  teamMemberItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8F9FA',
+    borderRadius: 14,
+    padding: 10,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#ECEFF2',
+  },
+  memberAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.black,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  memberAvatarText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  memberInfo: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  memberNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  memberName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.black,
+  },
+  memberEmail: {
+    fontSize: 11,
+    color: Colors.muted,
+    marginTop: 1,
+  },
+  ownerBadge: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 5,
+  },
+  ownerBadgeText: {
+    fontSize: 8.5,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  memberDeleteBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#FEE2E2',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  memberEditBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  memberActionBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  memberDisableBtn: {
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  memberEnableBtn: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  teamMemberItemDisabled: {
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+    opacity: 0.82,
+  },
+  memberNameDisabled: {
+    color: '#64748B',
+  },
+  disabledBadge: {
+    backgroundColor: '#FEE2E2',
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  disabledBadgeText: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: '#DC2626',
+    letterSpacing: 0.4,
+  },
+  emptyTeamPrompt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#D1D5DB',
+    borderRadius: 12,
+    gap: 6,
+    marginTop: 4,
+  },
+  emptyTeamPromptText: {
+    fontSize: 11.5,
+    color: Colors.muted,
+    fontWeight: '600',
+  },
+  roleSelectorRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  roleSelectBox: {
+    flex: 1,
+    backgroundColor: '#F8F9FA',
+    borderRadius: 12,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  roleSelectBoxActive: {
+    backgroundColor: '#F0FDF4',
+    borderColor: Colors.black,
+    borderWidth: 1.5,
+  },
+  roleSelectTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.black,
+    marginBottom: 2,
+  },
+  roleSelectTitleActive: {
+    color: Colors.black,
+  },
+  roleSelectDesc: {
+    fontSize: 10,
+    color: Colors.muted,
+    lineHeight: 13,
+  },
+  upiSectionWrap: {
+    marginBottom: 14,
+  },
+  simulatorSectionWrap: {
+    marginBottom: 40,
+  },
+  settingToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  settingToggleContent: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  settingToggleLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 2,
+  },
+  settingToggleSub: {
+    fontSize: 11,
+    color: '#6B7280',
+    lineHeight: 15,
+  },
+  paperWidthRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  paperWidthPill: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  paperWidthPillActive: {
+    backgroundColor: '#111827',
+    borderColor: '#111827',
+  },
+  paperWidthPillText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#4B5563',
+  },
+  paperWidthPillTextActive: {
+    color: '#FFFFFF',
+  },
+  syncActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    paddingVertical: 11,
+    borderRadius: 12,
+    marginTop: 14,
+  },
+  syncActionBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  settingsDoneBtn: {
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: '#111827',
+  },
+  settingsDoneBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  appSettingsEntryCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#ECEFF2',
+  },
+  navBar: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    paddingTop: 8,
+    paddingBottom: Platform.OS === 'ios' ? 24 : 10,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    width: '100%',
+  },
+  navItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 2,
+    paddingHorizontal: 4,
+  },
+  navIconWrapper: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 26,
+    height: 26,
+  },
+  navLabel: {
+    color: '#9CA3AF',
+    fontSize: 10.5,
+    fontWeight: '600',
+    marginTop: 3,
+    textAlign: 'center',
+  },
+  navLabelActive: {
+    color: '#0F1115',
+    fontWeight: '800',
+  },
+  centerFab: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#0F1115',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 4,
+    marginTop: -8,
+  },
+  holdBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -8,
+    backgroundColor: '#0F1115',
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 3,
+  },
+  holdBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '900',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(12, 12, 14, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  notificationCard: {
+    width: '100%',
+    maxWidth: 360,
+    maxHeight: '80%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#ECEFF2',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  dialogHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  dialogHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  socketStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F3F5',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 12,
+    gap: 8,
+    marginBottom: 14,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  socketStatusText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.black,
+  },
+  notifSectionTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 8,
+  },
+  notifScroll: {
+    maxHeight: 280,
+    marginBottom: 14,
+  },
+  emptyNotifs: {
+    paddingVertical: 20,
+    alignItems: 'center',
+  },
+  emptyNotifText: {
+    color: Colors.muted,
+    fontSize: 12,
+  },
+  notifItem: {
+    backgroundColor: '#F8F9FA',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#ECEFF2',
+  },
+  notifItemTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  notifAmount: {
+    color: Colors.black,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  notifTag: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  notifTagOk: {
+    backgroundColor: '#ECFDF5',
+  },
+  notifTagPending: {
+    backgroundColor: '#FFFBEB',
+  },
+  notifTagText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  textOk: {
+    color: '#065F46',
+  },
+  textLow: {
+    color: '#92400E',
+  },
+  notifSender: {
+    color: Colors.black,
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  notifTime: {
+    color: Colors.muted,
+    fontSize: 9.5,
+    marginTop: 2,
+  },
+  notifCloseBtn: {
+    backgroundColor: '#F1F3F5',
+    paddingVertical: 10,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  notifCloseText: {
+    color: Colors.black,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  fabMenuCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#ECEFF2',
+    gap: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  fabMenuHeading: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.black,
+    marginBottom: 4,
+  },
+  fabMenuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8F9FA',
+    padding: 12,
+    borderRadius: 14,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: '#ECEFF2',
+  },
+  fabMenuIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Colors.black,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  fabMenuTitle: {
+    color: Colors.black,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  fabMenuSub: {
+    color: Colors.muted,
+    fontSize: 10.5,
+  },
+  dialogCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#ECEFF2',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  dialogTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: Colors.black,
+  },
+  dialogSub: {
+    fontSize: 12,
+    color: Colors.muted,
+    marginTop: 2,
+    marginBottom: 14,
+  },
+  fieldLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.muted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginBottom: 4,
+  },
+  fieldInput: {
+    backgroundColor: '#F1F3F5',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13.5,
+    color: Colors.black,
+    fontWeight: '600',
+    marginBottom: 12,
+  },
+  dialogButtons: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 8,
+  },
+  dialogCancelBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: '#F1F3F5',
+  },
+  dialogCancelText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.muted,
+  },
+  dialogSubmitBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: Colors.black,
+  },
+  dialogSubmitText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  formCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 20,
+    maxHeight: '85%',
+    borderWidth: 1,
+    borderColor: '#ECEFF2',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  formHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  formTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: Colors.black,
+  },
+  formBody: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  formBodyContent: {
+    flexGrow: 0,
+  },
+  rowTwo: {
+    flexDirection: 'row',
+  },
+  formSubmitBtn: {
+    backgroundColor: Colors.black,
+    paddingVertical: 13,
+    borderRadius: 14,
+    alignItems: 'center',
+    marginTop: 10,
+    marginBottom: 10,
+    shadowColor: Colors.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  formSubmitBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  modalErrorBanner: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  modalErrorBannerText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#DC2626',
+    lineHeight: 16,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 16,
+    marginTop: 4,
+  },
+  toggleCheckbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: '#D1D5DB',
+    backgroundColor: '#F1F3F5',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  toggleCheckboxActive: {
+    backgroundColor: Colors.black,
+    borderColor: Colors.black,
+  },
+  toggleText: {
+    fontSize: 12,
+    color: Colors.black,
+    fontWeight: '600',
+  },
+  dialogDeleteProdBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FEE2E2',
+  },
+  dialogDeleteProdBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#EF4444',
+  },
+  posEmptyCard: {
+    width: '100%',
+    paddingVertical: 56,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    marginTop: 20,
+    borderWidth: 1,
+    borderColor: '#F3F4F6',
+  },
+  posEmptyIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  posEmptyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  posEmptySub: {
+    fontSize: 13,
+    color: '#6B7280',
+    textAlign: 'center',
+    lineHeight: 18,
+    maxWidth: 280,
+  },
+  editOrgBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  editOrgBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  gstRegisteredBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  gstRegisteredBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#065F46',
+  },
+  gstUnregisteredBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  gstUnregisteredBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  headerBrandBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  headerLogoImg: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+  },
+  profileAvatarLogo: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+  },
+  userAvatarHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingBottom: 14,
+    marginBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  userAvatarCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#0F1115',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  userAvatarImage: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+  },
+  userAvatarInitials: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
+  },
+  userAvatarCameraBtn: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#10B981',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  userAvatarName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  userAvatarEmail: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 1,
+  },
+  userAvatarBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
+  userAvatarBtn: {
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  userAvatarBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  userAvatarRemoveBtn: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FCA5A5',
+  },
+  userAvatarRemoveBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#DC2626',
+  },
+});

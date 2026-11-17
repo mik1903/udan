@@ -1,0 +1,159 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Organization {
+  id          String   @id @default(uuid())
+  name        String
+  phone       String?
+  address     String?
+  gstNumber   String?
+  currency    String   @default("INR")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       User[]
+  products    Product[]
+  orders      Order[]
+  upiAccounts UpiAccount[]
+  stockLogs   StockLog[]
+  paymentLogs PaymentLog[]
+}
+
+
+model User {
+  id             String       @id @default(uuid())
+  orgId          String
+  organization   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name           String
+  email          String?
+  phone          String
+  passwordHash   String
+  role           String       @default("CASHIER") // OWNER, MANAGER, CASHIER
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  createdOrders  Order[]
+
+  @@unique([orgId, phone])
+}
+
+model UpiAccount {
+  id                 String       @id @default(uuid())
+  orgId              String
+  organization       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  upiId              String       // e.g. "udan.store@icici"
+  payeeName          String       // e.g. "Udan Retails"
+  bankName           String?      // e.g. "ICICI Bank"
+  dailyCap           Float        @default(50000.0) // Daily threshold
+  currentDayReceived Float        @default(0.0)
+  lastResetDate      DateTime     @default(now())
+  isActive           Boolean      @default(true)
+  isDefault          Boolean      @default(false)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  orders             Order[]
+}
+
+model Product {
+  id                String       @id @default(uuid())
+  orgId             String
+  organization      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name              String
+  sku               String?
+  barcode           String?
+  category          String?
+  costPrice         Float
+  sellingPrice      Float
+  taxRate           Float        @default(0.0) // 0, 5, 12, 18, 28
+  unit              String       @default("PCS") // PCS, KG, LTR, PACK, BOX
+  currentStock      Float        @default(0.0)
+  lowStockThreshold Float        @default(5.0)
+  imageUrl          String?
+  isActive          Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  orderItems        OrderItem[]
+  stockLogs         StockLog[]
+
+  @@index([orgId, barcode])
+}
+
+model StockLog {
+  id              String       @id @default(uuid())
+  orgId           String
+  organization    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  changeType      String       // RESTOCK, SALE, ADJUSTMENT, RETURN
+  quantityChanged Float        // +10, -2, etc.
+  remainingStock  Float
+  notes           String?
+  createdAt       DateTime     @default(now())
+}
+
+model Order {
+  id               String       @id @default(uuid())
+  orgId            String
+  organization     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orderNumber      String       // e.g. "ORD-20261113-1001"
+  createdById      String?
+  createdBy        User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  subtotal         Float
+  taxAmount        Float        @default(0.0)
+  discount         Float        @default(0.0)
+  totalAmount      Float
+  paymentMode      String       @default("CASH") // CASH, UPI, SPLIT
+  paymentStatus    String       @default("PENDING") // PENDING, PAID, HOLD, CANCELLED
+  assignedUpiId    String?
+  assignedUpi      UpiAccount?  @relation(fields: [assignedUpiId], references: [id], onDelete: SetNull)
+  paidAt           DateTime?
+  paymentReference String?      // UTR / Transaction Ref
+  holdNote         String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  items            OrderItem[]
+  paymentLogs      PaymentLog[]
+
+  @@index([orgId, paymentStatus])
+}
+
+model OrderItem {
+  id          String   @id @default(uuid())
+  orderId     String
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productName String
+  quantity    Float
+  unitPrice   Float
+  taxRate     Float    @default(0.0)
+  totalPrice  Float
+}
+
+model PaymentLog {
+  id               String       @id @default(uuid())
+  orgId            String
+  organization     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orderId          String?
+  order            Order?       @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  amount           Float
+  utr              String?
+  senderName       String?
+  receiverUpi      String?
+  rawNotification  String?
+  source           String       @default("ANDROID_LISTENER") // ANDROID_LISTENER, BANK_SMS, MANUAL
+  isMatched        Boolean      @default(false)
+  createdAt        DateTime     @default(now())
+
+  @@index([orgId, amount, isMatched])
+}

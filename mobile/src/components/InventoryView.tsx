@@ -1,0 +1,802 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  FlatList,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+} from 'react-native';
+import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { Product } from '../types';
+import {
+  PlusIcon,
+  ShoppingBagIcon,
+  EditIcon,
+  TrashIcon,
+  EyeIcon,
+  SettingsIcon,
+  ClockIcon,
+} from './Icons';
+import { Colors } from '../theme/colors';
+
+interface InventoryViewProps {
+  products: Product[];
+  holdOrdersCount?: number;
+  isAdmin?: boolean;
+  onOpenNewProduct: () => void;
+  onOpenRestock: (product: Product) => void;
+  onOpenEditStock: (product: Product) => void;
+  onDeleteProduct?: (product: Product) => void;
+  onGoToPos?: () => void;
+  onGoToReports?: () => void;
+  onGoToProfile?: () => void;
+}
+
+export function InventoryView({
+  products,
+  holdOrdersCount = 0,
+  isAdmin = true,
+  onOpenNewProduct,
+  onOpenRestock,
+  onOpenEditStock,
+  onDeleteProduct,
+  onGoToPos,
+  onGoToReports,
+  onGoToProfile,
+}: InventoryViewProps) {
+  const [selectedCat, setSelectedCat] = useState('Overview');
+  const listRef = React.useRef<FlatList>(null);
+
+  React.useEffect(() => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, []);
+
+  // Categories list
+  const rawCategories = Array.from(new Set(products.map((p) => p.category || 'General')));
+  const categories = ['Overview', ...rawCategories];
+
+  const filtered = products.filter((p) => {
+    if (selectedCat === 'Overview') return true;
+    return p.category === selectedCat;
+  });
+
+  // Sort so items needing attention (low stock or out) are at top
+  const sorted = [...filtered].sort((a, b) => {
+    const aNeedsAttention = a.currentStock <= a.lowStockThreshold ? 0 : 1;
+    const bNeedsAttention = b.currentStock <= b.lowStockThreshold ? 0 : 1;
+    if (aNeedsAttention !== bNeedsAttention) return aNeedsAttention - bNeedsAttention;
+    return a.currentStock - b.currentStock;
+  });
+
+  const totalStockValue = products.reduce(
+    (sum, p) => sum + p.costPrice * p.currentStock,
+    0
+  );
+
+  return (
+    <View style={styles.container}>
+      <FlatList
+        ref={listRef}
+        data={sorted}
+        keyExtractor={(item) => item.id}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          <View style={styles.headerComponentContainer}>
+            {/* Screen Title */}
+            <View style={styles.titleRow}>
+              <Text style={styles.screenTitle}>Inventory</Text>
+            </View>
+
+            {/* Segmented Filter Pills */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.categoryScrollContent}
+              style={styles.categoryScrollView}
+            >
+              {categories.map((cat) => {
+                const isActive = selectedCat === cat;
+                return (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[styles.catPill, isActive && styles.catPillActive]}
+                    onPress={() => setSelectedCat(cat)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.catPillText, isActive && styles.catPillTextActive]}>
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {/* Signature Hero Udan Live Stock Valuation Card */}
+            <View style={styles.heroCard}>
+              <View style={styles.heroTopRow}>
+                <View style={styles.cardLogoPill}>
+                  <Text style={styles.cardLogoText}>UDAN</Text>
+                </View>
+
+                <View style={styles.cardVirtualTag}>
+                  <Text style={styles.cardVirtualText}>LIVE STOCK</Text>
+                </View>
+              </View>
+
+              <View style={styles.heroBalanceBox}>
+                <Text style={styles.heroCurrencySymbol}>
+                  ₹
+                  <Text style={styles.heroAmountInteger}>
+                    {Math.floor(totalStockValue).toLocaleString('en-IN')}
+                  </Text>
+                  <Text style={styles.heroAmountDecimals}>.00</Text>
+                </Text>
+                <Text style={styles.heroSubLabel}>Total inventory valuation</Text>
+              </View>
+
+              {/* Glowing Neon Rainbow Arc in Bottom-Right */}
+              <View style={styles.neonArcContainer} pointerEvents="none">
+                <Svg width={130} height={95} viewBox="0 0 130 95">
+                  <Defs>
+                    <LinearGradient id="miloArcGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                      <Stop offset="0%" stopColor="#7C3AED" />
+                      <Stop offset="30%" stopColor="#2563EB" />
+                      <Stop offset="55%" stopColor="#06B6D4" />
+                      <Stop offset="75%" stopColor="#10B981" />
+                      <Stop offset="100%" stopColor="#FACC15" />
+                    </LinearGradient>
+                  </Defs>
+                  <Path
+                    d="M 125 90 A 62 62 0 0 0 10 90"
+                    fill="none"
+                    stroke="url(#miloArcGrad)"
+                    strokeWidth={13}
+                    strokeLinecap="round"
+                  />
+                </Svg>
+              </View>
+            </View>
+
+            {/* Section Header: Stock Items */}
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionHeading}>Stock Items</Text>
+              {isAdmin && (
+                <TouchableOpacity
+                  style={styles.newProdInlineBtn}
+                  onPress={onOpenNewProduct}
+                  activeOpacity={0.8}
+                >
+                  <PlusIcon size={12} color={Colors.textPrimary} strokeWidth={2.6} />
+                  <Text style={styles.newProdInlineText}>Add Product</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        }
+        renderItem={({ item }) => {
+          const isOut = item.currentStock <= 0;
+          const isLow = item.currentStock <= item.lowStockThreshold && !isOut;
+
+          // 2-letter monogram
+          const words = item.name.trim().split(/\s+/);
+          const monogram =
+            words.length >= 2
+              ? (words[0][0] + words[1][0]).toUpperCase()
+              : item.name.slice(0, 2).toUpperCase();
+
+          // Baseline capacity for progress bar (uses maxStock high-water mark)
+          const baselineStock = Math.max(item.maxStock || 0, item.currentStock, 20);
+          const percent = item.currentStock <= 0
+            ? 0
+            : Math.min(100, Math.max(4, Math.round((item.currentStock / baselineStock) * 100)));
+
+          return (
+            <View style={styles.prodCard}>
+              <View style={styles.prodTopRow}>
+                {/* Monogram squircle avatar */}
+                <View style={styles.monogram}>
+                  <Text style={styles.monogramText}>{monogram}</Text>
+                </View>
+
+                <View style={styles.prodDetails}>
+                  <Text style={styles.prodName}>{item.name}</Text>
+                  <Text style={styles.prodMeta}>
+                    {item.sku ? item.sku : item.category || 'General Product'}
+                  </Text>
+                </View>
+
+                {/* Status Pill Badge */}
+                <View
+                  style={[
+                    styles.stockTag,
+                    isOut ? styles.stockTagOut : isLow ? styles.stockTagLow : styles.stockTagOk,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.stockTagText,
+                      isOut ? styles.textOut : isLow ? styles.textLow : styles.textOk,
+                    ]}
+                  >
+                    {isOut ? 'Out' : `${item.currentStock} left`}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Progress Line Track */}
+              <View style={styles.meterTrack}>
+                <View
+                  style={[
+                    styles.meterFill,
+                    { width: isOut ? '0%' : `${percent}%` },
+                    isOut
+                      ? { backgroundColor: Colors.red }
+                      : isLow
+                      ? { backgroundColor: Colors.amber }
+                      : { backgroundColor: Colors.green },
+                  ]}
+                />
+              </View>
+
+              <View style={styles.prodFooter}>
+                <View style={styles.priceCol}>
+                  <Text style={styles.priceMainText}>₹{item.sellingPrice.toFixed(0)}</Text>
+                  <Text style={styles.costSubText}>Cost ₹{item.costPrice.toFixed(0)}</Text>
+                </View>
+
+                {isAdmin ? (
+                  <View style={styles.cardBtnGroup}>
+                    <TouchableOpacity
+                      style={styles.editStockBtn}
+                      onPress={() => onOpenEditStock(item)}
+                      activeOpacity={0.8}
+                    >
+                      <EditIcon size={12} color={Colors.textPrimary} />
+                      <Text style={styles.editStockBtnText}>Edit</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.restockBtn}
+                      onPress={() => onOpenRestock(item)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.restockBtnText}>+ Restock</Text>
+                    </TouchableOpacity>
+
+                    {onDeleteProduct && (
+                      <TouchableOpacity
+                        style={styles.deleteProdBtn}
+                        onPress={() => onDeleteProduct(item)}
+                        activeOpacity={0.8}
+                      >
+                        <TrashIcon size={13} color={Colors.red} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                ) : (
+                  <View style={styles.cashierBadge}>
+                    <Text style={styles.cashierBadgeText}>In Stock</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          );
+        }}
+        ListEmptyComponent={
+          <View style={styles.emptyStateCard}>
+            <View style={styles.emptyIconCircle}>
+              <ShoppingBagIcon size={32} color={Colors.muted} />
+            </View>
+            <Text style={styles.emptyStateTitle}>No Products in Inventory</Text>
+            <Text style={styles.emptyStateSubtitle}>
+              Your catalog is clean with zero mock items. Tap "+ Add Product" to add your real products.
+            </Text>
+            {isAdmin && onOpenNewProduct && (
+              <TouchableOpacity
+                style={styles.emptyStateBtn}
+                onPress={onOpenNewProduct}
+                activeOpacity={0.8}
+              >
+                <PlusIcon size={14} color="#FFFFFF" strokeWidth={2.5} />
+                <Text style={styles.emptyStateBtnText}>Add Product</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        }
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  listContent: {
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 28,
+    gap: 14,
+  },
+  headerComponentContainer: {
+    marginBottom: 4,
+  },
+  titleRow: {
+    marginBottom: 12,
+    paddingTop: 4,
+  },
+  screenTitle: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    letterSpacing: -0.5,
+  },
+  categoryScrollView: {
+    marginBottom: 16,
+  },
+  categoryScrollContent: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  catPill: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  catPillActive: {
+    backgroundColor: Colors.black,
+    borderColor: Colors.black,
+  },
+  catPillText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+  catPillTextActive: {
+    color: Colors.white,
+    fontWeight: '700',
+  },
+
+  // Milo Hero Virtual Card
+  heroCard: {
+    backgroundColor: '#16181F',
+    borderRadius: 22,
+    padding: 20,
+    height: 185,
+    justifyContent: 'space-between',
+    position: 'relative',
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    elevation: 4,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    zIndex: 2,
+  },
+  cardLogoPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 4.5,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+  },
+  cardLogoText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  cardVirtualTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  cardVirtualText: {
+    color: 'rgba(255, 255, 255, 0.7)',
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  heroBalanceBox: {
+    zIndex: 2,
+  },
+  heroCurrencySymbol: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: -0.5,
+  },
+  heroAmountInteger: {
+    fontSize: 34,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  heroAmountDecimals: {
+    fontSize: 19,
+    fontWeight: '600',
+    color: 'rgba(255, 255, 255, 0.7)',
+  },
+  heroSubLabel: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    fontWeight: '500',
+    marginTop: 4,
+  },
+  neonArcContainer: {
+    position: 'absolute',
+    right: -4,
+    bottom: -6,
+    zIndex: 1,
+  },
+
+  // Pagination Dots
+  paginationRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 12,
+    marginBottom: 18,
+  },
+  pageDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#D1D5DB',
+  },
+  pageDotActive: {
+    backgroundColor: Colors.black,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+
+  // 3 Circular Action Buttons (Milo Screen 3)
+  actionCirclesRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    marginBottom: 20,
+    paddingHorizontal: 12,
+  },
+  actionCircleItem: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  actionCircleBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  actionCircleLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+
+  // Direct Deposit Style Card
+  directDepositCard: {
+    marginBottom: 20,
+  },
+  directDepositHeader: {
+    marginBottom: 10,
+  },
+  directDepositHeading: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    marginBottom: 10,
+    letterSpacing: -0.3,
+  },
+  directDepositBody: {
+    backgroundColor: Colors.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1,
+  },
+  directDepositTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
+  },
+  directDepositIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#F3E8FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  directDepositTextGroup: {
+    flex: 1,
+  },
+  directDepositTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    marginBottom: 2,
+  },
+  directDepositSub: {
+    fontSize: 11.5,
+    color: Colors.textSecondary,
+    fontWeight: '500',
+  },
+  directDepositBtn: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 20,
+    paddingVertical: 9,
+    alignItems: 'center',
+    backgroundColor: Colors.surface,
+  },
+  directDepositBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+
+  // Needs Attention Section
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 22,
+    marginBottom: 12,
+  },
+  sectionHeading: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    letterSpacing: -0.3,
+  },
+  newProdInlineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 5.5,
+    paddingHorizontal: 11,
+    borderRadius: 14,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  newProdInlineText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+
+  // Product Item Cards
+  prodCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 18,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1.5 },
+    shadowOpacity: 0.03,
+    shadowRadius: 5,
+    elevation: 2,
+  },
+  prodTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  monogram: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: Colors.surfaceRaised,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  monogramText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  prodDetails: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  prodName: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    marginBottom: 2,
+  },
+  prodMeta: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    fontWeight: '500',
+  },
+  stockTag: {
+    paddingHorizontal: 9.5,
+    paddingVertical: 3.5,
+    borderRadius: 12,
+  },
+  stockTagOk: {
+    backgroundColor: Colors.greenBg,
+  },
+  stockTagLow: {
+    backgroundColor: Colors.amberBg,
+  },
+  stockTagOut: {
+    backgroundColor: Colors.redBg,
+  },
+  stockTagText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  textOk: {
+    color: Colors.greenText,
+  },
+  textLow: {
+    color: Colors.amberText,
+  },
+  textOut: {
+    color: Colors.redText,
+  },
+  meterTrack: {
+    height: 3.5,
+    backgroundColor: Colors.surfaceRaised,
+    borderRadius: 2,
+    marginVertical: 11,
+    overflow: 'hidden',
+  },
+  meterFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  prodFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  priceCol: {
+    justifyContent: 'center',
+  },
+  priceMainText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    letterSpacing: -0.2,
+  },
+  costSubText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+    marginTop: 1,
+  },
+  cardBtnGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  editStockBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingVertical: 6.5,
+    paddingHorizontal: 10,
+    borderRadius: 9,
+    gap: 4,
+  },
+  editStockBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  restockBtn: {
+    backgroundColor: Colors.black,
+    paddingVertical: 7,
+    paddingHorizontal: 11,
+    borderRadius: 9,
+  },
+  restockBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: Colors.white,
+  },
+  deleteProdBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    backgroundColor: Colors.redBg,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cashierBadge: {
+    backgroundColor: '#F3F4F6',
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+  },
+  cashierBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#6B7280',
+  },
+  emptyStateCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 32,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#ECEFF2',
+    marginTop: 8,
+  },
+  emptyIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  emptyStateTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    marginBottom: 6,
+  },
+  emptyStateSubtitle: {
+    fontSize: 13,
+    color: Colors.muted,
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: 20,
+  },
+  emptyStateBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: Colors.black,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  emptyStateBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+});

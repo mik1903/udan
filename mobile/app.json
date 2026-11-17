@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "Udan",
+    "slug": "udan",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "udan",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "backgroundColor": "#0B0D13"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.udan.app",
+      "buildNumber": "1",
+      "deploymentTarget": "15.5",
+      "icon": "./assets/icon.png",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.udan.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0D13",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Udan to access your photos to set product images."
+        }
+      ]
+    ]
+  }
+}

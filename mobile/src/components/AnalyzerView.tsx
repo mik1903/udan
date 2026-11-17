@@ -1,0 +1,1827 @@
+import React, { useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  StyleSheet,
+  FlatList,
+} from 'react-native';
+import Svg, { Path, Line, Circle, Polyline, Rect, G } from 'react-native-svg';
+import { Colors } from '../theme/colors';
+import { Order, Product, PaymentLog } from '../types';
+import { CheckCircleIcon, QrCodeIcon, CheckIcon, TrashIcon, ChevronDownIcon, ChevronUpIcon } from './Icons';
+
+// ─── Mini Icons ────────────────────────────────────────────────────────────────
+function TrendUpIcon({ size = 14, color = '#10B981' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+      <Polyline points="17 6 23 6 23 12" />
+    </Svg>
+  );
+}
+
+function TrendDownIcon({ size = 14, color = '#EF4444' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Polyline points="23 18 13.5 8.5 8.5 13.5 1 6" />
+      <Polyline points="17 18 23 18 23 12" />
+    </Svg>
+  );
+}
+
+function ReceiptSmallIcon({ size = 15, color = '#111827' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1Z" />
+      <Line x1="8" y1="7" x2="16" y2="7" />
+      <Line x1="8" y1="11" x2="16" y2="11" />
+      <Line x1="8" y1="15" x2="13" y2="15" />
+    </Svg>
+  );
+}
+
+function BoxSmallIcon({ size = 15, color = '#111827' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+      <Polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+      <Line x1="12" y1="22.08" x2="12" y2="12" />
+    </Svg>
+  );
+}
+
+function CoinIcon({ size = 15, color = '#111827' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx="12" cy="12" r="10" />
+      <Path d="M12 6v12M9 9h4.5a2.5 2.5 0 0 1 0 5H9" />
+    </Svg>
+  );
+}
+
+function StarIcon({ size = 14, color = '#F59E0B' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill={color} stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+    </Svg>
+  );
+}
+
+function AlertTriangleIcon({ size = 14, color = '#F59E0B' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+      <Line x1="12" y1="9" x2="12" y2="13" />
+      <Line x1="12" y1="17" x2="12.01" y2="17" />
+    </Svg>
+  );
+}
+
+// ─── Sparkline Chart Component ────────────────────────────────────────────────
+function Sparkline({
+  data,
+  color = Colors.green,
+  width = 80,
+  height = 32,
+}: {
+  data: number[];
+  color?: string;
+  width?: number;
+  height?: number;
+}) {
+  if (!data || data.length < 2) return null;
+  const max = Math.max(...data);
+  const min = Math.min(...data);
+  const range = max - min || 1;
+  const pts = data.map((v, i) => {
+    const x = (i / (data.length - 1)) * width;
+    const y = height - ((v - min) / range) * height;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const d = 'M ' + pts.join(' L ');
+  return (
+    <Svg width={width} height={height}>
+      <Path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+// ─── Bar Chart (horizontal) ───────────────────────────────────────────────────
+function HorizontalBar({
+  value,
+  max,
+  color,
+}: {
+  value: number;
+  max: number;
+  color: string;
+}) {
+  const pct = max > 0 ? (value / max) * 100 : 0;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+      <View style={hbStyles.track}>
+        <View style={[hbStyles.fill, { width: `${pct}%`, backgroundColor: color }]} />
+      </View>
+    </View>
+  );
+}
+
+const hbStyles = StyleSheet.create({
+  track: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.surfaceRaised,
+    overflow: 'hidden',
+  },
+  fill: {
+    height: 6,
+    borderRadius: 3,
+  },
+});
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+interface AnalyzerViewProps {
+  orders: Order[];
+  products: Product[];
+  paymentLogs: PaymentLog[];
+  onManualVerify: (orderId: string, orderNumber: string) => void;
+  onCancelOrder: (orderId: string) => void;
+  onOpenQrAgain: (order: Order) => void;
+}
+
+type Period = 'today' | 'week' | 'month' | 'all';
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+export function AnalyzerView({
+  orders,
+  products,
+  paymentLogs,
+  onManualVerify,
+  onCancelOrder,
+  onOpenQrAgain,
+}: AnalyzerViewProps) {
+  const [period, setPeriod] = useState<Period>('today');
+  const [activeSection, setActiveSection] = useState<'overview' | 'sales' | 'stock' | 'queue'>('overview');
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+
+  const toggleOrderExpand = (orderId: string) => {
+    setExpandedOrderId((prev) => (prev === orderId ? null : orderId));
+  };
+
+  // ── Date filter helper ─────────────────────────────────────────────────────
+  const now = new Date();
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o) => {
+      if (period === 'all') return true;
+      const created = new Date(o.createdAt);
+      if (period === 'today') {
+        return (
+          created.getFullYear() === now.getFullYear() &&
+          created.getMonth() === now.getMonth() &&
+          created.getDate() === now.getDate()
+        );
+      }
+      if (period === 'week') {
+        const msAgo = now.getTime() - created.getTime();
+        return msAgo <= 7 * 24 * 60 * 60 * 1000;
+      }
+      if (period === 'month') {
+        return (
+          created.getFullYear() === now.getFullYear() &&
+          created.getMonth() === now.getMonth()
+        );
+      }
+      return true;
+    });
+  }, [orders, period]);
+
+  const paidOrders = filteredOrders.filter((o) => o.paymentStatus === 'PAID');
+  const holdOrders = orders.filter((o) => o.paymentStatus === 'HOLD' || o.paymentStatus === 'PENDING');
+
+  // ── Revenue & profit ───────────────────────────────────────────────────────
+  const totalRevenue = paidOrders.reduce((s, o) => s + o.totalAmount, 0);
+  const totalCOGS = paidOrders.reduce((s, o) => {
+    return s + o.items.reduce((is, item) => {
+      const p = products.find((pr) => pr.id === item.productId);
+      return is + (p ? p.costPrice * item.quantity : 0);
+    }, 0);
+  }, 0);
+  const grossProfit = totalRevenue - totalCOGS;
+  const profitMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
+
+  const cashSales = paidOrders.filter((o) => o.paymentMode === 'CASH').reduce((s, o) => s + o.totalAmount, 0);
+  const upiSales = paidOrders.filter((o) => o.paymentMode === 'UPI').reduce((s, o) => s + o.totalAmount, 0);
+
+  // ── Best sellers ───────────────────────────────────────────────────────────
+  const salesMap: Record<string, { name: string; qty: number; revenue: number }> = {};
+  paidOrders.forEach((o) =>
+    o.items.forEach((item) => {
+      if (!salesMap[item.productId]) {
+        salesMap[item.productId] = { name: item.productName, qty: 0, revenue: 0 };
+      }
+      salesMap[item.productId].qty += item.quantity;
+      salesMap[item.productId].revenue += item.totalPrice;
+    })
+  );
+  const bestSellers = Object.entries(salesMap)
+    .map(([id, v]) => ({ id, ...v }))
+    .sort((a, b) => b.qty - a.qty)
+    .slice(0, 5);
+  const maxQty = bestSellers.length > 0 ? bestSellers[0].qty : 1;
+
+  // ── Category breakdown ────────────────────────────────────────────────────
+  const catMap: Record<string, number> = {};
+  paidOrders.forEach((o) =>
+    o.items.forEach((item) => {
+      const p = products.find((pr) => pr.id === item.productId);
+      const cat = p?.category || 'General';
+      catMap[cat] = (catMap[cat] || 0) + item.totalPrice;
+    })
+  );
+  const catBreakdown = Object.entries(catMap)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4);
+  const maxCatRev = catBreakdown.length > 0 ? catBreakdown[0][1] : 1;
+  const catColors = [Colors.black, Colors.neonCyan, Colors.neonGreen, Colors.neonPurple];
+
+  // ── Sparkline data (hourly buckets for today, daily for week/month) ─────────
+  const sparklineData = useMemo(() => {
+    if (period === 'today') {
+      const buckets = new Array(24).fill(0);
+      paidOrders.forEach((o) => {
+        const h = new Date(o.createdAt).getHours();
+        buckets[h] += o.totalAmount;
+      });
+      // only show up to current hour
+      return buckets.slice(0, now.getHours() + 1).filter((_, i, arr) => arr.length <= 1 || true);
+    }
+    if (period === 'week') {
+      const buckets = new Array(7).fill(0);
+      paidOrders.forEach((o) => {
+        const diff = Math.floor((now.getTime() - new Date(o.createdAt).getTime()) / 86400000);
+        if (diff < 7) buckets[6 - diff] += o.totalAmount;
+      });
+      return buckets;
+    }
+    if (period === 'month') {
+      const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const buckets = new Array(days).fill(0);
+      paidOrders.forEach((o) => {
+        const d = new Date(o.createdAt).getDate() - 1;
+        buckets[d] += o.totalAmount;
+      });
+      return buckets;
+    }
+    // all: last 12 months
+    const buckets = new Array(12).fill(0);
+    paidOrders.forEach((o) => {
+      const diff = (now.getMonth() - new Date(o.createdAt).getMonth() + 12) % 12;
+      if (diff < 12) buckets[11 - diff] += o.totalAmount;
+    });
+    return buckets;
+  }, [paidOrders, period]);
+
+  // ── Stock health ───────────────────────────────────────────────────────────
+  const outOfStock = products.filter((p) => p.currentStock <= 0);
+  const lowStock = products.filter((p) => p.currentStock > 0 && p.currentStock <= p.lowStockThreshold);
+  const healthyStock = products.filter((p) => p.currentStock > p.lowStockThreshold);
+  const totalStockValue = products.reduce((s, p) => s + p.costPrice * p.currentStock, 0);
+
+  // ── Growth (compare to previous period) ───────────────────────────────────
+  const prevOrders = useMemo(() => {
+    return orders.filter((o) => {
+      if (o.paymentStatus !== 'PAID') return false;
+      const created = new Date(o.createdAt);
+      if (period === 'today') {
+        const yesterday = new Date(now);
+        yesterday.setDate(yesterday.getDate() - 1);
+        return (
+          created.getFullYear() === yesterday.getFullYear() &&
+          created.getMonth() === yesterday.getMonth() &&
+          created.getDate() === yesterday.getDate()
+        );
+      }
+      if (period === 'week') {
+        const ms = now.getTime() - created.getTime();
+        return ms > 7 * 86400000 && ms <= 14 * 86400000;
+      }
+      if (period === 'month') {
+        const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1);
+        return (
+          created.getFullYear() === prevMonth.getFullYear() &&
+          created.getMonth() === prevMonth.getMonth()
+        );
+      }
+      return false;
+    });
+  }, [orders, period]);
+
+  const prevRevenue = prevOrders.reduce((s, o) => s + o.totalAmount, 0);
+  const revenueGrowth = prevRevenue > 0 ? ((totalRevenue - prevRevenue) / prevRevenue) * 100 : null;
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  const fmt = (n: number) =>
+    n >= 100000
+      ? `₹${(n / 100000).toFixed(1)}L`
+      : n >= 1000
+      ? `₹${(n / 1000).toFixed(1)}k`
+      : `₹${n.toFixed(0)}`;
+
+  const periodLabel: Record<Period, string> = {
+    today: 'Today',
+    week: 'This Week',
+    month: 'This Month',
+    all: 'All Time',
+  };
+
+  const PERIODS: Period[] = ['today', 'week', 'month', 'all'];
+
+  const renderRecentTransactions = () => (
+    <View style={styles.sectionCard}>
+      <View style={styles.cardTitleRow}>
+        <Text style={styles.cardTitle}>Recent Transactions</Text>
+        <Text style={styles.cardTitleSub}>
+          {paidOrders.length} {paidOrders.length === 1 ? 'order' : 'orders'}
+        </Text>
+      </View>
+      {paidOrders.length === 0 ? (
+        <Text style={styles.emptyText}>No paid orders for this period.</Text>
+      ) : (
+        paidOrders.slice(0, 15).map((o) => {
+          const isExpanded = expandedOrderId === o.id;
+          return (
+            <View key={o.id} style={styles.txCard}>
+              <TouchableOpacity
+                style={styles.txRow}
+                onPress={() => toggleOrderExpand(o.id)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.txLeft}>
+                  <View style={styles.txHeaderBadgeRow}>
+                    <Text style={styles.txNumber}>#{o.orderNumber}</Text>
+                    <View
+                      style={[
+                        styles.txModePill,
+                        o.paymentMode === 'UPI' ? styles.txModeUpi : styles.txModeCash,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.txModeText,
+                          o.paymentMode === 'UPI' ? styles.txModeTextUpi : styles.txModeTextCash,
+                        ]}
+                      >
+                        {o.paymentMode}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.txTime}>
+                    {new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {' · '}{new Date(o.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                    {o.items?.length ? ` · ${o.items.length} ${o.items.length === 1 ? 'item' : 'items'}` : ''}
+                  </Text>
+                </View>
+
+                <View style={styles.txRight}>
+                  <Text style={styles.txAmount}>₹{o.totalAmount.toFixed(2)}</Text>
+                  <View style={styles.chevronWrapper}>
+                    {isExpanded ? (
+                      <ChevronUpIcon size={16} color={Colors.textSecondary} strokeWidth={2.4} />
+                    ) : (
+                      <ChevronDownIcon size={16} color={Colors.textSecondary} strokeWidth={2.4} />
+                    )}
+                  </View>
+                </View>
+              </TouchableOpacity>
+
+              {/* Expandable Details Container */}
+              {isExpanded && (
+                <View style={styles.txExpandedPanel}>
+                  <View style={styles.txItemsHeader}>
+                    <Text style={styles.txItemsHeaderTitle}>ORDERED ITEMS ({o.items?.length || 0})</Text>
+                  </View>
+
+                  {(!o.items || o.items.length === 0) ? (
+                    <Text style={styles.txNoItemsText}>No individual item records available for this order.</Text>
+                  ) : (
+                    o.items.map((it, idx) => (
+                      <View key={it.id || idx.toString()} style={styles.txItemRow}>
+                        <View style={styles.txItemInfo}>
+                          <Text style={styles.txItemName} numberOfLines={1}>{it.productName}</Text>
+                          <Text style={styles.txItemQty}>
+                            {it.quantity} × ₹{it.unitPrice.toFixed(2)}
+                            {it.taxRate ? ` · ${it.taxRate}% GST` : ''}
+                          </Text>
+                        </View>
+                        <Text style={styles.txItemPrice}>
+                          ₹{(it.totalPrice || it.quantity * it.unitPrice).toFixed(2)}
+                        </Text>
+                      </View>
+                    ))
+                  )}
+
+                  {/* Financial Breakdown */}
+                  <View style={styles.txDivider} />
+                  <View style={styles.txSummaryRow}>
+                    <Text style={styles.txSummaryLabel}>Subtotal</Text>
+                    <Text style={styles.txSummaryVal}>₹{(o.subtotal || o.totalAmount).toFixed(2)}</Text>
+                  </View>
+                  {Boolean(o.taxAmount && o.taxAmount > 0) && (
+                    <View style={styles.txSummaryRow}>
+                      <Text style={styles.txSummaryLabel}>GST / Tax</Text>
+                      <Text style={styles.txSummaryVal}>₹{o.taxAmount.toFixed(2)}</Text>
+                    </View>
+                  )}
+                  {Boolean(o.discount && o.discount > 0) && (
+                    <View style={styles.txSummaryRow}>
+                      <Text style={styles.txSummaryLabel}>Discount</Text>
+                      <Text style={[styles.txSummaryVal, { color: Colors.green }]}>-₹{o.discount.toFixed(2)}</Text>
+                    </View>
+                  )}
+                  <View style={[styles.txSummaryRow, { marginTop: 4 }]}>
+                    <Text style={styles.txTotalLabel}>Total Paid</Text>
+                    <Text style={styles.txTotalVal}>₹{o.totalAmount.toFixed(2)}</Text>
+                  </View>
+
+                  {/* Audit & Reference Meta */}
+                  <View style={styles.txMetaContainer}>
+                    {o.paymentMode === 'UPI' && (
+                      <View style={styles.txUpiCard}>
+                        <View style={styles.txMetaRow}>
+                          <Text style={styles.txUpiLabel}>UPI Transaction ID (UTR)</Text>
+                          <Text style={styles.txUpiValue}>
+                            {o.paymentReference || 'UTR-' + o.orderNumber}
+                          </Text>
+                        </View>
+                        {o.assignedUpi?.upiId ? (
+                          <View style={[styles.txMetaRow, { marginTop: 4 }]}>
+                            <Text style={styles.txMetaLabel}>Receiver VPA:</Text>
+                            <Text style={styles.txMetaValue}>{o.assignedUpi.upiId}</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    )}
+                    {o.paymentMode === 'CASH' && (
+                      <View style={styles.txMetaRow}>
+                        <Text style={styles.txMetaLabel}>Payment Method:</Text>
+                        <Text style={styles.txMetaValue}>Cash Handover</Text>
+                      </View>
+                    )}
+                    {o.createdBy?.name ? (
+                      <View style={styles.txMetaRow}>
+                        <Text style={styles.txMetaLabel}>Billed by:</Text>
+                        <Text style={styles.txMetaValue}>{o.createdBy.name}</Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.txMetaRow}>
+                      <Text style={styles.txMetaLabel}>Status:</Text>
+                      <View style={styles.paidStatusBadge}>
+                        <CheckIcon size={11} color="#065F46" />
+                        <Text style={styles.paidStatusText}>Settled &amp; Paid</Text>
+                      </View>
+                    </View>
+                  </View>
+                </View>
+              )}
+            </View>
+          );
+        })
+      )}
+    </View>
+  );
+
+  return (
+    <View style={styles.root}>
+      {/* ── Top Header ─────────────────────────────────────────────── */}
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.heading}>Analyser</Text>
+          <Text style={styles.subheading}>Business intelligence & insights</Text>
+        </View>
+        {holdOrders.length > 0 && (
+          <View style={styles.queueBadge}>
+            <View style={styles.queueDot} />
+            <Text style={styles.queueBadgeText}>{holdOrders.length} Pending</Text>
+          </View>
+        )}
+      </View>
+
+      {/* ── Period Selector ─────────────────────────────────────────── */}
+      <View style={styles.periodRow}>
+        {PERIODS.map((p) => (
+          <TouchableOpacity
+            key={p}
+            style={[styles.periodPill, period === p && styles.periodPillActive]}
+            onPress={() => setPeriod(p)}
+            activeOpacity={0.75}
+          >
+            <Text style={[styles.periodPillText, period === p && styles.periodPillTextActive]}>
+              {periodLabel[p]}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* ── Section Tabs ────────────────────────────────────────────── */}
+      <View style={styles.sectionTabRow}>
+        {(['overview', 'sales', 'stock', 'queue'] as const).map((sec) => (
+          <TouchableOpacity
+            key={sec}
+            style={[styles.sectionTab, activeSection === sec && styles.sectionTabActive]}
+            onPress={() => setActiveSection(sec)}
+            activeOpacity={0.75}
+          >
+            <Text style={[styles.sectionTabText, activeSection === sec && styles.sectionTabTextActive]}>
+              {sec === 'overview' ? 'Overview' : sec === 'sales' ? 'Sales' : sec === 'stock' ? 'Stock' : `Queue${holdOrders.length > 0 ? ` (${holdOrders.length})` : ''}`}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* ════════════════════ OVERVIEW ════════════════════ */}
+        {activeSection === 'overview' && (
+          <>
+            {/* KPI Grid */}
+            <View style={styles.kpiGrid}>
+              {/* Revenue */}
+              <View style={[styles.kpiCard, styles.kpiCardPrimary]}>
+                <Text style={styles.kpiLabelLight}>Total Revenue</Text>
+                <Text style={styles.kpiValueLight}>{fmt(totalRevenue)}</Text>
+                {revenueGrowth !== null && (
+                  <View style={styles.kpiTrendRow}>
+                    {revenueGrowth >= 0 ? (
+                      <TrendUpIcon size={12} color="#A7F3D0" />
+                    ) : (
+                      <TrendDownIcon size={12} color="#FCA5A5" />
+                    )}
+                    <Text style={styles.kpiTrendTextLight}>
+                      {revenueGrowth >= 0 ? '+' : ''}{revenueGrowth.toFixed(1)}%
+                    </Text>
+                  </View>
+                )}
+                <View style={styles.sparklineWrap}>
+                  <Sparkline data={sparklineData} color="#34D399" width={120} height={36} />
+                </View>
+              </View>
+
+              {/* Profit */}
+              <View style={styles.kpiCard}>
+                <View style={[styles.kpiIconBox, { backgroundColor: Colors.greenBg }]}>
+                  <CoinIcon size={14} color={Colors.green} />
+                </View>
+                <Text style={styles.kpiLabel}>Gross Profit</Text>
+                <Text style={styles.kpiValue}>{fmt(grossProfit)}</Text>
+                <Text style={styles.kpiSub}>{profitMargin.toFixed(1)}% margin</Text>
+              </View>
+
+              {/* Orders */}
+              <View style={styles.kpiCard}>
+                <View style={[styles.kpiIconBox, { backgroundColor: '#EDE9FE' }]}>
+                  <ReceiptSmallIcon size={14} color={Colors.neonPurple} />
+                </View>
+                <Text style={styles.kpiLabel}>Orders</Text>
+                <Text style={styles.kpiValue}>{paidOrders.length}</Text>
+                <Text style={styles.kpiSub}>{filteredOrders.length} total</Text>
+              </View>
+
+              {/* Avg Order */}
+              <View style={styles.kpiCard}>
+                <View style={[styles.kpiIconBox, { backgroundColor: Colors.amberBg }]}>
+                  <BoxSmallIcon size={14} color={Colors.amber} />
+                </View>
+                <Text style={styles.kpiLabel}>Avg. Bill</Text>
+                <Text style={styles.kpiValue}>
+                  {fmt(paidOrders.length > 0 ? totalRevenue / paidOrders.length : 0)}
+                </Text>
+                <Text style={styles.kpiSub}>per transaction</Text>
+              </View>
+            </View>
+
+            {/* Payment Mode Split */}
+            <View style={styles.sectionCard}>
+              <Text style={styles.cardTitle}>Payment Split</Text>
+              <View style={styles.paymentSplitRow}>
+                <View style={styles.paymentSplitItem}>
+                  <View style={[styles.payDot, { backgroundColor: Colors.black }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.payLabel}>UPI Payments</Text>
+                    <Text style={styles.payAmount}>{fmt(upiSales)}</Text>
+                  </View>
+                  <Text style={styles.payPct}>
+                    {totalRevenue > 0 ? Math.round((upiSales / totalRevenue) * 100) : 0}%
+                  </Text>
+                </View>
+                {/* UPI bar */}
+                <View style={styles.splitBarTrack}>
+                  <View
+                    style={[
+                      styles.splitBarFill,
+                      {
+                        width: `${totalRevenue > 0 ? (upiSales / totalRevenue) * 100 : 0}%`,
+                        backgroundColor: Colors.black,
+                      },
+                    ]}
+                  />
+                </View>
+                <View style={styles.paymentSplitItem}>
+                  <View style={[styles.payDot, { backgroundColor: Colors.amber }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.payLabel}>Cash Payments</Text>
+                    <Text style={styles.payAmount}>{fmt(cashSales)}</Text>
+                  </View>
+                  <Text style={styles.payPct}>
+                    {totalRevenue > 0 ? Math.round((cashSales / totalRevenue) * 100) : 0}%
+                  </Text>
+                </View>
+                <View style={styles.splitBarTrack}>
+                  <View
+                    style={[
+                      styles.splitBarFill,
+                      {
+                        width: `${totalRevenue > 0 ? (cashSales / totalRevenue) * 100 : 0}%`,
+                        backgroundColor: Colors.amber,
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+            </View>
+
+            {/* Stock Health Snapshot */}
+            <View style={styles.sectionCard}>
+              <Text style={styles.cardTitle}>Stock Health</Text>
+              <View style={styles.stockHealthRow}>
+                <View style={[styles.stockHealthPill, { backgroundColor: Colors.greenBg }]}>
+                  <Text style={[styles.stockHealthCount, { color: Colors.green }]}>{healthyStock.length}</Text>
+                  <Text style={[styles.stockHealthLabel, { color: Colors.greenText }]}>Healthy</Text>
+                </View>
+                <View style={[styles.stockHealthPill, { backgroundColor: Colors.amberBg }]}>
+                  <Text style={[styles.stockHealthCount, { color: Colors.amber }]}>{lowStock.length}</Text>
+                  <Text style={[styles.stockHealthLabel, { color: Colors.amberText }]}>Low Stock</Text>
+                </View>
+                <View style={[styles.stockHealthPill, { backgroundColor: Colors.redBg }]}>
+                  <Text style={[styles.stockHealthCount, { color: Colors.red }]}>{outOfStock.length}</Text>
+                  <Text style={[styles.stockHealthLabel, { color: Colors.redText }]}>Out of Stock</Text>
+                </View>
+              </View>
+              <View style={styles.stockValueRow}>
+                <Text style={styles.stockValueLabel}>Total Inventory Value</Text>
+                <Text style={styles.stockValueNum}>{fmt(totalStockValue)}</Text>
+              </View>
+            </View>
+
+            {/* Category Breakdown */}
+            {catBreakdown.length > 0 && (
+              <View style={styles.sectionCard}>
+                <Text style={styles.cardTitle}>Revenue by Category</Text>
+                {catBreakdown.map(([cat, rev], idx) => (
+                  <View key={cat} style={styles.catRow}>
+                    <View style={[styles.catDot, { backgroundColor: catColors[idx] || Colors.muted }]} />
+                    <Text style={styles.catName} numberOfLines={1}>{cat}</Text>
+                    <HorizontalBar value={rev} max={maxCatRev} color={catColors[idx] || Colors.muted} />
+                    <Text style={styles.catRevText}>{fmt(rev)}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* Recent Transactions in Overview */}
+            {renderRecentTransactions()}
+          </>
+        )}
+
+        {/* ════════════════════ SALES ════════════════════ */}
+        {activeSection === 'sales' && (
+          <>
+            {/* Revenue sparkline card */}
+            <View style={[styles.sectionCard, { paddingBottom: 20 }]}>
+              <View style={styles.cardTitleRow}>
+                <Text style={styles.cardTitle}>Revenue Trend</Text>
+                <Text style={styles.cardTitleSub}>{periodLabel[period]}</Text>
+              </View>
+              <Text style={styles.bigNumber}>{fmt(totalRevenue)}</Text>
+              {revenueGrowth !== null && (
+                <View style={styles.growthRow}>
+                  {revenueGrowth >= 0 ? (
+                    <TrendUpIcon size={14} color={Colors.green} />
+                  ) : (
+                    <TrendDownIcon size={14} color={Colors.red} />
+                  )}
+                  <Text style={[styles.growthText, { color: revenueGrowth >= 0 ? Colors.green : Colors.red }]}>
+                    {revenueGrowth >= 0 ? '+' : ''}{revenueGrowth.toFixed(1)}% vs previous {periodLabel[period].toLowerCase()}
+                  </Text>
+                </View>
+              )}
+              <View style={styles.fullSparkline}>
+                <Sparkline
+                  data={sparklineData}
+                  color={Colors.black}
+                  width={300}
+                  height={60}
+                />
+              </View>
+            </View>
+
+            {/* Sales Summary */}
+            <View style={styles.sectionCard}>
+              <Text style={styles.cardTitle}>Summary</Text>
+              {[
+                { label: 'Total Revenue', value: fmt(totalRevenue), sub: `${paidOrders.length} orders` },
+                { label: 'Gross Profit', value: fmt(grossProfit), sub: `${profitMargin.toFixed(1)}% margin` },
+                { label: 'UPI Collections', value: fmt(upiSales), sub: `${paidOrders.filter(o => o.paymentMode === 'UPI').length} orders` },
+                { label: 'Cash Collections', value: fmt(cashSales), sub: `${paidOrders.filter(o => o.paymentMode === 'CASH').length} orders` },
+                { label: 'Average Bill Size', value: fmt(paidOrders.length > 0 ? totalRevenue / paidOrders.length : 0), sub: 'per transaction' },
+                { label: 'Tax Collected', value: fmt(paidOrders.reduce((s, o) => s + o.taxAmount, 0)), sub: 'incl. in revenue' },
+              ].map((row) => (
+                <View key={row.label} style={styles.summaryRow}>
+                  <View>
+                    <Text style={styles.summaryLabel}>{row.label}</Text>
+                    <Text style={styles.summarySub}>{row.sub}</Text>
+                  </View>
+                  <Text style={styles.summaryValue}>{row.value}</Text>
+                </View>
+              ))}
+            </View>
+
+            {/* Recent Paid Orders */}
+            {renderRecentTransactions()}
+          </>
+        )}
+
+        {/* ════════════════════ STOCK ════════════════════ */}
+        {activeSection === 'stock' && (
+          <>
+            {/* Stock overview cards */}
+            <View style={styles.kpiGrid}>
+              <View style={[styles.kpiCard, { borderColor: Colors.greenBg }]}>
+                <Text style={styles.kpiLabel}>Healthy</Text>
+                <Text style={[styles.kpiValue, { color: Colors.green }]}>{healthyStock.length}</Text>
+                <Text style={styles.kpiSub}>SKUs in stock</Text>
+              </View>
+              <View style={[styles.kpiCard, { borderColor: Colors.amberBg }]}>
+                <Text style={styles.kpiLabel}>Low Stock</Text>
+                <Text style={[styles.kpiValue, { color: Colors.amber }]}>{lowStock.length}</Text>
+                <Text style={styles.kpiSub}>need reorder</Text>
+              </View>
+              <View style={[styles.kpiCard, { borderColor: Colors.redBg }]}>
+                <Text style={styles.kpiLabel}>Out of Stock</Text>
+                <Text style={[styles.kpiValue, { color: Colors.red }]}>{outOfStock.length}</Text>
+                <Text style={styles.kpiSub}>unavailable</Text>
+              </View>
+              <View style={styles.kpiCard}>
+                <Text style={styles.kpiLabel}>Stock Value</Text>
+                <Text style={styles.kpiValue}>{fmt(totalStockValue)}</Text>
+                <Text style={styles.kpiSub}>cost price</Text>
+              </View>
+            </View>
+
+            {/* Low Stock Alert */}
+            {(lowStock.length > 0 || outOfStock.length > 0) && (
+              <View style={styles.sectionCard}>
+                <View style={styles.alertHeader}>
+                  <AlertTriangleIcon size={15} color={Colors.amber} />
+                  <Text style={styles.cardTitle}>Needs Attention</Text>
+                </View>
+                {[...outOfStock, ...lowStock].slice(0, 10).map((p) => {
+                  const isOut = p.currentStock <= 0;
+                  return (
+                    <View key={p.id} style={styles.stockAlertRow}>
+                      <View
+                        style={[
+                          styles.stockAlertDot,
+                          { backgroundColor: isOut ? Colors.red : Colors.amber },
+                        ]}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.stockAlertName} numberOfLines={1}>{p.name}</Text>
+                        <Text style={styles.stockAlertSku}>{p.category} · SKU: {p.sku || '—'}</Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.stockAlertBadge,
+                          { backgroundColor: isOut ? Colors.redBg : Colors.amberBg },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.stockAlertBadgeText,
+                            { color: isOut ? Colors.red : Colors.amber },
+                          ]}
+                        >
+                          {isOut ? 'Out' : `${p.currentStock} left`}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+
+            {/* Best Sellers */}
+            {bestSellers.length > 0 && (
+              <View style={styles.sectionCard}>
+                <View style={styles.cardTitleRow}>
+                  <Text style={styles.cardTitle}>Best Sellers</Text>
+                  <StarIcon size={14} color={Colors.amber} />
+                </View>
+                {bestSellers.map((item, idx) => (
+                  <View key={item.id} style={styles.bsRow}>
+                    <Text style={styles.bsRank}>#{idx + 1}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.bsName} numberOfLines={1}>{item.name}</Text>
+                      <HorizontalBar value={item.qty} max={maxQty} color={Colors.black} />
+                    </View>
+                    <View style={styles.bsStats}>
+                      <Text style={styles.bsQty}>{item.qty} sold</Text>
+                      <Text style={styles.bsRev}>{fmt(item.revenue)}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* Full product stock table */}
+            <View style={styles.sectionCard}>
+              <Text style={styles.cardTitle}>All Products ({products.length})</Text>
+              {products
+                .slice()
+                .sort((a, b) => a.currentStock - b.currentStock)
+                .map((p) => {
+                  const isOut = p.currentStock <= 0;
+                  const isLow = !isOut && p.currentStock <= p.lowStockThreshold;
+                  const statusColor = isOut ? Colors.red : isLow ? Colors.amber : Colors.green;
+                  const statusBg = isOut ? Colors.redBg : isLow ? Colors.amberBg : Colors.greenBg;
+                  return (
+                    <View key={p.id} style={styles.stockTableRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.stockTableName} numberOfLines={1}>{p.name}</Text>
+                        <Text style={styles.stockTableCat}>{p.category}</Text>
+                      </View>
+                      <Text style={styles.stockTablePrice}>₹{p.sellingPrice}</Text>
+                      <View style={[styles.stockTableBadge, { backgroundColor: statusBg }]}>
+                        <Text style={[styles.stockTableBadgeText, { color: statusColor }]}>
+                          {p.currentStock}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })}
+            </View>
+          </>
+        )}
+
+        {/* ════════════════════ QUEUE ════════════════════ */}
+        {activeSection === 'queue' && (
+          <>
+            <View style={styles.queueHeader}>
+              <Text style={styles.queueHeaderTitle}>Hold & Pending Queue ({holdOrders.length})</Text>
+              <Text style={styles.queueHeaderSub}>Live sync · Auto-clears on payment</Text>
+            </View>
+
+            {holdOrders.length === 0 ? (
+              <View style={styles.emptyQueue}>
+                <View style={styles.emptyQueueIcon}>
+                  <CheckCircleIcon size={32} color={Colors.black} />
+                </View>
+                <Text style={styles.emptyQueueTitle}>Queue is Clean</Text>
+                <Text style={styles.emptyQueueSub}>All customer bills have been settled and processed.</Text>
+              </View>
+            ) : (
+              holdOrders.map((item) => {
+                const isHold = item.paymentStatus === 'HOLD';
+                const timeStr = new Date(item.createdAt).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                });
+                return (
+                  <View key={item.id} style={styles.orderCard}>
+                    <View style={styles.orderCardHeader}>
+                      <View>
+                        <Text style={styles.orderNumber}>#{item.orderNumber}</Text>
+                        <Text style={styles.orderTime}>{timeStr}</Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.statusPill,
+                          isHold ? styles.statusPillHold : styles.statusPillPending,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.statusPillText,
+                            isHold ? styles.statusTextHold : styles.statusTextPending,
+                          ]}
+                        >
+                          {item.paymentStatus}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.orderSummaryRow}>
+                      <Text style={styles.itemCountText}>
+                        {item.items?.length || 0} products
+                        {item.paymentMode === 'UPI' ? ' · UPI' : ' · Cash'}
+                      </Text>
+                      <Text style={styles.totalAmountText}>₹{item.totalAmount.toFixed(2)}</Text>
+                    </View>
+
+                    {item.holdNote ? (
+                      <Text style={styles.holdNoteText}>{item.holdNote}</Text>
+                    ) : null}
+
+                    <View style={styles.orderActions}>
+                      {item.paymentMode === 'UPI' && (
+                        <TouchableOpacity
+                          style={styles.actionBtnGhost}
+                          onPress={() => onOpenQrAgain(item)}
+                          activeOpacity={0.8}
+                        >
+                          <QrCodeIcon size={14} color={Colors.black} />
+                          <Text style={styles.actionBtnGhostText}>QR</Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity
+                        style={styles.actionBtnPrimary}
+                        onPress={() => onManualVerify(item.id, item.orderNumber)}
+                        activeOpacity={0.8}
+                      >
+                        <CheckIcon size={13} color="#fff" />
+                        <Text style={styles.actionBtnPrimaryText}>Mark Paid</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.actionBtnDanger}
+                        onPress={() => onCancelOrder(item.id)}
+                        activeOpacity={0.8}
+                      >
+                        <TrashIcon size={13} color={Colors.red} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </>
+        )}
+
+        <View style={{ height: 24 }} />
+      </ScrollView>
+    </View>
+  );
+}
+
+// ─── Styles ───────────────────────────────────────────────────────────────────
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+
+  // Header
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 10,
+  },
+  heading: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    letterSpacing: -0.5,
+  },
+  subheading: {
+    fontSize: 12,
+    color: Colors.textMuted,
+    marginTop: 1,
+  },
+  queueBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: Colors.amberBg,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  queueDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.amber,
+  },
+  queueBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.amberText,
+  },
+
+  // Period pills
+  periodRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    gap: 6,
+    marginBottom: 10,
+  },
+  periodPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: Colors.surfaceRaised,
+  },
+  periodPillActive: {
+    backgroundColor: Colors.black,
+  },
+  periodPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+  },
+  periodPillTextActive: {
+    color: '#fff',
+  },
+
+  // Section tabs
+  sectionTabRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    gap: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+    marginBottom: 14,
+  },
+  sectionTab: {
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+    marginBottom: -1,
+  },
+  sectionTabActive: {
+    borderBottomColor: Colors.black,
+  },
+  sectionTabText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: Colors.textMuted,
+  },
+  sectionTabTextActive: {
+    color: Colors.black,
+  },
+
+  // Scroll
+  scroll: { flex: 1 },
+  scrollContent: { paddingHorizontal: 16, paddingBottom: 20 },
+
+  // KPI Grid
+  kpiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 14,
+  },
+  kpiCard: {
+    flex: 1,
+    minWidth: '45%',
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  kpiCardPrimary: {
+    backgroundColor: Colors.black,
+    minWidth: '100%',
+    borderColor: Colors.black,
+  },
+  kpiIconBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  kpiLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.textMuted,
+    marginBottom: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  kpiLabelLight: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.6)',
+    marginBottom: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  kpiValue: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    letterSpacing: -0.5,
+  },
+  kpiValueLight: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#fff',
+    letterSpacing: -1,
+  },
+  kpiSub: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    marginTop: 2,
+  },
+  kpiTrendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 4,
+  },
+  kpiTrendTextLight: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.75)',
+  },
+  sparklineWrap: {
+    marginTop: 10,
+    opacity: 0.7,
+  },
+
+  // Section cards
+  sectionCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginBottom: 14,
+  },
+  cardTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    marginBottom: 12,
+  },
+  cardTitleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  cardTitleSub: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    fontWeight: '500',
+  },
+
+  // Payment split
+  paymentSplitRow: { gap: 6 },
+  paymentSplitItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 4,
+  },
+  payDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  payLabel: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    fontWeight: '500',
+  },
+  payAmount: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  payPct: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textMuted,
+    width: 36,
+    textAlign: 'right',
+  },
+  splitBarTrack: {
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: Colors.surfaceRaised,
+    overflow: 'hidden',
+    marginBottom: 10,
+  },
+  splitBarFill: {
+    height: 5,
+    borderRadius: 3,
+  },
+
+  // Stock health
+  stockHealthRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  stockHealthPill: {
+    flex: 1,
+    borderRadius: 12,
+    padding: 12,
+    alignItems: 'center',
+  },
+  stockHealthCount: {
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  stockHealthLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    marginTop: 2,
+    textTransform: 'uppercase',
+    letterSpacing: 0.3,
+  },
+  stockValueRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+  },
+  stockValueLabel: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    fontWeight: '500',
+  },
+  stockValueNum: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+
+  // Category breakdown
+  catRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  catDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    flexShrink: 0,
+  },
+  catName: {
+    width: 72,
+    fontSize: 11.5,
+    color: Colors.textSecondary,
+    fontWeight: '500',
+  },
+  catRevText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    width: 52,
+    textAlign: 'right',
+  },
+
+  // Sales section
+  bigNumber: {
+    fontSize: 36,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    letterSpacing: -1.5,
+    marginBottom: 4,
+  },
+  growthRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 14,
+  },
+  growthText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  fullSparkline: {
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+  },
+  summaryLabel: {
+    fontSize: 13,
+    color: Colors.textPrimary,
+    fontWeight: '500',
+  },
+  summarySub: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    marginTop: 1,
+  },
+  summaryValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  txCard: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+    paddingVertical: 2,
+  },
+  txRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  txLeft: {
+    flex: 1,
+    gap: 3,
+  },
+  txHeaderBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  txModePill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  txModeUpi: {
+    backgroundColor: '#EEF2FF',
+  },
+  txModeCash: {
+    backgroundColor: '#FFFBEB',
+  },
+  txModeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  txModeTextUpi: {
+    color: '#4F46E5',
+  },
+  txModeTextCash: {
+    color: '#D97706',
+  },
+  txNumber: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  txTime: {
+    fontSize: 11,
+    color: Colors.textMuted,
+  },
+  txRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  txAmount: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  chevronWrapper: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  txExpandedPanel: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 2,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#F3F4F6',
+  },
+  txItemsHeader: {
+    marginBottom: 8,
+  },
+  txItemsHeaderTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#6B7280',
+    letterSpacing: 0.5,
+  },
+  txItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  txItemInfo: {
+    flex: 1,
+    marginRight: 8,
+  },
+  txItemName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  txItemQty: {
+    fontSize: 11,
+    color: '#6B7280',
+    marginTop: 1,
+  },
+  txItemPrice: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  txDivider: {
+    height: 1,
+    backgroundColor: '#E5E7EB',
+    marginVertical: 8,
+  },
+  txSummaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  txSummaryLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  txSummaryVal: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  txTotalLabel: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  txTotalVal: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  txMetaContainer: {
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+    gap: 4,
+  },
+  txUpiCard: {
+    backgroundColor: '#EEF2FF',
+    borderRadius: 8,
+    padding: 8,
+    marginBottom: 4,
+    borderWidth: 1,
+    borderColor: '#E0E7FF',
+  },
+  txUpiLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#4338CA',
+  },
+  txUpiValue: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#312E81',
+    letterSpacing: 0.5,
+  },
+  txMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  txMetaLabel: {
+    fontSize: 11,
+    color: '#9CA3AF',
+  },
+  txMetaValue: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  paidStatusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  paidStatusText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#065F46',
+  },
+  txNoItemsText: {
+    fontSize: 12,
+    color: Colors.textMuted,
+    fontStyle: 'italic',
+    paddingVertical: 6,
+  },
+  emptyText: {
+    fontSize: 13,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    paddingVertical: 20,
+  },
+
+  // Stock section
+  alertHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 10,
+  },
+  stockAlertRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+  },
+  stockAlertDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    flexShrink: 0,
+  },
+  stockAlertName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  stockAlertSku: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    marginTop: 1,
+  },
+  stockAlertBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  stockAlertBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  bsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+  },
+  bsRank: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.textMuted,
+    width: 20,
+  },
+  bsName: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+    marginBottom: 4,
+  },
+  bsStats: {
+    alignItems: 'flex-end',
+    gap: 2,
+  },
+  bsQty: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  bsRev: {
+    fontSize: 11,
+    color: Colors.textMuted,
+  },
+  stockTableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+    gap: 10,
+  },
+  stockTableName: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  stockTableCat: {
+    fontSize: 10.5,
+    color: Colors.textMuted,
+    marginTop: 1,
+  },
+  stockTablePrice: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textSecondary,
+    width: 52,
+    textAlign: 'right',
+  },
+  stockTableBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    minWidth: 36,
+    alignItems: 'center',
+  },
+  stockTableBadgeText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+
+  // Queue section
+  queueHeader: {
+    marginBottom: 14,
+  },
+  queueHeaderTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  queueHeaderSub: {
+    fontSize: 11.5,
+    color: Colors.textMuted,
+    marginTop: 2,
+  },
+  emptyQueue: {
+    alignItems: 'center',
+    paddingVertical: 48,
+    paddingHorizontal: 24,
+  },
+  emptyQueueIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: Colors.surfaceRaised,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  emptyQueueTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    marginBottom: 6,
+  },
+  emptyQueueSub: {
+    fontSize: 13,
+    color: Colors.textMuted,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+
+  // Order cards
+  orderCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  orderCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 10,
+  },
+  orderNumber: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  orderTime: {
+    fontSize: 11.5,
+    color: Colors.textMuted,
+    marginTop: 2,
+  },
+  statusPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  statusPillHold: {
+    backgroundColor: Colors.amberBg,
+  },
+  statusPillPending: {
+    backgroundColor: '#EDE9FE',
+  },
+  statusPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  statusTextHold: {
+    color: Colors.amberText,
+  },
+  statusTextPending: {
+    color: Colors.neonPurple,
+  },
+  orderSummaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  itemCountText: {
+    fontSize: 12,
+    color: Colors.textMuted,
+    fontWeight: '500',
+  },
+  totalAmountText: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  holdNoteText: {
+    fontSize: 11,
+    color: Colors.textMuted,
+    marginBottom: 10,
+    fontStyle: 'italic',
+  },
+  orderActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+  },
+  actionBtnGhost: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  actionBtnGhostText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  actionBtnPrimary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: Colors.black,
+  },
+  actionBtnPrimaryText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  actionBtnDanger: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: Colors.redBg,
+    backgroundColor: Colors.redBg,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+});

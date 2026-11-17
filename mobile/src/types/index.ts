@@ -1,0 +1,92 @@
+export interface User {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  role: 'OWNER' | 'MANAGER' | 'CASHIER';
+  avatarUrl?: string;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  phone?: string;
+  address?: string;
+  gstNumber?: string;
+  currency: string;
+  orgImage?: string;
+}
+
+export interface UpiAccount {
+  id: string;
+  upiId: string;
+  payeeName: string;
+  bankName?: string;
+  dailyCap: number;
+  currentDayReceived: number;
+  remaining: number;
+  percentUsed: number;
+  isThresholdReached: boolean;
+  isActive: boolean;
+  isDefault: boolean;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  sku?: string;
+  barcode?: string;
+  category: string;
+  costPrice: number;
+  sellingPrice: number;
+  taxRate: number;
+  unit: string;
+  currentStock: number;
+  maxStock?: number;
+  lowStockThreshold: number;
+  imageUrl?: string;
+  isActive: boolean;
+}
+
+export interface OrderItem {
+  id?: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  taxRate: number;
+  totalPrice: number;
+}
+
+export interface Order {
+  id: string;
+  orderNumber: string;
+  subtotal: number;
+  taxAmount: number;
+  discount: number;
+  totalAmount: number;
+  paymentMode: 'CASH' | 'UPI';
+  paymentStatus: 'PENDING' | 'PAID' | 'HOLD' | 'CANCELLED';
+  assignedUpiId?: string;
+  assignedUpi?: UpiAccount;
+  dynamicUpiUri?: string;
+  paymentReference?: string;
+  holdNote?: string;
+  createdAt: string;
+  paidAt?: string;
+  items: OrderItem[];
+  createdBy?: { id: string; name: string };
+}
+
+export interface PaymentLog {
+  id: string;
+  amount: number;
+  utr?: string;
+  senderName?: string;
+  receiverUpi?: string;
+  rawNotification?: string;
+  source: string;
+  isMatched: boolean;
+  createdAt: string;
+  order?: { orderNumber: string; totalAmount: number };
+}
