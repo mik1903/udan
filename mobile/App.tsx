@@ -19,7 +19,7 @@ import {
   Switch,
 } from 'react-native';
 import { io, Socket } from 'socket.io-client';
-import { Product, UpiAccount, Order, PaymentLog } from './src/types';
+import { Product, UpiAccount, Order, PaymentLog, ParkedCart } from './src/types';
 import { SupabaseData } from './src/services/supabaseData';
 
 LogBox.ignoreAllLogs(true);
@@ -64,6 +64,8 @@ import { ToastNotification, ToastConfig } from './src/components/ToastNotificati
 import { ProductCard } from './src/components/ProductCard';
 import { CartBottomBar } from './src/components/CartBottomBar';
 import { CartSheetModal } from './src/components/CartSheetModal';
+import { MultiCartTabsBar } from './src/components/MultiCartTabsBar';
+import { ParkedCartsModal } from './src/components/ParkedCartsModal';
 import { ManualQuantityModal } from './src/components/ManualQuantityModal';
 import { CheckoutModal } from './src/components/CheckoutModal';
 import { DynamicQrSheet } from './src/components/DynamicQrSheet';
@@ -137,6 +139,21 @@ export default function App() {
   const [cart, setCart] = useState<{ product: Product; quantity: number }[]>([]);
   const [discount, setDiscount] = useState<string>('0');
   const [discountType, setDiscountType] = useState<'FIXED' | 'PERCENT'>('PERCENT');
+
+  // Multi-Customer Parked Carts State
+  const [parkedCarts, setParkedCarts] = useState<ParkedCart[]>([
+    {
+      id: 'cart-1',
+      name: 'Customer 1',
+      items: [],
+      discount: '0',
+      discountType: 'PERCENT',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+  ]);
+  const [activeCartId, setActiveCartId] = useState<string>('cart-1');
+  const [parkedCartsModalVisible, setParkedCartsModalVisible] = useState<boolean>(false);
 
   // Sheets & Modals
   const posFlatListRef = useRef<FlatList<Product> | null>(null);
@@ -255,6 +272,82 @@ export default function App() {
       await AsyncStorage.setItem('@udan_app_settings', JSON.stringify(current));
     } catch {}
   };
+
+  // Load persisted parked customer carts on app launch
+  useEffect(() => {
+    async function loadParkedCarts() {
+      try {
+        const saved = await AsyncStorage.getItem('@udan_parked_carts_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && Array.isArray(parsed.carts) && parsed.carts.length > 0) {
+            setParkedCarts(parsed.carts);
+            const validActive = parsed.activeId && parsed.carts.some((c: ParkedCart) => c.id === parsed.activeId)
+              ? parsed.activeId
+              : parsed.carts[0].id;
+            setActiveCartId(validActive);
+            const active = parsed.carts.find((c: ParkedCart) => c.id === validActive) || parsed.carts[0];
+            if (active) {
+              setCart(active.items || []);
+              setDiscount(active.discount || '0');
+              setDiscountType(active.discountType || 'PERCENT');
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load parked carts', err);
+      }
+    }
+    loadParkedCarts();
+  }, []);
+
+  // Persist parked carts whenever they change
+  useEffect(() => {
+    if (parkedCarts.length > 0) {
+      AsyncStorage.setItem(
+        '@udan_parked_carts_v1',
+        JSON.stringify({ carts: parkedCarts, activeId: activeCartId })
+      ).catch((err) => console.error('Failed to save parked carts', err));
+    }
+  }, [parkedCarts, activeCartId]);
+
+  // Keep active cart state in sync with current items and discounts
+  useEffect(() => {
+    setParkedCarts((prev) => {
+      const idx = prev.findIndex((c) => c.id === activeCartId);
+      if (idx === -1) {
+        return [
+          ...prev,
+          {
+            id: activeCartId,
+            name: `Customer ${prev.length + 1}`,
+            items: cart,
+            discount,
+            discountType,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        ];
+      }
+      const current = prev[idx];
+      if (
+        current.items === cart &&
+        current.discount === discount &&
+        current.discountType === discountType
+      ) {
+        return prev;
+      }
+      const updated = [...prev];
+      updated[idx] = {
+        ...current,
+        items: cart,
+        discount,
+        discountType,
+        updatedAt: new Date().toISOString(),
+      };
+      return updated;
+    });
+  }, [cart, discount, discountType, activeCartId]);
 
   // Session verification triggered directly on Splash Screen
   const handleSessionCheckResult = async (profile: UserProfile | null) => {
@@ -826,6 +919,176 @@ export default function App() {
     });
   }
 
+  // ===================== MULTI-CART / PARKED TABS MANAGEMENT =====================
+  function handleSwitchCart(targetCartId: string) {
+    if (targetCartId === activeCartId) return;
+
+    const target = parkedCarts.find((c) => c.id === targetCartId);
+    if (!target) return;
+
+    setActiveCartId(targetCartId);
+    setCart(target.items || []);
+    setDiscount(target.discount || '0');
+    setDiscountType(target.discountType || 'PERCENT');
+
+    if (target.items.length > 0) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'INFO',
+        title: `Switched to ${target.name}`,
+        message: `${target.items.length} items loaded (₹${target.items.reduce((s, i) => s + i.product.sellingPrice * i.quantity, 0).toFixed(0)}).`,
+        duration: 1800,
+      });
+    }
+  }
+
+  function handleCreateNewCart() {
+    const nextNum = parkedCarts.length + 1;
+    const newCartId = `cart-${Date.now()}`;
+    const newCart: ParkedCart = {
+      id: newCartId,
+      name: `Customer ${nextNum}`,
+      items: [],
+      discount: '0',
+      discountType: 'PERCENT',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    setParkedCarts((prev) => [...prev, newCart]);
+    setActiveCartId(newCartId);
+    setCart([]);
+    setDiscount('0');
+    setDiscountType('PERCENT');
+
+    showToast({
+      id: Date.now().toString(),
+      type: 'SUCCESS',
+      title: 'New Customer Tab Opened',
+      message: `Ready for ${newCart.name}. Previous cart is safely held.`,
+      duration: 2000,
+    });
+  }
+
+  function handleParkCurrentCart() {
+    const currentCartObj = parkedCarts.find((c) => c.id === activeCartId);
+    const currentName = currentCartObj?.name || 'Customer';
+
+    if (cart.length === 0) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Empty Cart',
+        message: 'Add items to the cart before holding.',
+        duration: 2000,
+      });
+      return;
+    }
+
+    const emptyCart = parkedCarts.find((c) => c.id !== activeCartId && c.items.length === 0);
+    if (emptyCart) {
+      handleSwitchCart(emptyCart.id);
+      showToast({
+        id: Date.now().toString(),
+        type: 'INFO',
+        title: 'Cart Held in Queue',
+        message: `${currentName} parked. Switched to ${emptyCart.name}.`,
+        duration: 2500,
+      });
+    } else {
+      const nextNum = parkedCarts.length + 1;
+      const newCartId = `cart-${Date.now()}`;
+      const newCart: ParkedCart = {
+        id: newCartId,
+        name: `Customer ${nextNum}`,
+        items: [],
+        discount: '0',
+        discountType: 'PERCENT',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      setParkedCarts((prev) => [...prev, newCart]);
+      setActiveCartId(newCartId);
+      setCart([]);
+      setDiscount('0');
+      setDiscountType('PERCENT');
+
+      showToast({
+        id: Date.now().toString(),
+        type: 'INFO',
+        title: 'Cart Held in Queue',
+        message: `${currentName} parked. Ready for next customer.`,
+        duration: 2500,
+      });
+    }
+  }
+
+  function handleDeleteParkedCart(cartId: string, cartName: string) {
+    if (parkedCarts.length <= 1) {
+      clearCart();
+      return;
+    }
+
+    const remaining = parkedCarts.filter((c) => c.id !== cartId);
+    setParkedCarts(remaining);
+
+    if (cartId === activeCartId) {
+      const nextActive = remaining[0];
+      setActiveCartId(nextActive.id);
+      setCart(nextActive.items || []);
+      setDiscount(nextActive.discount || '0');
+      setDiscountType(nextActive.discountType || 'PERCENT');
+    }
+
+    showToast({
+      id: Date.now().toString(),
+      type: 'INFO',
+      title: 'Cart Discarded',
+      message: `${cartName} removed from queue.`,
+      duration: 2000,
+    });
+  }
+
+  function handleRenameParkedCart(cartId: string, newName: string, customerNote?: string) {
+    setParkedCarts((prev) =>
+      prev.map((c) =>
+        c.id === cartId ? { ...c, name: newName, customerNote, updatedAt: new Date().toISOString() } : c
+      )
+    );
+    showToast({
+      id: Date.now().toString(),
+      type: 'SUCCESS',
+      title: 'Tab Renamed',
+      message: `Tab renamed to ${newName}.`,
+      duration: 1500,
+    });
+  }
+
+  function handleAfterOrderSettled() {
+    const otherCartsWithItems = parkedCarts.filter(
+      (c) => c.id !== activeCartId && c.items.length > 0
+    );
+    if (otherCartsWithItems.length > 0) {
+      const remaining = parkedCarts.filter((c) => c.id !== activeCartId);
+      const nextCart = otherCartsWithItems[0];
+      setParkedCarts(remaining);
+      setActiveCartId(nextCart.id);
+      setCart(nextCart.items || []);
+      setDiscount(nextCart.discount || '0');
+      setDiscountType(nextCart.discountType || 'PERCENT');
+      showToast({
+        id: Date.now().toString(),
+        type: 'INFO',
+        title: 'Switched to Next Parked Cart',
+        message: `Now serving ${nextCart.name} (${nextCart.items.length} items).`,
+        duration: 3000,
+      });
+    } else {
+      clearCart();
+    }
+  }
+
   // Price Computations
   const subtotal = cart.reduce((sum, item) => sum + item.product.sellingPrice * item.quantity, 0);
   const taxAmount = cart.reduce(
@@ -868,7 +1131,7 @@ export default function App() {
       );
 
       if (paymentMode === 'CASH') {
-        clearCart();
+        handleAfterOrderSettled();
         setCheckoutModalVisible(false);
         showToast({
           id: Date.now().toString(),
@@ -880,7 +1143,7 @@ export default function App() {
       } else if (putOnHold) {
         await SupabaseData.holdOrder(created.id, 'Parked on hold during checkout');
         created.paymentStatus = 'HOLD';
-        clearCart();
+        handleAfterOrderSettled();
         setCheckoutModalVisible(false);
         setCurrentOrder(null);
         setQrCodeData(null);
@@ -895,7 +1158,7 @@ export default function App() {
         // Show Dynamic QR Sheet
         setCurrentOrder(created);
         setQrCodeData(created.dynamicUpiUri || null);
-        clearCart();
+        handleAfterOrderSettled();
         setCheckoutModalVisible(false);
         setQrSheetVisible(true);
       }
@@ -1524,6 +1787,19 @@ export default function App() {
         {/* ===================== TAB 2: ITEMS / POS BILLING TERMINAL ===================== */}
         {activeTab === 'POS' && (
           <View style={styles.posContainer}>
+            {/* Multi-Customer Cart Tabs Bar */}
+            <MultiCartTabsBar
+              carts={parkedCarts}
+              activeCartId={activeCartId}
+              onSelectCart={handleSwitchCart}
+              onAddNewCart={handleCreateNewCart}
+              onCloseCart={(id) => {
+                const target = parkedCarts.find((c) => c.id === id);
+                if (target) handleDeleteParkedCart(id, target.name);
+              }}
+              onOpenParkedModal={() => setParkedCartsModalVisible(true)}
+            />
+
             {/* Search & Category Filter Section */}
             <View style={styles.searchSection}>
               <View style={styles.searchBar}>
@@ -1637,9 +1913,11 @@ export default function App() {
             <CartBottomBar
               itemCount={totalItemCount}
               totalAmount={grandTotal}
+              parkedCount={parkedCarts.filter((c) => c.id !== activeCartId && c.items.length > 0).length}
               onOpenCartSheet={() => setCartSheetVisible(true)}
               onQuickCheckout={() => setCheckoutModalVisible(true)}
               onClearCart={clearCart}
+              onParkCart={handleParkCurrentCart}
             />
           </View>
         )}
@@ -2663,6 +2941,7 @@ export default function App() {
       <CartSheetModal
         visible={cartSheetVisible}
         cart={cart}
+        cartName={parkedCarts.find((c) => c.id === activeCartId)?.name}
         discount={discount}
         discountType={discountType}
         onSetDiscount={setDiscount}
@@ -2673,6 +2952,23 @@ export default function App() {
         onClearCart={clearCart}
         onClose={() => setCartSheetVisible(false)}
         onProceedToCheckout={() => setCheckoutModalVisible(true)}
+        onParkCart={handleParkCurrentCart}
+      />
+
+      {/* ===================== PARKED CARTS & MULTI-CUSTOMER TABS MODAL ===================== */}
+      <ParkedCartsModal
+        visible={parkedCartsModalVisible}
+        carts={parkedCarts}
+        activeCartId={activeCartId}
+        onSelectCart={handleSwitchCart}
+        onAddNewCart={handleCreateNewCart}
+        onDeleteCart={handleDeleteParkedCart}
+        onRenameCart={handleRenameParkedCart}
+        onQuickCheckoutParkedCart={(cartId) => {
+          handleSwitchCart(cartId);
+          setCheckoutModalVisible(true);
+        }}
+        onClose={() => setParkedCartsModalVisible(false)}
       />
 
       {/* ===================== MANUAL QUANTITY MODAL ===================== */}

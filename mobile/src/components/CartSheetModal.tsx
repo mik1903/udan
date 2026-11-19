@@ -21,6 +21,7 @@ import {
   ArrowRightIcon,
   ReceiptIcon,
   PercentIcon,
+  PauseIcon,
 } from './Icons';
 import { Colors } from '../theme/colors';
 
@@ -32,6 +33,7 @@ interface CartItem {
 interface CartSheetModalProps {
   visible: boolean;
   cart: CartItem[];
+  cartName?: string;
   discount: string;
   discountType?: 'FIXED' | 'PERCENT';
   onSetDiscount: (text: string) => void;
@@ -42,11 +44,13 @@ interface CartSheetModalProps {
   onClearCart: () => void;
   onClose: () => void;
   onProceedToCheckout: () => void;
+  onParkCart?: () => void;
 }
 
 export function CartSheetModal({
   visible,
   cart,
+  cartName,
   discount,
   discountType,
   onSetDiscount,
@@ -57,6 +61,7 @@ export function CartSheetModal({
   onClearCart,
   onClose,
   onProceedToCheckout,
+  onParkCart,
 }: CartSheetModalProps) {
   const [internalDiscountType, setInternalDiscountType] = useState<'FIXED' | 'PERCENT'>('PERCENT');
   const [editingItemQty, setEditingItemQty] = useState<{ [id: string]: string }>({});
@@ -149,13 +154,27 @@ export function CartSheetModal({
           <View style={styles.sheetHeader}>
             <View style={styles.titleRow}>
               <ReceiptIcon size={20} color={Colors.black} />
-              <Text style={styles.sheetTitle}>Review Bill & Cart</Text>
+              <Text style={styles.sheetTitle}>{cartName ? `Cart · ${cartName}` : 'Review Bill & Cart'}</Text>
               <View style={styles.countBadge}>
                 <Text style={styles.countBadgeText}>{cart.length}</Text>
               </View>
             </View>
 
             <View style={styles.headerRightActions}>
+              {cart.length > 0 && onParkCart && (
+                <TouchableOpacity
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    onClose();
+                    onParkCart();
+                  }}
+                  style={styles.parkBtn}
+                  activeOpacity={0.8}
+                >
+                  <PauseIcon size={13} color="#92400E" strokeWidth={2.4} />
+                  <Text style={styles.parkBtnText}>Hold</Text>
+                </TouchableOpacity>
+              )}
               {cart.length > 0 && (
                 <TouchableOpacity onPress={onClearCart} style={styles.clearBtn}>
                   <TrashIcon size={14} color={Colors.red} />
@@ -425,18 +444,35 @@ export function CartSheetModal({
                   <Text style={styles.totalNumber}>₹{grandTotal.toFixed(2)}</Text>
                 </View>
 
-                <TouchableOpacity
-                  style={styles.proceedBtn}
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    onClose();
-                    onProceedToCheckout();
-                  }}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.proceedBtnText}>TENDER & PAY</Text>
-                  <ArrowRightIcon size={16} color="#FFFFFF" strokeWidth={2.8} />
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  {onParkCart && (
+                    <TouchableOpacity
+                      style={styles.parkActionBtn}
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        onClose();
+                        onParkCart();
+                      }}
+                      activeOpacity={0.85}
+                    >
+                      <PauseIcon size={15} color="#92400E" strokeWidth={2.4} />
+                      <Text style={styles.parkActionBtnText}>HOLD</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  <TouchableOpacity
+                    style={styles.proceedBtn}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      onClose();
+                      onProceedToCheckout();
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.proceedBtnText}>TENDER & PAY</Text>
+                    <ArrowRightIcon size={16} color="#FFFFFF" strokeWidth={2.8} />
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
           )}
@@ -839,6 +875,39 @@ const styles = StyleSheet.create({
   proceedBtnText: {
     color: '#FFFFFF',
     fontSize: 12.5,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  parkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  parkBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  parkActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  parkActionBtnText: {
+    color: '#92400E',
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.4,
   },

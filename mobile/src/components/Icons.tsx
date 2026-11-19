@@ -1,5 +1,5 @@
 import React from 'react';
-import Svg, { Path, Rect, Circle, Line, Polyline } from 'react-native-svg';
+import Svg, { Path, Rect, Circle, Line, Polyline, Polygon } from 'react-native-svg';
 
 interface IconProps {
   size?: number;
@@ -458,6 +458,33 @@ export function DatabaseIcon({ size = 18, color = '#1E293B', strokeWidth = 2 }: 
       <Path d="M12 2C6.48 2 2 3.34 2 5v14c0 1.66 4.48 3 10 3s10-1.34 10-3V5c0-1.66-4.48-3-10-3z" />
       <Path d="M2 12c0 1.66 4.48 3 10 3s10-1.34 10-3" />
       <Path d="M2 5c0 1.66 4.48 3 10 3s10-1.34 10-3" />
+    </Svg>
+  );
+}
+
+export function PauseIcon({ size = 18, color = '#1E293B', strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Rect x="6" y="4" width="4" height="16" />
+      <Rect x="14" y="4" width="4" height="16" />
+    </Svg>
+  );
+}
+
+export function BookmarkIcon({ size = 18, color = '#1E293B', strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+    </Svg>
+  );
+}
+
+export function LayersIcon({ size = 18, color = '#1E293B', strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Polygon points="12 2 2 7 12 12 22 7 12 2" />
+      <Polyline points="2 17 12 22 22 17" />
+      <Polyline points="2 12 12 17 22 12" />
     </Svg>
   );
 }

@@ -1,0 +1,286 @@
+import React from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
+import { ParkedCart } from '../types';
+import { PlusIcon, PauseIcon, CloseIcon, LayersIcon } from './Icons';
+import { Colors } from '../theme/colors';
+
+interface MultiCartTabsBarProps {
+  carts: ParkedCart[];
+  activeCartId: string;
+  onSelectCart: (cartId: string) => void;
+  onAddNewCart: () => void;
+  onCloseCart?: (cartId: string) => void;
+  onOpenParkedModal: () => void;
+}
+
+export function MultiCartTabsBar({
+  carts,
+  activeCartId,
+  onSelectCart,
+  onAddNewCart,
+  onCloseCart,
+  onOpenParkedModal,
+}: MultiCartTabsBarProps) {
+  const parkedCount = carts.filter((c) => c.id !== activeCartId && c.items.length > 0).length;
+
+  return (
+    <View style={styles.container}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* All Parked Carts Drawer Launcher */}
+        <TouchableOpacity
+          style={[styles.parkedOverviewBtn, parkedCount > 0 && styles.parkedOverviewBtnActive]}
+          onPress={onOpenParkedModal}
+          activeOpacity={0.8}
+        >
+          <LayersIcon size={14} color={parkedCount > 0 ? '#B45309' : Colors.muted} strokeWidth={2.2} />
+          <Text style={[styles.parkedOverviewText, parkedCount > 0 && styles.parkedOverviewTextActive]}>
+            {parkedCount > 0 ? `${parkedCount} Parked` : 'Tabs'}
+          </Text>
+          {parkedCount > 0 && (
+            <View style={styles.parkedDot} />
+          )}
+        </TouchableOpacity>
+
+        {/* Separator Line */}
+        <View style={styles.divider} />
+
+        {/* List of Cart Tabs */}
+        {carts.map((c) => {
+          const isActive = c.id === activeCartId;
+          const itemCount = c.items.reduce((sum, it) => sum + it.quantity, 0);
+          const cartTotal = c.items.reduce((sum, it) => sum + it.product.sellingPrice * it.quantity, 0);
+
+          return (
+            <TouchableOpacity
+              key={c.id}
+              style={[
+                styles.tabPill,
+                isActive ? styles.tabPillActive : styles.tabPillInactive,
+              ]}
+              onPress={() => onSelectCart(c.id)}
+              activeOpacity={0.85}
+            >
+              {isActive && <View style={styles.activeIndicatorDot} />}
+
+              <View style={styles.tabInfoCol}>
+                <View style={styles.tabHeaderRow}>
+                  <Text
+                    style={[
+                      styles.tabNameText,
+                      isActive ? styles.tabNameTextActive : styles.tabNameTextInactive,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {c.name || 'Customer'}
+                  </Text>
+                  {c.customerNote ? (
+                    <Text style={styles.tabNoteTag} numberOfLines={1}>
+                      · {c.customerNote}
+                    </Text>
+                  ) : null}
+                </View>
+
+                <View style={styles.tabMetaRow}>
+                  <Text
+                    style={[
+                      styles.tabMetaText,
+                      isActive ? styles.tabMetaTextActive : styles.tabMetaTextInactive,
+                    ]}
+                  >
+                    {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                    {itemCount > 0 ? ` · ₹${cartTotal.toFixed(0)}` : ''}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Close Tab Button (only show if more than 1 cart exists) */}
+              {carts.length > 1 && onCloseCart && (
+                <TouchableOpacity
+                  style={styles.closeTabBtn}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    onCloseCart(c.id);
+                  }}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  activeOpacity={0.7}
+                >
+                  <CloseIcon size={12} color={isActive ? '#94A3B8' : '#94A3B8'} strokeWidth={2.4} />
+                </TouchableOpacity>
+              )}
+            </TouchableOpacity>
+          );
+        })}
+
+        {/* New Customer Cart Tab (+) */}
+        <TouchableOpacity
+          style={styles.newTabBtn}
+          onPress={onAddNewCart}
+          activeOpacity={0.8}
+        >
+          <View style={styles.newTabIconWrapper}>
+            <PlusIcon size={12} color="#0F172A" strokeWidth={3} />
+          </View>
+          <Text style={styles.newTabText}>New Customer</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    paddingVertical: 6,
+  },
+  scrollContent: {
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    gap: 8,
+  },
+  parkedOverviewBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  parkedOverviewBtnActive: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#FDE68A',
+  },
+  parkedOverviewText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  parkedOverviewTextActive: {
+    color: '#92400E',
+  },
+  parkedDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#D97706',
+  },
+  divider: {
+    width: 1,
+    height: 22,
+    backgroundColor: '#E2E8F0',
+    marginHorizontal: 2,
+  },
+  tabPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    minWidth: 110,
+    maxWidth: 180,
+  },
+  tabPillActive: {
+    backgroundColor: '#0F172A',
+    borderColor: '#0F172A',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  tabPillInactive: {
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+  },
+  activeIndicatorDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#EBC02D',
+    marginRight: 6,
+  },
+  tabInfoCol: {
+    flex: 1,
+  },
+  tabHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  tabNameText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  tabNameTextActive: {
+    color: '#FFFFFF',
+  },
+  tabNameTextInactive: {
+    color: '#1E293B',
+  },
+  tabNoteTag: {
+    fontSize: 11,
+    color: '#94A3B8',
+    marginLeft: 3,
+    flexShrink: 1,
+  },
+  tabMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 1,
+  },
+  tabMetaText: {
+    fontSize: 10.5,
+    fontWeight: '500',
+  },
+  tabMetaTextActive: {
+    color: '#CBD5E1',
+  },
+  tabMetaTextInactive: {
+    color: '#64748B',
+  },
+  closeTabBtn: {
+    padding: 3,
+    marginLeft: 6,
+    borderRadius: 6,
+  },
+  newTabBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderStyle: 'dashed',
+  },
+  newTabIconWrapper: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newTabText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#334155',
+  },
+});

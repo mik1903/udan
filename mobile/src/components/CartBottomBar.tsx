@@ -1,22 +1,26 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { CartIcon, ArrowRightIcon, ChevronUpIcon, TrashIcon } from './Icons';
+import { CartIcon, ArrowRightIcon, ChevronUpIcon, TrashIcon, PauseIcon } from './Icons';
 import { Colors } from '../theme/colors';
 
 interface CartBottomBarProps {
   itemCount: number;
   totalAmount: number;
+  parkedCount?: number;
   onOpenCartSheet: () => void;
   onQuickCheckout: () => void;
   onClearCart?: () => void;
+  onParkCart?: () => void;
 }
 
 export function CartBottomBar({
   itemCount,
   totalAmount,
+  parkedCount = 0,
   onOpenCartSheet,
   onQuickCheckout,
   onClearCart,
+  onParkCart,
 }: CartBottomBarProps) {
   if (itemCount === 0) {
     return (
@@ -58,6 +62,18 @@ export function CartBottomBar({
       </TouchableOpacity>
 
       <View style={styles.rightActionsGroup}>
+        {onParkCart && (
+          <TouchableOpacity
+            style={styles.parkCartBtn}
+            onPress={onParkCart}
+            activeOpacity={0.75}
+            accessibilityLabel="Park Cart"
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+          >
+            <PauseIcon size={15} color="#B45309" strokeWidth={2.4} />
+          </TouchableOpacity>
+        )}
+
         {onClearCart && (
           <TouchableOpacity
             style={styles.clearCartBtn}
@@ -162,6 +178,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+  },
+  parkCartBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   clearCartBtn: {
     width: 38,

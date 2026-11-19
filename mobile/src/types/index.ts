@@ -58,6 +58,22 @@ export interface OrderItem {
   totalPrice: number;
 }
 
+export interface CartItem {
+  product: Product;
+  quantity: number;
+}
+
+export interface ParkedCart {
+  id: string;
+  name: string;
+  customerNote?: string;
+  items: CartItem[];
+  discount: string;
+  discountType: 'FIXED' | 'PERCENT';
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Order {
   id: string;
   orderNumber: string;
