@@ -389,28 +389,74 @@ export class OrderController {
 
       const order = await prisma.order.findFirst({
         where: { id, orgId },
+        include: { items: true },
       });
 
       if (!order) {
         return res.status(404).json({ error: 'Order not found' });
       }
 
+      if (order.paymentStatus === 'DELETED') {
+        return res.json({ message: 'Order is already in Trash', order });
+      }
+
+      const shouldRestoreStock = order.paymentStatus !== 'CANCELLED';
+
       const backupData = JSON.stringify({
         origStatus: order.paymentStatus,
         deletedAt: new Date().toISOString(),
         prevHoldNote: order.holdNote || null,
+        stockRestored: shouldRestoreStock,
       });
 
-      const updated = await prisma.order.update({
-        where: { id },
-        data: {
-          paymentStatus: 'DELETED',
-          holdNote: `DELETED_BACKUP:${backupData}`,
-        },
+      const updated = await prisma.$transaction(async (tx) => {
+        const ord = await tx.order.update({
+          where: { id },
+          data: {
+            paymentStatus: 'DELETED',
+            holdNote: `DELETED_BACKUP:${backupData}`,
+          },
+        });
+
+        if (shouldRestoreStock) {
+          for (const item of order.items) {
+            if (item.productId && item.quantity > 0) {
+              const product = await tx.product.findUnique({
+                where: { id: item.productId },
+              });
+              if (product) {
+                const newStock = product.currentStock + item.quantity;
+                await tx.product.update({
+                  where: { id: item.productId },
+                  data: { currentStock: newStock },
+                });
+
+                await tx.stockLog.create({
+                  data: {
+                    orgId,
+                    productId: item.productId,
+                    changeType: 'RETURN',
+                    quantityChanged: item.quantity,
+                    remainingStock: newStock,
+                    notes: `Restored stock from deleted order #${order.orderNumber}`,
+                  },
+                });
+
+                RealtimeEvents.notifyStockUpdated(orgId, {
+                  productId: item.productId,
+                  currentStock: newStock,
+                  changeType: 'RETURN',
+                });
+              }
+            }
+          }
+        }
+
+        return ord;
       });
 
       RealtimeEvents.notifyOrderDeleted(orgId, updated);
-      return res.json({ message: 'Order moved to Trash', order: updated });
+      return res.json({ message: 'Order moved to Trash and stock restored', order: updated });
     } catch (err: any) {
       return res.status(500).json({ error: err.message });
     }
@@ -423,6 +469,7 @@ export class OrderController {
 
       const order = await prisma.order.findFirst({
         where: { id, orgId, paymentStatus: 'DELETED' },
+        include: { items: true },
       });
 
       if (!order) {
@@ -431,27 +478,72 @@ export class OrderController {
 
       let restoreStatus = 'PAID';
       let prevHoldNote: string | null = null;
+      let stockWasRestored = true;
 
       if (order.holdNote && order.holdNote.startsWith('DELETED_BACKUP:')) {
         try {
           const parsed = JSON.parse(order.holdNote.replace('DELETED_BACKUP:', ''));
           restoreStatus = parsed.origStatus || 'PAID';
           prevHoldNote = parsed.prevHoldNote || null;
+          if (parsed.stockRestored !== undefined) {
+            stockWasRestored = parsed.stockRestored;
+          } else {
+            stockWasRestored = restoreStatus !== 'CANCELLED';
+          }
         } catch {
           restoreStatus = 'PAID';
+          stockWasRestored = true;
         }
       }
 
-      const updated = await prisma.order.update({
-        where: { id },
-        data: {
-          paymentStatus: restoreStatus,
-          holdNote: prevHoldNote,
-        },
+      const updated = await prisma.$transaction(async (tx) => {
+        const ord = await tx.order.update({
+          where: { id },
+          data: {
+            paymentStatus: restoreStatus,
+            holdNote: prevHoldNote,
+          },
+        });
+
+        if (stockWasRestored && restoreStatus !== 'CANCELLED') {
+          for (const item of order.items) {
+            if (item.productId && item.quantity > 0) {
+              const product = await tx.product.findUnique({
+                where: { id: item.productId },
+              });
+              if (product) {
+                const newStock = Math.max(0, product.currentStock - item.quantity);
+                await tx.product.update({
+                  where: { id: item.productId },
+                  data: { currentStock: newStock },
+                });
+
+                await tx.stockLog.create({
+                  data: {
+                    orgId,
+                    productId: item.productId,
+                    changeType: 'SALE',
+                    quantityChanged: -item.quantity,
+                    remainingStock: newStock,
+                    notes: `Re-deducted stock from restored order #${order.orderNumber}`,
+                  },
+                });
+
+                RealtimeEvents.notifyStockUpdated(orgId, {
+                  productId: item.productId,
+                  currentStock: newStock,
+                  changeType: 'SALE',
+                });
+              }
+            }
+          }
+        }
+
+        return ord;
       });
 
       RealtimeEvents.notifyOrderRestored(orgId, updated);
-      return res.json({ message: 'Order restored successfully', order: updated });
+      return res.json({ message: 'Order restored successfully and stock adjusted', order: updated });
     } catch (err: any) {
       return res.status(500).json({ error: err.message });
     }

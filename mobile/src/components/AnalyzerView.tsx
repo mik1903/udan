@@ -345,11 +345,11 @@ export function AnalyzerView({
   const promptDeleteOrder = (orderId: string, orderNumber: string, amount: number) => {
     Alert.alert(
       `Delete Order #${orderNumber}?`,
-      `Are you sure you want to remove this completed order (₹${amount.toFixed(2)})? It will be removed from active sales and moved to the Profile Recycle Bin, where you can restore it anytime.`,
+      `Are you sure you want to delete this completed order (₹${amount.toFixed(2)})?\n\nThis will return purchased items back to your inventory stock and move the order to the Profile Recycle Bin.`,
       [
         { text: 'Keep Order', style: 'cancel' },
         {
-          text: 'Delete Order',
+          text: 'Delete & Return Stock',
           style: 'destructive',
           onPress: () => onDeleteOrder?.(orderId, orderNumber),
         },
@@ -514,7 +514,7 @@ export function AnalyzerView({
                           <Text style={styles.txDeleteBtnText}>Delete Order</Text>
                         </TouchableOpacity>
                         <Text style={styles.txDeleteNotice}>
-                          Can be restored from Profile if needed
+                          Returns stock · Can restore from Profile
                         </Text>
                       </View>
                     )}

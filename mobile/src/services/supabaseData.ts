@@ -631,11 +631,14 @@ export const SupabaseData = {
     if (error) throw error;
   },
 
-  async deleteOrder(orderId: string): Promise<void> {
-    // 1. Fetch current order to preserve original status and note
+  async deleteOrder(orderId: string): Promise<{
+    order: { id: string; orderNumber: string; orgId: string };
+    restoredItems: Array<{ productId: string; productName: string; quantity: number }>;
+  }> {
+    // 1. Fetch current order to preserve original status, org, and order number
     const { data: existing, error: fetchErr } = await supabase
       .from('orders')
-      .select('id, payment_status, hold_note')
+      .select('id, org_id, order_number, payment_status, hold_note')
       .eq('id', orderId)
       .single();
 
@@ -644,10 +647,85 @@ export const SupabaseData = {
       throw fetchErr;
     }
 
+    if (!existing) {
+      throw new Error('Order not found');
+    }
+
+    // Guard: If already deleted, do not double-restore stock
+    if (existing.payment_status === 'DELETED') {
+      return {
+        order: { id: existing.id, orderNumber: existing.order_number, orgId: existing.org_id },
+        restoredItems: [],
+      };
+    }
+
+    // Determine if stock should be restored.
+    // Stock is only restored if the order wasn't CANCELLED previously (cancelled orders already restored stock).
+    const shouldRestoreStock = existing.payment_status !== 'CANCELLED';
+    const restoredItems: Array<{ productId: string; productName: string; quantity: number }> = [];
+
+    if (shouldRestoreStock) {
+      // 2. Fetch order items to return purchased quantities back to stock
+      const { data: orderItems, error: itemsErr } = await supabase
+        .from('order_items')
+        .select('product_id, product_name, quantity')
+        .eq('order_id', orderId);
+
+      if (itemsErr) {
+        console.error('SupabaseData.deleteOrder order_items error:', itemsErr);
+      }
+
+      if (orderItems && orderItems.length > 0) {
+        for (const item of orderItems) {
+          if (item.product_id && item.quantity > 0) {
+            try {
+              const { data: prod } = await supabase
+                .from('products')
+                .select('id, current_stock')
+                .eq('id', item.product_id)
+                .single();
+
+              if (prod) {
+                const currentStock = parseFloat(prod.current_stock || 0);
+                const qtyToRestore = parseFloat(item.quantity as any) || 0;
+                const restoredStock = currentStock + qtyToRestore;
+
+                await supabase
+                  .from('products')
+                  .update({
+                    current_stock: restoredStock,
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq('id', item.product_id);
+
+                await supabase.from('stock_logs').insert({
+                  org_id: existing.org_id,
+                  product_id: item.product_id,
+                  change_type: 'RETURN',
+                  quantity_changed: qtyToRestore,
+                  remaining_stock: restoredStock,
+                  notes: `Restored stock from deleted Order #${existing.order_number}`,
+                });
+
+                restoredItems.push({
+                  productId: item.product_id,
+                  productName: item.product_name,
+                  quantity: qtyToRestore,
+                });
+              }
+            } catch (stockErr) {
+              console.error('Error restoring stock for product:', item.product_id, stockErr);
+            }
+          }
+        }
+      }
+    }
+
     const backupData = JSON.stringify({
       origStatus: existing?.payment_status || 'PAID',
       deletedAt: new Date().toISOString(),
       prevHoldNote: existing?.hold_note || null,
+      stockRestored: shouldRestoreStock,
     });
 
     const { error } = await supabase
@@ -663,13 +741,21 @@ export const SupabaseData = {
       console.error('SupabaseData.deleteOrder error:', error);
       throw error;
     }
+
+    return {
+      order: { id: existing.id, orderNumber: existing.order_number, orgId: existing.org_id },
+      restoredItems,
+    };
   },
 
-  async restoreOrder(orderId: string): Promise<void> {
+  async restoreOrder(orderId: string): Promise<{
+    order: { id: string; orderNumber: string; orgId: string };
+    deductedItems: Array<{ productId: string; productName: string; quantity: number }>;
+  }> {
     // 1. Fetch the deleted order to read backup information
     const { data: existing, error: fetchErr } = await supabase
       .from('orders')
-      .select('id, hold_note')
+      .select('id, org_id, order_number, hold_note')
       .eq('id', orderId)
       .single();
 
@@ -678,19 +764,90 @@ export const SupabaseData = {
       throw fetchErr;
     }
 
+    if (!existing) {
+      throw new Error('Order not found');
+    }
+
     let restoreStatus = 'PAID';
     let prevHoldNote: string | null = null;
+    let stockWasRestored = true;
 
     if (existing?.hold_note && existing.hold_note.startsWith('DELETED_BACKUP:')) {
       try {
         const parsed = JSON.parse(existing.hold_note.replace('DELETED_BACKUP:', ''));
         restoreStatus = parsed.origStatus || 'PAID';
         prevHoldNote = parsed.prevHoldNote || null;
+        if (parsed.stockRestored !== undefined) {
+          stockWasRestored = parsed.stockRestored;
+        } else {
+          stockWasRestored = restoreStatus !== 'CANCELLED';
+        }
       } catch (e) {
         restoreStatus = 'PAID';
+        stockWasRestored = true;
       }
     }
 
+    // 2. Re-deduct stock if stock was returned when the order was deleted
+    const deductedItems: Array<{ productId: string; productName: string; quantity: number }> = [];
+
+    if (stockWasRestored && restoreStatus !== 'CANCELLED') {
+      const { data: orderItems, error: itemsErr } = await supabase
+        .from('order_items')
+        .select('product_id, product_name, quantity')
+        .eq('order_id', orderId);
+
+      if (itemsErr) {
+        console.error('SupabaseData.restoreOrder order_items error:', itemsErr);
+      }
+
+      if (orderItems && orderItems.length > 0) {
+        for (const item of orderItems) {
+          if (item.product_id && item.quantity > 0) {
+            try {
+              const { data: prod } = await supabase
+                .from('products')
+                .select('id, current_stock')
+                .eq('id', item.product_id)
+                .single();
+
+              if (prod) {
+                const currentStock = parseFloat(prod.current_stock || 0);
+                const qtyToDeduct = parseFloat(item.quantity as any) || 0;
+                const newStock = Math.max(0, currentStock - qtyToDeduct);
+
+                await supabase
+                  .from('products')
+                  .update({
+                    current_stock: newStock,
+                    updated_at: new Date().toISOString(),
+                  })
+                  .eq('id', item.product_id);
+
+                await supabase.from('stock_logs').insert({
+                  org_id: existing.org_id,
+                  product_id: item.product_id,
+                  change_type: 'SALE',
+                  quantity_changed: -qtyToDeduct,
+                  remaining_stock: newStock,
+                  notes: `Re-deducted stock from restored Order #${existing.order_number}`,
+                });
+
+                deductedItems.push({
+                  productId: item.product_id,
+                  productName: item.product_name,
+                  quantity: qtyToDeduct,
+                });
+              }
+            } catch (stockErr) {
+              console.error('Error re-deducting stock for product:', item.product_id, stockErr);
+            }
+          }
+        }
+      }
+    }
+
+    // 3. Update order back to original status
     const { error } = await supabase
       .from('orders')
       .update({
@@ -704,6 +861,11 @@ export const SupabaseData = {
       console.error('SupabaseData.restoreOrder error:', error);
       throw error;
     }
+
+    return {
+      order: { id: existing.id, orderNumber: existing.order_number, orgId: existing.org_id },
+      deductedItems,
+    };
   },
 
   // ===================== PAYMENT LOGS & SIMULATION =====================

@@ -1322,12 +1322,15 @@ export default function App() {
   // Delete Completed Order Handler
   async function handleDeleteCompletedOrder(orderId: string, orderNumber: string) {
     try {
-      await SupabaseData.deleteOrder(orderId);
+      const res = await SupabaseData.deleteOrder(orderId);
+      const restoredCount = res?.restoredItems?.reduce((acc, i) => acc + i.quantity, 0) || 0;
       showToast({
         id: Date.now().toString(),
         type: 'SUCCESS',
-        title: 'Order Moved to Trash',
-        message: `Order #${orderNumber} deleted. You can restore it anytime from Profile.`,
+        title: 'Order Deleted & Stock Restored',
+        message: restoredCount > 0
+          ? `Order #${orderNumber} deleted. Restored ${restoredCount} units back to stock.`
+          : `Order #${orderNumber} deleted. You can restore it anytime from Profile.`,
         duration: 3500,
       });
       await refreshAllData();
@@ -1344,12 +1347,15 @@ export default function App() {
   // Restore Deleted Order Handler
   async function handleRestoreOrder(orderId: string, orderNumber: string) {
     try {
-      await SupabaseData.restoreOrder(orderId);
+      const res = await SupabaseData.restoreOrder(orderId);
+      const deductedCount = res?.deductedItems?.reduce((acc, i) => acc + i.quantity, 0) || 0;
       showToast({
         id: Date.now().toString(),
         type: 'SUCCESS',
-        title: 'Order Restored',
-        message: `Order #${orderNumber} restored successfully to completed sales!`,
+        title: 'Order Restored & Stock Adjusted',
+        message: deductedCount > 0
+          ? `Order #${orderNumber} restored. Deducted ${deductedCount} units from stock.`
+          : `Order #${orderNumber} restored successfully to completed sales!`,
         duration: 3000,
       });
       await refreshAllData();
