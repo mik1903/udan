@@ -57,6 +57,7 @@ import {
   DatabaseIcon,
   ChevronRightIcon,
   UndoIcon,
+  WhatsAppIcon,
 } from './src/components/Icons';
 import { CustomSpinner } from './src/components/CustomSpinner';
 import { ProductSkeletonGrid } from './src/components/SkeletonLoader';
@@ -79,6 +80,8 @@ import { SplashScreen } from './src/components/SplashScreen';
 import { EditOrganizationModal } from './src/components/EditOrganizationModal';
 import { EditUserModal } from './src/components/EditUserModal';
 import { QuickNumpadView } from './src/components/QuickNumpadView';
+import { WhatsAppInvoiceModal } from './src/components/WhatsAppInvoiceModal';
+import { CustomerDirectoryModal } from './src/components/CustomerDirectoryModal';
 import { SupabaseAuth, UserProfile, TeamMember } from './src/services/supabaseAuth';
 import { supabase } from './src/services/supabase';
 import { ImageService } from './src/services/imageService';
@@ -168,6 +171,11 @@ export default function App() {
   const [currentOrder, setCurrentOrder] = useState<Order | null>(null);
   const [qrCodeData, setQrCodeData] = useState<string | null>(null);
   const [isProcessingOrder, setIsProcessingOrder] = useState<boolean>(false);
+
+  // WhatsApp Invoicing & Customer Directory
+  const [whatsAppModalVisible, setWhatsAppModalVisible] = useState<boolean>(false);
+  const [whatsAppOrder, setWhatsAppOrder] = useState<Order | null>(null);
+  const [customerDirectoryModalVisible, setCustomerDirectoryModalVisible] = useState<boolean>(false);
 
   // Notifications Drawer Modal
   const [notificationModalVisible, setNotificationModalVisible] = useState<boolean>(false);
@@ -1126,6 +1134,8 @@ export default function App() {
       });
       await refreshAllData();
       handleAfterOrderSettled();
+      setWhatsAppOrder(created);
+      setWhatsAppModalVisible(true);
     } catch (err: any) {
       showToast({
         id: Date.now().toString(),
@@ -1254,6 +1264,8 @@ export default function App() {
           message: `Bill #${created.orderNumber} settled in cash (₹${created.totalAmount.toFixed(2)}).`,
         });
         await refreshAllData();
+        setWhatsAppOrder(created);
+        setWhatsAppModalVisible(true);
       } else if (putOnHold) {
         await SupabaseData.holdOrder(created.id, 'Parked on hold during checkout');
         created.paymentStatus = 'HOLD';
@@ -2111,6 +2123,11 @@ export default function App() {
             }}
             onOpenQrAgain={handleOpenQrAgain}
             onDeleteOrder={handleDeleteCompletedOrder}
+            onOpenWhatsApp={(order) => {
+              setWhatsAppOrder(order);
+              setWhatsAppModalVisible(true);
+            }}
+            onOpenCustomerDirectory={() => setCustomerDirectoryModalVisible(true)}
           />
         )}
 
@@ -2779,6 +2796,30 @@ export default function App() {
               </View>
             </View>
 
+            {/* Section: WhatsApp Invoicing & Customer Directory */}
+            <View style={styles.profileCard}>
+              <View style={styles.settingsSectionHeader}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <WhatsAppIcon size={18} color="#25D366" />
+                  <Text style={styles.settingsSectionTitle}>WhatsApp & Customer Directory</Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }}
+                onPress={() => setCustomerDirectoryModalVisible(true)}
+                activeOpacity={0.75}
+              >
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={styles.settingToggleLabel}>Customer Phone Directory</Text>
+                  <Text style={styles.settingToggleSub}>
+                    View saved customer contacts, total purchase value & export festival broadcast list
+                  </Text>
+                </View>
+                <ChevronRightIcon size={18} color={Colors.muted} />
+              </TouchableOpacity>
+            </View>
+
             {/* Section 3: Cloud Sync & Diagnostics */}
             <View style={styles.profileCard}>
               <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }]}>
@@ -3156,9 +3197,14 @@ export default function App() {
         qrData={qrCodeData}
         selectedUpi={selectedUpiAccount}
         onPutOnHold={handleParkCurrentOrderOnHold}
+        onOpenWhatsApp={(order) => {
+          setWhatsAppOrder(order);
+          setWhatsAppModalVisible(true);
+        }}
         onManualPaid={async (orderId, orderNum) => {
           try {
             await SupabaseData.manualVerifyPayment(orderId);
+            const verifiedOrder = currentOrder ? { ...currentOrder, paymentStatus: 'PAID' as const } : null;
             setQrSheetVisible(false);
             setCurrentOrder(null);
             setQrCodeData(null);
@@ -3170,6 +3216,10 @@ export default function App() {
               message: `Invoice #${orderNum} marked as PAID via UPI.`,
             });
             await refreshAllData();
+            if (verifiedOrder) {
+              setWhatsAppOrder(verifiedOrder);
+              setWhatsAppModalVisible(true);
+            }
           } catch (err: any) {
             showToast({
               id: Date.now().toString(),
@@ -3828,6 +3878,33 @@ export default function App() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* ===================== ONE-TAP WHATSAPP INVOICE MODAL ===================== */}
+      <WhatsAppInvoiceModal
+        visible={whatsAppModalVisible}
+        order={whatsAppOrder}
+        organization={organization}
+        onClose={() => {
+          setWhatsAppModalVisible(false);
+          setWhatsAppOrder(null);
+        }}
+        onSent={(sentPhone) => {
+          showToast({
+            id: Date.now().toString(),
+            type: 'SUCCESS',
+            title: 'WhatsApp Invoice Dispatched',
+            message: `Bill #${whatsAppOrder?.orderNumber || ''} sent to +${sentPhone.replace(/\D/g, '')}`,
+            duration: 3000,
+          });
+        }}
+      />
+
+      {/* ===================== CUSTOMER DIRECTORY & FESTIVAL BROADCAST MODAL ===================== */}
+      <CustomerDirectoryModal
+        visible={customerDirectoryModalVisible}
+        organization={organization}
+        onClose={() => setCustomerDirectoryModalVisible(false)}
+      />
     </View>
   );
 }

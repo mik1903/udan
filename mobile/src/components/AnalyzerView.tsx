@@ -11,7 +11,7 @@ import {
 import Svg, { Path, Line, Circle, Polyline, Rect, G } from 'react-native-svg';
 import { Colors } from '../theme/colors';
 import { Order, Product, PaymentLog } from '../types';
-import { CheckCircleIcon, QrCodeIcon, CheckIcon, TrashIcon, ChevronDownIcon, ChevronUpIcon } from './Icons';
+import { CheckCircleIcon, QrCodeIcon, CheckIcon, TrashIcon, ChevronDownIcon, ChevronUpIcon, WhatsAppIcon, UsersIcon } from './Icons';
 
 // ─── Mini Icons ────────────────────────────────────────────────────────────────
 function TrendUpIcon({ size = 14, color = '#10B981' }: { size?: number; color?: string }) {
@@ -152,6 +152,8 @@ interface AnalyzerViewProps {
   onCancelOrder: (orderId: string) => void;
   onOpenQrAgain: (order: Order) => void;
   onDeleteOrder?: (orderId: string, orderNumber: string) => void;
+  onOpenWhatsApp?: (order: Order) => void;
+  onOpenCustomerDirectory?: () => void;
 }
 
 type Period = 'today' | 'week' | 'month' | 'all';
@@ -165,6 +167,8 @@ export function AnalyzerView({
   onCancelOrder,
   onOpenQrAgain,
   onDeleteOrder,
+  onOpenWhatsApp,
+  onOpenCustomerDirectory,
 }: AnalyzerViewProps) {
   const [period, setPeriod] = useState<Period>('today');
   const [activeSection, setActiveSection] = useState<'overview' | 'sales' | 'stock' | 'queue'>('overview');
@@ -503,9 +507,20 @@ export function AnalyzerView({
                       </View>
                     </View>
 
-                    {/* Delete Completed Order Action */}
-                    {Boolean(onDeleteOrder) && (
-                      <View style={styles.txActionFooter}>
+                    {/* Order Action Buttons: WhatsApp & Delete */}
+                    <View style={styles.txActionFooter}>
+                      {Boolean(onOpenWhatsApp) && (
+                        <TouchableOpacity
+                          style={styles.txWhatsAppBtn}
+                          onPress={() => onOpenWhatsApp?.(o)}
+                          activeOpacity={0.75}
+                        >
+                          <WhatsAppIcon size={14} color="#059669" />
+                          <Text style={styles.txWhatsAppBtnText}>Send WhatsApp Bill</Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {Boolean(onDeleteOrder) && (
                         <TouchableOpacity
                           style={styles.txDeleteBtn}
                           onPress={() => promptDeleteOrder(o.id, o.orderNumber, o.totalAmount)}
@@ -514,10 +529,12 @@ export function AnalyzerView({
                           <TrashIcon size={12} color="#DC2626" />
                           <Text style={styles.txDeleteBtnText}>Delete Order</Text>
                         </TouchableOpacity>
-                        <Text style={styles.txDeleteNotice}>
-                          Returns stock · Can restore from Profile
-                        </Text>
-                      </View>
+                      )}
+                    </View>
+                    {Boolean(onDeleteOrder) && (
+                      <Text style={styles.txDeleteNotice}>
+                        Returns stock · Can restore from Profile
+                      </Text>
                     )}
                   </View>
                 </View>
@@ -537,12 +554,24 @@ export function AnalyzerView({
           <Text style={styles.heading}>Analyser</Text>
           <Text style={styles.subheading}>Business intelligence & insights</Text>
         </View>
-        {holdOrders.length > 0 && (
-          <View style={styles.queueBadge}>
-            <View style={styles.queueDot} />
-            <Text style={styles.queueBadgeText}>{holdOrders.length} Pending</Text>
-          </View>
-        )}
+        <View style={styles.headerRight}>
+          {Boolean(onOpenCustomerDirectory) && (
+            <TouchableOpacity
+              style={styles.customerDirectoryPill}
+              onPress={onOpenCustomerDirectory}
+              activeOpacity={0.8}
+            >
+              <UsersIcon size={14} color="#0F172A" />
+              <Text style={styles.customerDirectoryPillText}>Customers</Text>
+            </TouchableOpacity>
+          )}
+          {holdOrders.length > 0 && (
+            <View style={styles.queueBadge}>
+              <View style={styles.queueDot} />
+              <Text style={styles.queueBadgeText}>{holdOrders.length} Pending</Text>
+            </View>
+          )}
+        </View>
       </View>
 
       {/* ── Period Selector ─────────────────────────────────────────── */}
@@ -1061,6 +1090,27 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: Colors.amberText,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  customerDirectoryPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  customerDirectoryPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0F172A',
   },
 
   // Period pills
@@ -1868,6 +1918,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  txWhatsAppBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  txWhatsAppBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#065F46',
   },
   txDeleteBtn: {
     flexDirection: 'row',

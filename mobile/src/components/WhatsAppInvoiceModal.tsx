@@ -1,0 +1,553 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Modal,
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { Order } from '../types';
+import {
+  CloseIcon,
+  WhatsAppIcon,
+  CheckIcon,
+  UserIcon,
+  ReceiptIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  ShareIcon,
+} from './Icons';
+import { Colors } from '../theme/colors';
+import { WhatsAppService, CustomerContact } from '../services/whatsappService';
+
+interface WhatsAppInvoiceModalProps {
+  visible: boolean;
+  order: Order | null;
+  organization?: any | null;
+  initialPhone?: string;
+  onClose: () => void;
+  onSent?: (phone: string) => void;
+}
+
+export function WhatsAppInvoiceModal({
+  visible,
+  order,
+  organization,
+  initialPhone = '',
+  onClose,
+  onSent,
+}: WhatsAppInvoiceModalProps) {
+  const [phone, setPhone] = useState<string>(initialPhone);
+  const [customerName, setCustomerName] = useState<string>('');
+  const [recentCustomers, setRecentCustomers] = useState<CustomerContact[]>([]);
+  const [showPreview, setShowPreview] = useState<boolean>(false);
+  const [isSending, setIsSending] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (visible) {
+      setPhone(initialPhone);
+      loadRecent();
+    }
+  }, [visible, initialPhone]);
+
+  const loadRecent = async () => {
+    const list = await WhatsAppService.loadCustomers();
+    setRecentCustomers(list.slice(0, 5));
+  };
+
+  if (!visible || !order) return null;
+
+  const rawDigits = phone.replace(/\D/g, '');
+  const isValidPhone = rawDigits.length >= 10;
+  const previewText = WhatsAppService.formatInvoiceMessage(order, organization);
+
+  const handleSelectRecent = (c: CustomerContact) => {
+    // Strip country code 91 if present for display in 10-digit input
+    const displayDigits = c.phone.startsWith('91') && c.phone.length === 12
+      ? c.phone.slice(2)
+      : c.phone;
+    setPhone(displayDigits);
+    if (c.name) setCustomerName(c.name);
+  };
+
+  const handleSend = async () => {
+    if (!isValidPhone || isSending) return;
+    try {
+      setIsSending(true);
+      // 1. Save customer to directory for festival discounts
+      await WhatsAppService.saveCustomer(
+        phone,
+        order.totalAmount,
+        order.orderNumber,
+        customerName.trim() || undefined
+      );
+
+      // 2. Open WhatsApp
+      await WhatsAppService.sendInvoice(phone, order, organization);
+
+      if (onSent) onSent(phone);
+      onClose();
+    } catch (err) {
+      console.warn('Failed to dispatch WhatsApp:', err);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.backdrop}
+      >
+        <TouchableOpacity style={styles.dismissOverlay} onPress={onClose} activeOpacity={1} />
+
+        <View style={styles.sheetContent}>
+          {/* Top Handle */}
+          <View style={styles.handleContainer}>
+            <View style={styles.handleBar} />
+          </View>
+
+          {/* Header */}
+          <View style={styles.headerRow}>
+            <View style={styles.headerTitleWrap}>
+              <View style={styles.waBadge}>
+                <WhatsAppIcon size={16} color="#FFFFFF" strokeWidth={2.4} />
+              </View>
+              <View>
+                <Text style={styles.title}>Send WhatsApp Bill</Text>
+                <Text style={styles.subTitle}>1-Tap digital invoice to customer chat</Text>
+              </View>
+            </View>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
+              <CloseIcon size={18} color={Colors.muted} />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView style={styles.scrollArea} keyboardShouldPersistTaps="handled">
+            {/* Bill Summary Strip */}
+            <View style={styles.billStrip}>
+              <View>
+                <Text style={styles.billOrderNumber}>Invoice #{order.orderNumber}</Text>
+                <Text style={styles.billItemsCount}>
+                  {order.items?.length || 1} {order.items?.length === 1 ? 'item' : 'items'} •{' '}
+                  {order.paymentMode || 'CASH'}
+                </Text>
+              </View>
+              <Text style={styles.billGrandTotal}>₹{order.totalAmount.toFixed(2)}</Text>
+            </View>
+
+            {/* Customer Phone Input Field */}
+            <Text style={styles.inputLabel}>CUSTOMER PHONE NUMBER *</Text>
+            <View style={[styles.phoneInputContainer, isValidPhone && styles.phoneInputValid]}>
+              <View style={styles.countryCodeBadge}>
+                <Text style={styles.flagIcon}>🇮🇳</Text>
+                <Text style={styles.countryCodeText}>+91</Text>
+              </View>
+              <TextInput
+                style={styles.phoneInput}
+                placeholder="Enter 10-digit mobile number"
+                placeholderTextColor="#94A3B8"
+                value={phone}
+                onChangeText={setPhone}
+                keyboardType="phone-pad"
+                maxLength={13}
+                autoFocus
+              />
+              {isValidPhone ? (
+                <View style={styles.validCheckCircle}>
+                  <CheckIcon size={12} color="#FFFFFF" strokeWidth={3} />
+                </View>
+              ) : null}
+            </View>
+
+            {/* Customer Name (Optional - for Festival Directory) */}
+            <Text style={styles.inputLabel}>CUSTOMER NAME (OPTIONAL FOR DIRECTORY)</Text>
+            <View style={styles.nameInputContainer}>
+              <UserIcon size={16} color="#94A3B8" />
+              <TextInput
+                style={styles.nameInput}
+                placeholder="e.g. Ramesh Bhai, Priya..."
+                placeholderTextColor="#94A3B8"
+                value={customerName}
+                onChangeText={setCustomerName}
+                maxLength={40}
+              />
+            </View>
+
+            {/* Quick Pick: Recent Customers */}
+            {recentCustomers.length > 0 && (
+              <View style={styles.recentSection}>
+                <Text style={styles.recentLabel}>RECENT CUSTOMERS (TAP TO AUTO-FILL):</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.recentScroll}>
+                  {recentCustomers.map((c) => {
+                    const clean = c.phone.startsWith('91') ? c.phone.slice(2) : c.phone;
+                    return (
+                      <TouchableOpacity
+                        key={c.phone}
+                        style={styles.recentChip}
+                        onPress={() => handleSelectRecent(c)}
+                        activeOpacity={0.7}
+                      >
+                        <UserIcon size={11} color="#059669" />
+                        <Text style={styles.recentChipName}>
+                          {c.name ? `${c.name} (${clean.slice(-4)})` : clean}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            )}
+
+            {/* Invoice Message Preview Toggle */}
+            <TouchableOpacity
+              style={styles.previewToggle}
+              onPress={() => setShowPreview(!showPreview)}
+              activeOpacity={0.7}
+            >
+              <View style={styles.previewToggleLeft}>
+                <ReceiptIcon size={14} color="#64748B" />
+                <Text style={styles.previewToggleText}>Preview Message Preview</Text>
+              </View>
+              {showPreview ? (
+                <ChevronUpIcon size={16} color="#64748B" />
+              ) : (
+                <ChevronDownIcon size={16} color="#64748B" />
+              )}
+            </TouchableOpacity>
+
+            {showPreview && (
+              <View style={styles.previewBox}>
+                <Text style={styles.previewContent}>{previewText}</Text>
+              </View>
+            )}
+
+            {/* Benefits Notice */}
+            <View style={styles.benefitNotice}>
+              <Text style={styles.benefitText}>
+                🌱 Saves paper costs • Adds to Festival Discount Directory automatically
+              </Text>
+            </View>
+          </ScrollView>
+
+          {/* Action Buttons */}
+          <View style={styles.footerContainer}>
+            <TouchableOpacity
+              style={[styles.sendBtn, !isValidPhone && styles.sendBtnDisabled]}
+              onPress={handleSend}
+              disabled={!isValidPhone || isSending}
+              activeOpacity={0.85}
+            >
+              <WhatsAppIcon size={20} color="#FFFFFF" strokeWidth={2.4} />
+              <Text style={styles.sendBtnText}>
+                {isSending ? 'Opening WhatsApp...' : 'Send on WhatsApp'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.skipBtn} onPress={onClose} activeOpacity={0.7}>
+              <Text style={styles.skipBtnText}>Skip / Done</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    justifyContent: 'flex-end',
+  },
+  dismissOverlay: {
+    flex: 1,
+  },
+  sheetContent: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '90%',
+    paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+  },
+  handleContainer: {
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+  handleBar: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  headerTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  waBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#25D366',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#25D366',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  subTitle: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scrollArea: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+  },
+  billStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 16,
+  },
+  billOrderNumber: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  billItemsCount: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  billGrandTotal: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#059669',
+  },
+  inputLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+    letterSpacing: 0.5,
+    marginBottom: 6,
+    marginTop: 4,
+  },
+  phoneInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 10,
+    height: 50,
+    marginBottom: 12,
+  },
+  phoneInputValid: {
+    borderColor: '#10B981',
+    backgroundColor: '#F0FDF4',
+  },
+  countryCodeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingRight: 10,
+    borderRightWidth: 1,
+    borderRightColor: '#CBD5E1',
+    marginRight: 10,
+  },
+  flagIcon: {
+    fontSize: 14,
+  },
+  countryCodeText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  phoneInput: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#0F172A',
+    paddingVertical: 0,
+  },
+  validCheckCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#10B981',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nameInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 12,
+    height: 46,
+    marginBottom: 14,
+    gap: 8,
+  },
+  nameInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#0F172A',
+    paddingVertical: 0,
+  },
+  recentSection: {
+    marginBottom: 14,
+  },
+  recentLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#64748B',
+    marginBottom: 6,
+  },
+  recentScroll: {
+    flexDirection: 'row',
+  },
+  recentChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginRight: 8,
+    gap: 5,
+  },
+  recentChipName: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#065F46',
+  },
+  previewToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    marginTop: 4,
+  },
+  previewToggleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  previewToggleText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  previewBox: {
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    padding: 14,
+    marginVertical: 8,
+  },
+  previewContent: {
+    fontSize: 11,
+    color: '#334155',
+    lineHeight: 16,
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+  },
+  benefitNotice: {
+    backgroundColor: '#EFF6FF',
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 6,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  benefitText: {
+    fontSize: 11,
+    color: '#1E40AF',
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  footerContainer: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    gap: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  sendBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#25D366',
+    borderRadius: 14,
+    height: 50,
+    gap: 8,
+    shadowColor: '#25D366',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.35,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  sendBtnDisabled: {
+    backgroundColor: '#94A3B8',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  sendBtnText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.3,
+  },
+  skipBtn: {
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  skipBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+});
