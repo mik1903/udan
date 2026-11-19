@@ -1,0 +1,164 @@
+name: Build Udan POS Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      notify_email:
+        description: 'Recipient Email Address for download notification'
+        required: false
+        default: 'mihirjariwala334@gmail.com'
+      create_release:
+        description: 'Create a public downloadable GitHub Release'
+        required: false
+        type: boolean
+        default: true
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/build-apk.yml'
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build & Package Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: 1. Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 2. Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: 3. Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: 4. Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: 5. Install Mobile dependencies
+        working-directory: mobile
+        run: |
+          npm ci
+
+      - name: 6. Inject Supabase Environment Configuration
+        working-directory: mobile
+        run: |
+          echo "EXPO_PUBLIC_SUPABASE_URL=https://ipunxeayictmbrikwcuh.supabase.co" > .env
+          echo "EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_6susb-kpPBAYpKwSW4IFhw_mGQUE03Q" >> .env
+          echo "NEXT_PUBLIC_SUPABASE_URL=https://ipunxeayictmbrikwcuh.supabase.co" >> .env
+          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_6susb-kpPBAYpKwSW4IFhw_mGQUE03Q" >> .env
+          cp .env .env.local
+
+      - name: 7. Build Android Release APK with Gradle
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -Dorg.gradle.internal.http.socketTimeout=60000 -Dorg.gradle.internal.http.connectionTimeout=60000
+
+      - name: 8. Prepare APK Output
+        id: prep
+        run: |
+          mkdir -p dist-apk
+          APK_PATH=$(find mobile/android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::Release APK was not generated!"
+            exit 1
+          fi
+          cp "$APK_PATH" dist-apk/udan-pos.apk
+          APK_SIZE=$(du -h dist-apk/udan-pos.apk | cut -f1)
+          echo "APK_SIZE=$APK_SIZE" >> $GITHUB_ENV
+          echo "Found APK at $APK_PATH ($APK_SIZE)"
+
+      - name: 9. Upload Artifact to GitHub Run
+        uses: actions/upload-artifact@v4
+        with:
+          name: Udan-POS-Android-APK
+          path: dist-apk/udan-pos.apk
+          retention-days: 30
+
+      - name: 10. Publish GitHub Release with Direct APK Download
+        id: release
+        if: github.event_name == 'push' || github.event.inputs.create_release != 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-apk/udan-pos.apk
+          tag_name: v1.0.0-build-${{ github.run_number }}
+          name: Udan POS Android APK v1.0.0 (Build #${{ github.run_number }})
+          body: |
+            ## 🚀 Udan POS Android APK Release
+
+            - **Build Number:** #${{ github.run_number }}
+            - **Commit:** `${{ github.sha }}`
+            - **Branch:** `${{ github.ref_name }}`
+            - **File Size:** ${{ env.APK_SIZE }}
+
+            ### 📲 One-Click Direct Download:
+            - **[Download udan-pos.apk](https://github.com/${{ github.repository }}/releases/download/v1.0.0-build-${{ github.run_number }}/udan-pos.apk)**
+
+            ---
+            *Built and packaged automatically by Udan POS GitHub Actions CI.*
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 11. Send Email Notification with Direct Download Link
+        if: ${{ secrets.MAIL_USERNAME != '' && secrets.MAIL_PASSWORD != '' }}
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: ${{ secrets.MAIL_SERVER || 'smtp.gmail.com' }}
+          server_port: ${{ secrets.MAIL_PORT || 465 }}
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          subject: "📦 Udan POS Android APK Ready for Download (Build #${{ github.run_number }})"
+          to: ${{ github.event.inputs.notify_email || 'mihirjariwala334@gmail.com' }}
+          from: Udan POS CI <${{ secrets.MAIL_USERNAME }}>
+          html_body: |
+            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; background: #ffffff; border-radius: 12px; border: 1px solid #e5e7eb;">
+              <h2 style="color: #111827; margin-top: 0; font-size: 20px;">Udan POS Android APK is Ready!</h2>
+              <p style="color: #4b5563; font-size: 15px; line-height: 1.5;">
+                Hello Mihir, your latest Udan POS build has finished compiling on GitHub Actions.
+              </p>
+              <div style="background: #f9fafb; padding: 16px; border-radius: 8px; margin: 20px 0; border: 1px solid #e5e7eb;">
+                <p style="margin: 4px 0; color: #374151; font-size: 14px;"><strong>Build:</strong> #${{ github.run_number }}</p>
+                <p style="margin: 4px 0; color: #374151; font-size: 14px;"><strong>Version:</strong> v1.0.0</p>
+                <p style="margin: 4px 0; color: #374151; font-size: 14px;"><strong>Size:</strong> ${{ env.APK_SIZE }}</p>
+                <p style="margin: 4px 0; color: #374151; font-size: 14px;"><strong>Branch:</strong> ${{ github.ref_name }}</p>
+              </div>
+              <div style="text-align: center; margin: 28px 0;">
+                <a href="https://github.com/${{ github.repository }}/releases/download/v1.0.0-build-${{ github.run_number }}/udan-pos.apk"
+                   style="background: #10b981; color: #ffffff; font-weight: 700; font-size: 16px; padding: 14px 28px; border-radius: 8px; text-decoration: none; display: inline-block;">
+                  📲 Download udan-pos.apk
+                </a>
+              </div>
+              <p style="font-size: 13px; color: #6b7280; text-align: center;">
+                Release Page: <a href="https://github.com/${{ github.repository }}/releases/tag/v1.0.0-build-${{ github.run_number }}" style="color: #2563eb;">View Release on GitHub</a>
+              </p>
+            </div>
+
+      - name: 12. Write Summary to GitHub Run
+        run: |
+          echo "## 🎉 Udan POS Android APK Build Complete!" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 📥 Download Links:" >> $GITHUB_STEP_SUMMARY
+          echo "- **Direct Download:** [udan-pos.apk](https://github.com/${{ github.repository }}/releases/download/v1.0.0-build-${{ github.run_number }}/udan-pos.apk)" >> $GITHUB_STEP_SUMMARY
+          echo "- **GitHub Releases:** https://github.com/${{ github.repository }}/releases" >> $GITHUB_STEP_SUMMARY
+          echo "- **Artifact Size:** ${{ env.APK_SIZE }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Recipient Email:** ${{ github.event.inputs.notify_email || 'mihirjariwala334@gmail.com' }}" >> $GITHUB_STEP_SUMMARY

@@ -38,6 +38,7 @@ local.properties
 *.apk
 *.aab
 *.keystore
+!mobile/android/app/debug.keystore
 *.jks
 
 # Metro & Logs
