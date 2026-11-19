@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { Order, UpiAccount } from '../types';
-import { CloseIcon, ClockIcon, ShieldCheckIcon, TrashIcon, CheckCircleIcon, WhatsAppIcon } from './Icons';
+import { CloseIcon, ClockIcon, ShieldCheckIcon, TrashIcon, CheckCircleIcon, WhatsAppIcon, PrinterIcon } from './Icons';
 import { Colors } from '../theme/colors';
 
 interface DynamicQrSheetProps {
@@ -19,6 +19,7 @@ interface DynamicQrSheetProps {
   onManualPaid: (orderId: string, orderNumber: string) => void;
   onCancelOrder?: (orderId: string) => void;
   onOpenWhatsApp?: (order: Order) => void;
+  onOpenThermalPrint?: (order: Order) => void;
   onClose: () => void;
 }
 
@@ -31,6 +32,7 @@ export function DynamicQrSheet({
   onManualPaid,
   onCancelOrder,
   onOpenWhatsApp,
+  onOpenThermalPrint,
   onClose,
 }: DynamicQrSheetProps) {
   if (!visible || !order) return null;
@@ -100,16 +102,29 @@ export function DynamicQrSheet({
             </TouchableOpacity>
           </View>
 
-          {onOpenWhatsApp && (
-            <TouchableOpacity
-              style={styles.whatsAppActionBtn}
-              onPress={() => onOpenWhatsApp(order)}
-              activeOpacity={0.85}
-            >
-              <WhatsAppIcon size={15} color="#059669" />
-              <Text style={styles.whatsAppActionText}>Send WhatsApp Invoice</Text>
-            </TouchableOpacity>
-          )}
+          <View style={styles.sharePrintRow}>
+            {onOpenWhatsApp && (
+              <TouchableOpacity
+                style={styles.whatsAppActionBtn}
+                onPress={() => onOpenWhatsApp(order)}
+                activeOpacity={0.85}
+              >
+                <WhatsAppIcon size={14} color="#059669" />
+                <Text style={styles.whatsAppActionText}>WhatsApp</Text>
+              </TouchableOpacity>
+            )}
+
+            {onOpenThermalPrint && (
+              <TouchableOpacity
+                style={styles.thermalPrintBtn}
+                onPress={() => onOpenThermalPrint(order)}
+                activeOpacity={0.85}
+              >
+                <PrinterIcon size={14} color="#0F172A" />
+                <Text style={styles.thermalPrintBtnText}>Print Slip</Text>
+              </TouchableOpacity>
+            )}
+          </View>
 
           {onCancelOrder && (
             <TouchableOpacity
@@ -307,7 +322,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.red,
   },
+  sharePrintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+  },
   whatsAppActionBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -317,11 +339,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#A7F3D0',
-    marginTop: 8,
   },
   whatsAppActionText: {
     fontSize: 12,
     fontWeight: '700',
     color: '#065F46',
+  },
+  thermalPrintBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  thermalPrintBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
   },
 });

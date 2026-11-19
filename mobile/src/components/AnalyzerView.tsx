@@ -11,7 +11,7 @@ import {
 import Svg, { Path, Line, Circle, Polyline, Rect, G } from 'react-native-svg';
 import { Colors } from '../theme/colors';
 import { Order, Product, PaymentLog } from '../types';
-import { CheckCircleIcon, QrCodeIcon, CheckIcon, TrashIcon, ChevronDownIcon, ChevronUpIcon, WhatsAppIcon, UsersIcon } from './Icons';
+import { CheckCircleIcon, QrCodeIcon, CheckIcon, TrashIcon, ChevronDownIcon, ChevronUpIcon, WhatsAppIcon, UsersIcon, PrinterIcon } from './Icons';
 
 // ─── Mini Icons ────────────────────────────────────────────────────────────────
 function TrendUpIcon({ size = 14, color = '#10B981' }: { size?: number; color?: string }) {
@@ -154,6 +154,7 @@ interface AnalyzerViewProps {
   onDeleteOrder?: (orderId: string, orderNumber: string) => void;
   onOpenWhatsApp?: (order: Order) => void;
   onOpenCustomerDirectory?: () => void;
+  onOpenThermalPrint?: (order: Order) => void;
 }
 
 type Period = 'today' | 'week' | 'month' | 'all';
@@ -169,6 +170,7 @@ export function AnalyzerView({
   onDeleteOrder,
   onOpenWhatsApp,
   onOpenCustomerDirectory,
+  onOpenThermalPrint,
 }: AnalyzerViewProps) {
   const [period, setPeriod] = useState<Period>('today');
   const [activeSection, setActiveSection] = useState<'overview' | 'sales' | 'stock' | 'queue'>('overview');
@@ -507,18 +509,31 @@ export function AnalyzerView({
                       </View>
                     </View>
 
-                    {/* Order Action Buttons: WhatsApp & Delete */}
+                    {/* Order Action Buttons: WhatsApp, Thermal Print & Delete */}
                     <View style={styles.txActionFooter}>
-                      {Boolean(onOpenWhatsApp) && (
-                        <TouchableOpacity
-                          style={styles.txWhatsAppBtn}
-                          onPress={() => onOpenWhatsApp?.(o)}
-                          activeOpacity={0.75}
-                        >
-                          <WhatsAppIcon size={14} color="#059669" />
-                          <Text style={styles.txWhatsAppBtnText}>Send WhatsApp Bill</Text>
-                        </TouchableOpacity>
-                      )}
+                      <View style={styles.txActionLeftGroup}>
+                        {Boolean(onOpenWhatsApp) && (
+                          <TouchableOpacity
+                            style={styles.txWhatsAppBtn}
+                            onPress={() => onOpenWhatsApp?.(o)}
+                            activeOpacity={0.75}
+                          >
+                            <WhatsAppIcon size={14} color="#059669" />
+                            <Text style={styles.txWhatsAppBtnText}>WhatsApp</Text>
+                          </TouchableOpacity>
+                        )}
+
+                        {Boolean(onOpenThermalPrint) && (
+                          <TouchableOpacity
+                            style={styles.txPrintBtn}
+                            onPress={() => onOpenThermalPrint?.(o)}
+                            activeOpacity={0.75}
+                          >
+                            <PrinterIcon size={14} color="#0F172A" />
+                            <Text style={styles.txPrintBtnText}>Print Slip</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
 
                       {Boolean(onDeleteOrder) && (
                         <TouchableOpacity
@@ -527,7 +542,7 @@ export function AnalyzerView({
                           activeOpacity={0.75}
                         >
                           <TrashIcon size={12} color="#DC2626" />
-                          <Text style={styles.txDeleteBtnText}>Delete Order</Text>
+                          <Text style={styles.txDeleteBtnText}>Delete</Text>
                         </TouchableOpacity>
                       )}
                     </View>
@@ -1934,6 +1949,27 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#065F46',
+  },
+  txActionLeftGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  txPrintBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  txPrintBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
   },
   txDeleteBtn: {
     flexDirection: 'row',

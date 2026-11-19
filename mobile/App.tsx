@@ -58,6 +58,7 @@ import {
   ChevronRightIcon,
   UndoIcon,
   WhatsAppIcon,
+  BluetoothIcon,
 } from './src/components/Icons';
 import { CustomSpinner } from './src/components/CustomSpinner';
 import { ProductSkeletonGrid } from './src/components/SkeletonLoader';
@@ -82,6 +83,8 @@ import { EditUserModal } from './src/components/EditUserModal';
 import { QuickNumpadView } from './src/components/QuickNumpadView';
 import { WhatsAppInvoiceModal } from './src/components/WhatsAppInvoiceModal';
 import { CustomerDirectoryModal } from './src/components/CustomerDirectoryModal';
+import { ThermalReceiptModal } from './src/components/ThermalReceiptModal';
+import { ThermalPrinterService } from './src/services/thermalPrinterService';
 import { SupabaseAuth, UserProfile, TeamMember } from './src/services/supabaseAuth';
 import { supabase } from './src/services/supabase';
 import { ImageService } from './src/services/imageService';
@@ -176,6 +179,10 @@ export default function App() {
   const [whatsAppModalVisible, setWhatsAppModalVisible] = useState<boolean>(false);
   const [whatsAppOrder, setWhatsAppOrder] = useState<Order | null>(null);
   const [customerDirectoryModalVisible, setCustomerDirectoryModalVisible] = useState<boolean>(false);
+
+  // Bluetooth Thermal Receipt Printing
+  const [thermalReceiptModalVisible, setThermalReceiptModalVisible] = useState<boolean>(false);
+  const [thermalReceiptOrder, setThermalReceiptOrder] = useState<Order | null>(null);
 
   // Notifications Drawer Modal
   const [notificationModalVisible, setNotificationModalVisible] = useState<boolean>(false);
@@ -1134,6 +1141,9 @@ export default function App() {
       });
       await refreshAllData();
       handleAfterOrderSettled();
+      if (autoPrintReceipt) {
+        ThermalPrinterService.printOrder(created, organization, receiptPaperWidth);
+      }
       setWhatsAppOrder(created);
       setWhatsAppModalVisible(true);
     } catch (err: any) {
@@ -1264,6 +1274,9 @@ export default function App() {
           message: `Bill #${created.orderNumber} settled in cash (₹${created.totalAmount.toFixed(2)}).`,
         });
         await refreshAllData();
+        if (autoPrintReceipt) {
+          ThermalPrinterService.printOrder(created, organization, receiptPaperWidth);
+        }
         setWhatsAppOrder(created);
         setWhatsAppModalVisible(true);
       } else if (putOnHold) {
@@ -2128,6 +2141,10 @@ export default function App() {
               setWhatsAppModalVisible(true);
             }}
             onOpenCustomerDirectory={() => setCustomerDirectoryModalVisible(true)}
+            onOpenThermalPrint={(order) => {
+              setThermalReceiptOrder(order);
+              setThermalReceiptModalVisible(true);
+            }}
           />
         )}
 
@@ -2793,6 +2810,33 @@ export default function App() {
                     </Text>
                   </TouchableOpacity>
                 </View>
+
+                {/* Bluetooth Printer Pairing & Test Slip Button */}
+                <TouchableOpacity
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: '#F1F5F9',
+                    borderRadius: 10,
+                    paddingVertical: 10,
+                    marginTop: 10,
+                    borderWidth: 1,
+                    borderColor: '#CBD5E1',
+                    gap: 6,
+                  }}
+                  onPress={() => {
+                    const sampleOrRecent = orders.find((o) => o.paymentStatus === 'PAID') || orders[0] || null;
+                    setThermalReceiptOrder(sampleOrRecent);
+                    setThermalReceiptModalVisible(true);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <BluetoothIcon size={14} color="#2563EB" />
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>
+                    Pair Bluetooth Printer & Test Slip
+                  </Text>
+                </TouchableOpacity>
               </View>
             </View>
 
@@ -3201,6 +3245,10 @@ export default function App() {
           setWhatsAppOrder(order);
           setWhatsAppModalVisible(true);
         }}
+        onOpenThermalPrint={(order) => {
+          setThermalReceiptOrder(order);
+          setThermalReceiptModalVisible(true);
+        }}
         onManualPaid={async (orderId, orderNum) => {
           try {
             await SupabaseData.manualVerifyPayment(orderId);
@@ -3216,6 +3264,9 @@ export default function App() {
               message: `Invoice #${orderNum} marked as PAID via UPI.`,
             });
             await refreshAllData();
+            if (autoPrintReceipt && verifiedOrder) {
+              ThermalPrinterService.printOrder(verifiedOrder, organization, receiptPaperWidth);
+            }
             if (verifiedOrder) {
               setWhatsAppOrder(verifiedOrder);
               setWhatsAppModalVisible(true);
@@ -3904,6 +3955,36 @@ export default function App() {
         visible={customerDirectoryModalVisible}
         organization={organization}
         onClose={() => setCustomerDirectoryModalVisible(false)}
+      />
+
+      {/* ===================== BLUETOOTH THERMAL RECEIPT MODAL (58mm / 80mm) ===================== */}
+      <ThermalReceiptModal
+        visible={thermalReceiptModalVisible}
+        order={thermalReceiptOrder}
+        organization={organization}
+        paperWidth={receiptPaperWidth}
+        onSetPaperWidth={(w) => {
+          setReceiptPaperWidth(w);
+          updateAppSetting('receiptPaperWidth', w);
+        }}
+        autoPrintEnabled={autoPrintReceipt}
+        onSetAutoPrint={(val) => {
+          setAutoPrintReceipt(val);
+          updateAppSetting('autoPrintReceipt', val);
+        }}
+        onClose={() => {
+          setThermalReceiptModalVisible(false);
+          setThermalReceiptOrder(null);
+        }}
+        onPrinted={() => {
+          showToast({
+            id: Date.now().toString(),
+            type: 'SUCCESS',
+            title: 'Receipt Printed',
+            message: `Slip for #${thermalReceiptOrder?.orderNumber || ''} sent to thermal printer.`,
+            duration: 2500,
+          });
+        }}
       />
     </View>
   );

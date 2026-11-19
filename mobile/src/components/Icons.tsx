@@ -509,5 +509,14 @@ export function ShareIcon({ size = 18, color = '#1E293B', strokeWidth = 2 }: Ico
   );
 }
 
+export function BluetoothIcon({ size = 18, color = '#2563EB', strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5" />
+    </Svg>
+  );
+}
+
+
 
 
