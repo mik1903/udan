@@ -381,4 +381,79 @@ export class OrderController {
       return res.status(500).json({ error: err.message });
     }
   }
+
+  public static async deleteOrder(req: AuthRequest, res: Response) {
+    try {
+      const orgId = req.user!.orgId;
+      const { id } = req.params;
+
+      const order = await prisma.order.findFirst({
+        where: { id, orgId },
+      });
+
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+
+      const backupData = JSON.stringify({
+        origStatus: order.paymentStatus,
+        deletedAt: new Date().toISOString(),
+        prevHoldNote: order.holdNote || null,
+      });
+
+      const updated = await prisma.order.update({
+        where: { id },
+        data: {
+          paymentStatus: 'DELETED',
+          holdNote: `DELETED_BACKUP:${backupData}`,
+        },
+      });
+
+      RealtimeEvents.notifyOrderDeleted(orgId, updated);
+      return res.json({ message: 'Order moved to Trash', order: updated });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message });
+    }
+  }
+
+  public static async restoreOrder(req: AuthRequest, res: Response) {
+    try {
+      const orgId = req.user!.orgId;
+      const { id } = req.params;
+
+      const order = await prisma.order.findFirst({
+        where: { id, orgId, paymentStatus: 'DELETED' },
+      });
+
+      if (!order) {
+        return res.status(404).json({ error: 'Deleted order not found' });
+      }
+
+      let restoreStatus = 'PAID';
+      let prevHoldNote: string | null = null;
+
+      if (order.holdNote && order.holdNote.startsWith('DELETED_BACKUP:')) {
+        try {
+          const parsed = JSON.parse(order.holdNote.replace('DELETED_BACKUP:', ''));
+          restoreStatus = parsed.origStatus || 'PAID';
+          prevHoldNote = parsed.prevHoldNote || null;
+        } catch {
+          restoreStatus = 'PAID';
+        }
+      }
+
+      const updated = await prisma.order.update({
+        where: { id },
+        data: {
+          paymentStatus: restoreStatus,
+          holdNote: prevHoldNote,
+        },
+      });
+
+      RealtimeEvents.notifyOrderRestored(orgId, updated);
+      return res.json({ message: 'Order restored successfully', order: updated });
+    } catch (err: any) {
+      return res.status(500).json({ error: err.message });
+    }
+  }
 }

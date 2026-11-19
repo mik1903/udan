@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   FlatList,
+  Alert,
 } from 'react-native';
 import Svg, { Path, Line, Circle, Polyline, Rect, G } from 'react-native-svg';
 import { Colors } from '../theme/colors';
@@ -150,6 +151,7 @@ interface AnalyzerViewProps {
   onManualVerify: (orderId: string, orderNumber: string) => void;
   onCancelOrder: (orderId: string) => void;
   onOpenQrAgain: (order: Order) => void;
+  onDeleteOrder?: (orderId: string, orderNumber: string) => void;
 }
 
 type Period = 'today' | 'week' | 'month' | 'all';
@@ -162,6 +164,7 @@ export function AnalyzerView({
   onManualVerify,
   onCancelOrder,
   onOpenQrAgain,
+  onDeleteOrder,
 }: AnalyzerViewProps) {
   const [period, setPeriod] = useState<Period>('today');
   const [activeSection, setActiveSection] = useState<'overview' | 'sales' | 'stock' | 'queue'>('overview');
@@ -339,6 +342,21 @@ export function AnalyzerView({
 
   const PERIODS: Period[] = ['today', 'week', 'month', 'all'];
 
+  const promptDeleteOrder = (orderId: string, orderNumber: string, amount: number) => {
+    Alert.alert(
+      `Delete Order #${orderNumber}?`,
+      `Are you sure you want to remove this completed order (₹${amount.toFixed(2)})? It will be removed from active sales and moved to the Profile Recycle Bin, where you can restore it anytime.`,
+      [
+        { text: 'Keep Order', style: 'cancel' },
+        {
+          text: 'Delete Order',
+          style: 'destructive',
+          onPress: () => onDeleteOrder?.(orderId, orderNumber),
+        },
+      ]
+    );
+  };
+
   const renderRecentTransactions = () => (
     <View style={styles.sectionCard}>
       <View style={styles.cardTitleRow}>
@@ -483,6 +501,23 @@ export function AnalyzerView({
                         <Text style={styles.paidStatusText}>Settled &amp; Paid</Text>
                       </View>
                     </View>
+
+                    {/* Delete Completed Order Action */}
+                    {Boolean(onDeleteOrder) && (
+                      <View style={styles.txActionFooter}>
+                        <TouchableOpacity
+                          style={styles.txDeleteBtn}
+                          onPress={() => promptDeleteOrder(o.id, o.orderNumber, o.totalAmount)}
+                          activeOpacity={0.75}
+                        >
+                          <TrashIcon size={12} color="#DC2626" />
+                          <Text style={styles.txDeleteBtnText}>Delete Order</Text>
+                        </TouchableOpacity>
+                        <Text style={styles.txDeleteNotice}>
+                          Can be restored from Profile if needed
+                        </Text>
+                      </View>
+                    )}
                   </View>
                 </View>
               )}
@@ -1823,5 +1858,34 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.redBg,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  txActionFooter: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  txDeleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  txDeleteBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#DC2626',
+  },
+  txDeleteNotice: {
+    fontSize: 11,
+    color: Colors.muted,
   },
 });

@@ -112,7 +112,7 @@ model Order {
   discount         Float        @default(0.0)
   totalAmount      Float
   paymentMode      String       @default("CASH") // CASH, UPI, SPLIT
-  paymentStatus    String       @default("PENDING") // PENDING, PAID, HOLD, CANCELLED
+  paymentStatus    String       @default("PENDING") // PENDING, PAID, HOLD, CANCELLED, DELETED
   assignedUpiId    String?
   assignedUpi      UpiAccount?  @relation(fields: [assignedUpiId], references: [id], onDelete: SetNull)
   paidAt           DateTime?

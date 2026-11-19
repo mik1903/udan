@@ -80,6 +80,10 @@ export const Api = {
     request(`/api/orders/${orderId}/hold`, { method: 'POST', body: JSON.stringify({ note }) }),
   cancelOrder: (orderId: string) =>
     request(`/api/orders/${orderId}/cancel`, { method: 'POST' }),
+  deleteOrder: (orderId: string) =>
+    request(`/api/orders/${orderId}/delete`, { method: 'POST' }),
+  restoreOrder: (orderId: string) =>
+    request(`/api/orders/${orderId}/restore`, { method: 'POST' }),
 
   // Payments & Simulation
   simulatePayment: (payload: { amount: number; text?: string; utr?: string }) =>

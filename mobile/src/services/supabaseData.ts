@@ -322,6 +322,16 @@ export const SupabaseData = {
         )}&am=${totalAmount.toFixed(2)}&cu=INR&tn=Invoice-${o.order_number}`;
       }
 
+      let deletedAt: string | undefined = undefined;
+      if (o.payment_status === 'DELETED' && o.hold_note && o.hold_note.startsWith('DELETED_BACKUP:')) {
+        try {
+          const parsed = JSON.parse(o.hold_note.replace('DELETED_BACKUP:', ''));
+          deletedAt = parsed.deletedAt;
+        } catch {
+          // ignore parsing error
+        }
+      }
+
       return {
         id: o.id,
         orderNumber: o.order_number,
@@ -338,6 +348,7 @@ export const SupabaseData = {
         holdNote: o.hold_note,
         createdAt: o.created_at,
         paidAt: o.paid_at,
+        deletedAt,
         items,
       };
     });
@@ -618,6 +629,81 @@ export const SupabaseData = {
       })
       .eq('id', orderId);
     if (error) throw error;
+  },
+
+  async deleteOrder(orderId: string): Promise<void> {
+    // 1. Fetch current order to preserve original status and note
+    const { data: existing, error: fetchErr } = await supabase
+      .from('orders')
+      .select('id, payment_status, hold_note')
+      .eq('id', orderId)
+      .single();
+
+    if (fetchErr) {
+      console.error('SupabaseData.deleteOrder fetch error:', fetchErr);
+      throw fetchErr;
+    }
+
+    const backupData = JSON.stringify({
+      origStatus: existing?.payment_status || 'PAID',
+      deletedAt: new Date().toISOString(),
+      prevHoldNote: existing?.hold_note || null,
+    });
+
+    const { error } = await supabase
+      .from('orders')
+      .update({
+        payment_status: 'DELETED',
+        hold_note: `DELETED_BACKUP:${backupData}`,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', orderId);
+
+    if (error) {
+      console.error('SupabaseData.deleteOrder error:', error);
+      throw error;
+    }
+  },
+
+  async restoreOrder(orderId: string): Promise<void> {
+    // 1. Fetch the deleted order to read backup information
+    const { data: existing, error: fetchErr } = await supabase
+      .from('orders')
+      .select('id, hold_note')
+      .eq('id', orderId)
+      .single();
+
+    if (fetchErr) {
+      console.error('SupabaseData.restoreOrder fetch error:', fetchErr);
+      throw fetchErr;
+    }
+
+    let restoreStatus = 'PAID';
+    let prevHoldNote: string | null = null;
+
+    if (existing?.hold_note && existing.hold_note.startsWith('DELETED_BACKUP:')) {
+      try {
+        const parsed = JSON.parse(existing.hold_note.replace('DELETED_BACKUP:', ''));
+        restoreStatus = parsed.origStatus || 'PAID';
+        prevHoldNote = parsed.prevHoldNote || null;
+      } catch (e) {
+        restoreStatus = 'PAID';
+      }
+    }
+
+    const { error } = await supabase
+      .from('orders')
+      .update({
+        payment_status: restoreStatus,
+        hold_note: prevHoldNote,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', orderId);
+
+    if (error) {
+      console.error('SupabaseData.restoreOrder error:', error);
+      throw error;
+    }
   },
 
   // ===================== PAYMENT LOGS & SIMULATION =====================

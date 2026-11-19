@@ -56,6 +56,7 @@ import {
   SmartphoneIcon,
   DatabaseIcon,
   ChevronRightIcon,
+  UndoIcon,
 } from './src/components/Icons';
 import { CustomSpinner } from './src/components/CustomSpinner';
 import { ProductSkeletonGrid } from './src/components/SkeletonLoader';
@@ -1318,6 +1319,50 @@ export default function App() {
     setQrSheetVisible(true);
   }
 
+  // Delete Completed Order Handler
+  async function handleDeleteCompletedOrder(orderId: string, orderNumber: string) {
+    try {
+      await SupabaseData.deleteOrder(orderId);
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Order Moved to Trash',
+        message: `Order #${orderNumber} deleted. You can restore it anytime from Profile.`,
+        duration: 3500,
+      });
+      await refreshAllData();
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Error Deleting Order',
+        message: err.message || 'Could not delete order.',
+      });
+    }
+  }
+
+  // Restore Deleted Order Handler
+  async function handleRestoreOrder(orderId: string, orderNumber: string) {
+    try {
+      await SupabaseData.restoreOrder(orderId);
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Order Restored',
+        message: `Order #${orderNumber} restored successfully to completed sales!`,
+        duration: 3000,
+      });
+      await refreshAllData();
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Error Restoring Order',
+        message: err.message || 'Could not restore order.',
+      });
+    }
+  }
+
   // Simulator Trigger
   async function handleTriggerSimulation() {
     try {
@@ -1388,6 +1433,11 @@ export default function App() {
   const holdOrdersCount = orders.filter(
     (o) => o.paymentStatus === 'HOLD' || o.paymentStatus === 'PENDING'
   ).length;
+
+  const deletedOrders = useMemo(
+    () => orders.filter((o) => o.paymentStatus === 'DELETED'),
+    [orders]
+  );
 
   const selectedUpiAccount = upiAccounts.find((u) => u.id === selectedUpiId);
 
@@ -1625,6 +1675,7 @@ export default function App() {
               }
             }}
             onOpenQrAgain={handleOpenQrAgain}
+            onDeleteOrder={handleDeleteCompletedOrder}
           />
         )}
 
@@ -2009,6 +2060,82 @@ export default function App() {
                 loadUpiAccounts();
               }}
             />
+
+            {/* Deleted Orders (Recycle Bin & Restore) */}
+            <View style={styles.profileCard}>
+              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <TrashIcon size={18} color="#DC2626" />
+                  <Text style={styles.settingsSectionTitle}>Deleted Orders (Recycle Bin)</Text>
+                </View>
+                <View style={[styles.deletedBadge, deletedOrders.length > 0 ? styles.deletedBadgeActive : styles.deletedBadgeEmpty]}>
+                  <Text style={[styles.deletedBadgeText, deletedOrders.length > 0 ? styles.deletedBadgeTextActive : styles.deletedBadgeTextEmpty]}>
+                    {deletedOrders.length} {deletedOrders.length === 1 ? 'Order' : 'Orders'}
+                  </Text>
+                </View>
+              </View>
+
+              <Text style={styles.profileSectionSubtitle}>
+                Completed orders removed from active sales. Restore any order here if deleted by accident.
+              </Text>
+
+              {deletedOrders.length === 0 ? (
+                <View style={styles.emptyDeletedBox}>
+                  <CheckCircleIcon size={20} color="#10B981" />
+                  <Text style={styles.emptyDeletedText}>Trash is clean — No deleted orders</Text>
+                  <Text style={styles.emptyDeletedSub}>
+                    When you delete a completed transaction from Analyser, it is safely preserved here for instant restoration.
+                  </Text>
+                </View>
+              ) : (
+                <View style={{ marginTop: 8 }}>
+                  {deletedOrders.map((o) => (
+                    <View key={o.id} style={styles.deletedOrderItem}>
+                      <View style={{ flex: 1, marginRight: 10 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                          <Text style={styles.deletedOrderNumber}>#{o.orderNumber}</Text>
+                          <View
+                            style={[
+                              styles.deletedOrderModePill,
+                              o.paymentMode === 'UPI' ? { backgroundColor: '#EDE9FE' } : { backgroundColor: '#ECFDF5' },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.deletedOrderModeText,
+                                o.paymentMode === 'UPI' ? { color: '#6D28D9' } : { color: '#047857' },
+                              ]}
+                            >
+                              {o.paymentMode}
+                            </Text>
+                          </View>
+                        </View>
+                        <Text style={styles.deletedOrderMeta}>
+                          ₹{o.totalAmount.toFixed(2)} · {o.items?.length || 0} {o.items?.length === 1 ? 'item' : 'items'}
+                          {o.deletedAt
+                            ? ` · Deleted ${new Date(o.deletedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}`
+                            : ''}
+                        </Text>
+                        {o.items && o.items.length > 0 && (
+                          <Text style={styles.deletedOrderItemsPreview} numberOfLines={1}>
+                            {o.items.map((it) => `${it.quantity}x ${it.productName}`).join(', ')}
+                          </Text>
+                        )}
+                      </View>
+
+                      <TouchableOpacity
+                        style={styles.restoreOrderBtn}
+                        onPress={() => handleRestoreOrder(o.id, o.orderNumber)}
+                        activeOpacity={0.8}
+                      >
+                        <UndoIcon size={13} color="#065F46" strokeWidth={2.4} />
+                        <Text style={styles.restoreOrderBtnText}>Restore</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
 
             {/* Dedicated App Settings Entry in Profile */}
             <TouchableOpacity
@@ -4475,5 +4602,103 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: '#DC2626',
+  },
+  deletedBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  deletedBadgeActive: {
+    backgroundColor: '#FEE2E2',
+  },
+  deletedBadgeEmpty: {
+    backgroundColor: '#F3F4F6',
+  },
+  deletedBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  deletedBadgeTextActive: {
+    color: '#DC2626',
+  },
+  deletedBadgeTextEmpty: {
+    color: '#6B7280',
+  },
+  emptyDeletedBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 20,
+    paddingHorizontal: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginTop: 8,
+  },
+  emptyDeletedText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#374151',
+    marginTop: 6,
+  },
+  emptyDeletedSub: {
+    fontSize: 11,
+    color: '#9CA3AF',
+    textAlign: 'center',
+    marginTop: 3,
+    lineHeight: 16,
+  },
+  deletedOrderItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginBottom: 8,
+  },
+  deletedOrderNumber: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  deletedOrderModePill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  deletedOrderModeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  deletedOrderMeta: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#4B5563',
+    marginTop: 1,
+  },
+  deletedOrderItemsPreview: {
+    fontSize: 11,
+    color: '#9CA3AF',
+    marginTop: 2,
+  },
+  restoreOrderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    backgroundColor: '#D1FAE5',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  restoreOrderBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#065F46',
   },
 });

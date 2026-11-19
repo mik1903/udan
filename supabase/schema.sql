@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS public.orders (
     discount NUMERIC(10, 2) DEFAULT 0.00,
     total_amount NUMERIC(10, 2) NOT NULL,
     payment_mode TEXT DEFAULT 'CASH', -- 'CASH', 'UPI', 'SPLIT'
-    payment_status TEXT DEFAULT 'PENDING', -- 'PENDING', 'PAID', 'HOLD', 'CANCELLED'
+    payment_status TEXT DEFAULT 'PENDING', -- 'PENDING', 'PAID', 'HOLD', 'CANCELLED', 'DELETED'
     assigned_upi_id UUID REFERENCES public.upi_accounts(id) ON DELETE SET NULL,
     paid_at TIMESTAMPTZ,
     payment_reference TEXT,

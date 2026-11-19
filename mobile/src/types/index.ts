@@ -66,7 +66,7 @@ export interface Order {
   discount: number;
   totalAmount: number;
   paymentMode: 'CASH' | 'UPI';
-  paymentStatus: 'PENDING' | 'PAID' | 'HOLD' | 'CANCELLED';
+  paymentStatus: 'PENDING' | 'PAID' | 'HOLD' | 'CANCELLED' | 'DELETED';
   assignedUpiId?: string;
   assignedUpi?: UpiAccount;
   dynamicUpiUri?: string;
@@ -74,6 +74,7 @@ export interface Order {
   holdNote?: string;
   createdAt: string;
   paidAt?: string;
+  deletedAt?: string;
   items: OrderItem[];
   createdBy?: { id: string; name: string };
 }

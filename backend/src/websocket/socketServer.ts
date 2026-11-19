@@ -57,6 +57,12 @@ export const RealtimeEvents = {
   notifyOrderCancelled: (orgId: string, order: any) => {
     ioInstance?.to(`org:${orgId}`).emit('order:cancelled', order);
   },
+  notifyOrderDeleted: (orgId: string, order: any) => {
+    ioInstance?.to(`org:${orgId}`).emit('order:deleted', order);
+  },
+  notifyOrderRestored: (orgId: string, order: any) => {
+    ioInstance?.to(`org:${orgId}`).emit('order:restored', order);
+  },
   notifyPaymentConfirmed: (orgId: string, payload: { order: any; paymentLog: any }) => {
     ioInstance?.to(`org:${orgId}`).emit('payment:confirmed', payload);
   },
