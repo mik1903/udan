@@ -50,7 +50,7 @@ export interface Product {
 
 export interface OrderItem {
   id?: string;
-  productId: string;
+  productId?: string;
   productName: string;
   quantity: number;
   unitPrice: number;

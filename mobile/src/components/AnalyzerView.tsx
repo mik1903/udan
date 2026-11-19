@@ -208,7 +208,7 @@ export function AnalyzerView({
   const totalRevenue = paidOrders.reduce((s, o) => s + o.totalAmount, 0);
   const totalCOGS = paidOrders.reduce((s, o) => {
     return s + o.items.reduce((is, item) => {
-      const p = products.find((pr) => pr.id === item.productId);
+      const p = item.productId ? products.find((pr) => pr.id === item.productId) : undefined;
       return is + (p ? p.costPrice * item.quantity : 0);
     }, 0);
   }, 0);
@@ -222,11 +222,12 @@ export function AnalyzerView({
   const salesMap: Record<string, { name: string; qty: number; revenue: number }> = {};
   paidOrders.forEach((o) =>
     o.items.forEach((item) => {
-      if (!salesMap[item.productId]) {
-        salesMap[item.productId] = { name: item.productName, qty: 0, revenue: 0 };
+      const key = item.productId || `custom-${item.productName}`;
+      if (!salesMap[key]) {
+        salesMap[key] = { name: item.productName, qty: 0, revenue: 0 };
       }
-      salesMap[item.productId].qty += item.quantity;
-      salesMap[item.productId].revenue += item.totalPrice;
+      salesMap[key].qty += item.quantity;
+      salesMap[key].revenue += item.totalPrice;
     })
   );
   const bestSellers = Object.entries(salesMap)
@@ -239,8 +240,8 @@ export function AnalyzerView({
   const catMap: Record<string, number> = {};
   paidOrders.forEach((o) =>
     o.items.forEach((item) => {
-      const p = products.find((pr) => pr.id === item.productId);
-      const cat = p?.category || 'General';
+      const p = item.productId ? products.find((pr) => pr.id === item.productId) : undefined;
+      const cat = p?.category || 'Quick Sale / Other';
       catMap[cat] = (catMap[cat] || 0) + item.totalPrice;
     })
   );

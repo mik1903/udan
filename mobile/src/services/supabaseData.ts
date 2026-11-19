@@ -364,7 +364,7 @@ export const SupabaseData = {
       paymentMode: 'CASH' | 'UPI';
       assignedUpiId?: string;
       items: Array<{
-        productId: string;
+        productId?: string;
         productName: string;
         quantity: number;
         unitPrice: number;
@@ -404,7 +404,7 @@ export const SupabaseData = {
     if (payload.items && payload.items.length > 0) {
       const itemsToInsert = payload.items.map((it) => ({
         order_id: order.id,
-        product_id: it.productId,
+        product_id: it.productId || null,
         product_name: it.productName,
         quantity: it.quantity,
         unit_price: it.unitPrice,

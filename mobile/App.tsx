@@ -78,6 +78,7 @@ import { AuthScreen } from './src/components/AuthScreen';
 import { SplashScreen } from './src/components/SplashScreen';
 import { EditOrganizationModal } from './src/components/EditOrganizationModal';
 import { EditUserModal } from './src/components/EditUserModal';
+import { QuickNumpadView } from './src/components/QuickNumpadView';
 import { SupabaseAuth, UserProfile, TeamMember } from './src/services/supabaseAuth';
 import { supabase } from './src/services/supabase';
 import { ImageService } from './src/services/imageService';
@@ -134,6 +135,7 @@ export default function App() {
   // Filtering & Search in POS Catalog
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [posMode, setPosMode] = useState<'CATALOG' | 'NUMPAD'>('CATALOG');
 
   // POS Cart State
   const [cart, setCart] = useState<{ product: Product; quantity: number }[]>([]);
@@ -1089,6 +1091,118 @@ export default function App() {
     }
   }
 
+  // ===================== QUICK BILL / NUMPAD HANDLERS =====================
+  async function handleQuickCashCheckout(amount: number, note: string) {
+    if (!organization?.id) return;
+    try {
+      setIsProcessingOrder(true);
+      const created = await SupabaseData.createOrder(
+        {
+          items: [
+            {
+              productName: note || 'Quick Sale',
+              quantity: 1,
+              unitPrice: amount,
+              taxRate: 0,
+              totalPrice: amount,
+            },
+          ],
+          discount: 0,
+          subtotal: amount,
+          taxAmount: 0,
+          totalAmount: amount,
+          paymentMode: 'CASH',
+        },
+        organization.id,
+        user?.id
+      );
+
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Quick Cash Recorded',
+        message: `Bill #${created.orderNumber} settled in cash (₹${amount.toFixed(2)}).`,
+        duration: 3000,
+      });
+      await refreshAllData();
+      handleAfterOrderSettled();
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Quick Bill Failed',
+        message: err.message || 'Could not record sale.',
+      });
+    } finally {
+      setIsProcessingOrder(false);
+    }
+  }
+
+  async function handleQuickUpiCheckout(amount: number, note: string) {
+    if (!organization?.id) return;
+    try {
+      setIsProcessingOrder(true);
+      const assignedUpi = upiAccounts.find((u) => u.isDefault) || upiAccounts[0];
+      const created = await SupabaseData.createOrder(
+        {
+          items: [
+            {
+              productName: note || 'Quick Sale',
+              quantity: 1,
+              unitPrice: amount,
+              taxRate: 0,
+              totalPrice: amount,
+            },
+          ],
+          discount: 0,
+          subtotal: amount,
+          taxAmount: 0,
+          totalAmount: amount,
+          paymentMode: 'UPI',
+          assignedUpiId: assignedUpi?.id,
+        },
+        organization.id,
+        user?.id
+      );
+
+      setCurrentOrder(created);
+      setQrCodeData(created.dynamicUpiUri || null);
+      setQrSheetVisible(true);
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Quick QR Failed',
+        message: err.message || 'Could not generate QR.',
+      });
+    } finally {
+      setIsProcessingOrder(false);
+    }
+  }
+
+  function handleQuickAddToCart(name: string, amount: number) {
+    const customProduct: Product = {
+      id: `custom-${Date.now()}`,
+      name: name || 'Custom Item',
+      sellingPrice: amount,
+      costPrice: 0,
+      taxRate: 0,
+      unit: 'ITEM',
+      category: 'Custom',
+      currentStock: 9999,
+      lowStockThreshold: 0,
+      isActive: true,
+    };
+    addToCart(customProduct);
+    showToast({
+      id: Date.now().toString(),
+      type: 'SUCCESS',
+      title: 'Added to Cart',
+      message: `${customProduct.name} (₹${amount}) added to current customer bill.`,
+      duration: 2000,
+    });
+  }
+
   // Price Computations
   const subtotal = cart.reduce((sum, item) => sum + item.product.sellingPrice * item.quantity, 0);
   const taxAmount = cart.reduce(
@@ -1800,125 +1914,162 @@ export default function App() {
               onOpenParkedModal={() => setParkedCartsModalVisible(true)}
             />
 
-            {/* Search & Category Filter Section */}
-            <View style={styles.searchSection}>
-              <View style={styles.searchBar}>
-                <SearchIcon size={16} color={Colors.muted} />
-                <TextInput
-                  style={styles.searchInput}
-                  placeholder="Search products by name, SKU, or barcode..."
-                  placeholderTextColor={Colors.muted}
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  clearButtonMode="while-editing"
-                />
-              </View>
-
-              {/* Obsidian Gold Category Filter Carousel */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.categoryScroll}
-                contentContainerStyle={styles.categoryContent}
+            {/* POS Mode Switcher: Catalog View vs Quick Numpad POS */}
+            <View style={styles.posModeSelector}>
+              <TouchableOpacity
+                style={[styles.posModeBtn, posMode === 'CATALOG' && styles.posModeBtnActive]}
+                onPress={() => setPosMode('CATALOG')}
+                activeOpacity={0.8}
               >
-                {categories.map((cat) => {
-                  const isActive = selectedCategory === cat;
-                  const catCount =
-                    cat === 'All'
-                      ? products.length
-                      : products.filter((p) => p.category === cat).length;
-                  return (
-                    <TouchableOpacity
-                      key={cat}
-                      style={[styles.categoryPill, isActive && styles.categoryPillActive]}
-                      onPress={() => setSelectedCategory(cat)}
-                      activeOpacity={0.8}
-                    >
-                      <Text
-                        style={[
-                          styles.categoryPillText,
-                          isActive && styles.categoryPillTextActive,
-                        ]}
-                      >
-                        {cat}
-                      </Text>
-                      <View
-                        style={[
-                          styles.categoryBadge,
-                          isActive && styles.categoryBadgeActive,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.categoryBadgeText,
-                            isActive && styles.categoryBadgeTextActive,
-                          ]}
-                        >
-                          {catCount}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+                <ShoppingBagIcon size={14} color={posMode === 'CATALOG' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
+                <Text style={[styles.posModeText, posMode === 'CATALOG' && styles.posModeTextActive]}>
+                  Catalog View
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.posModeBtn, posMode === 'NUMPAD' && styles.posModeBtnActive]}
+                onPress={() => setPosMode('NUMPAD')}
+                activeOpacity={0.8}
+              >
+                <ZapIcon size={14} color={posMode === 'NUMPAD' ? '#D97706' : '#64748B'} strokeWidth={2.2} />
+                <Text style={[styles.posModeText, posMode === 'NUMPAD' && styles.posModeTextActive]}>
+                  Quick Numpad POS
+                </Text>
+              </TouchableOpacity>
             </View>
 
-            {/* Product Grid Area */}
-            {loading && products.length === 0 ? (
-              <ProductSkeletonGrid />
-            ) : (
-              <FlatList
-                ref={posFlatListRef}
-                data={filteredProducts}
-                keyExtractor={(item) => item.id}
-                numColumns={2}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.productGridContent}
-                columnWrapperStyle={filteredProducts.length > 0 ? styles.gridRowWrapper : undefined}
-                renderItem={({ item }) => {
-                  const cartItem = cart.find((c) => c.product.id === item.id);
-                  const qty = cartItem ? cartItem.quantity : 0;
-                  return (
-                    <View style={styles.gridItemContainer}>
-                      <ProductCard
-                        product={item}
-                        quantityInCart={qty}
-                        onAddToCart={addToCart}
-                        onRemoveFromCart={removeFromCart}
-                        onUpdateQuantity={updateCartQuantity}
-                      />
-                    </View>
-                  );
-                }}
-                ListEmptyComponent={
-                  <View style={styles.posEmptyCard}>
-                    <View style={styles.posEmptyIconCircle}>
-                      <ShoppingBagIcon size={32} color={Colors.muted} />
-                    </View>
-                    <Text style={styles.posEmptyTitle}>
-                      {products.length === 0 ? 'No Products in Catalog' : 'No Matching Products'}
-                    </Text>
-                    <Text style={styles.posEmptySub}>
-                      {products.length === 0
-                        ? 'Your catalog is clean with no mock items. Go to Home to add your real products.'
-                        : 'No items match the selected category or search filter.'}
-                    </Text>
-                  </View>
-                }
+            {posMode === 'NUMPAD' ? (
+              <QuickNumpadView
+                onQuickCashCheckout={handleQuickCashCheckout}
+                onQuickUpiCheckout={handleQuickUpiCheckout}
+                onAddToCart={handleQuickAddToCart}
+                hapticEnabled={hapticFeedbackEnabled}
               />
+            ) : (
+              <>
+                {/* Search & Category Filter Section */}
+                <View style={styles.searchSection}>
+                  <View style={styles.searchBar}>
+                    <SearchIcon size={16} color={Colors.muted} />
+                    <TextInput
+                      style={styles.searchInput}
+                      placeholder="Search products by name, SKU, or barcode..."
+                      placeholderTextColor={Colors.muted}
+                      value={searchQuery}
+                      onChangeText={setSearchQuery}
+                      clearButtonMode="while-editing"
+                    />
+                  </View>
+
+                  {/* Obsidian Gold Category Filter Carousel */}
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.categoryScroll}
+                    contentContainerStyle={styles.categoryContent}
+                  >
+                    {categories.map((cat) => {
+                      const isActive = selectedCategory === cat;
+                      const catCount =
+                        cat === 'All'
+                          ? products.length
+                          : products.filter((p) => p.category === cat).length;
+                      return (
+                        <TouchableOpacity
+                          key={cat}
+                          style={[styles.categoryPill, isActive && styles.categoryPillActive]}
+                          onPress={() => setSelectedCategory(cat)}
+                          activeOpacity={0.8}
+                        >
+                          <Text
+                            style={[
+                              styles.categoryPillText,
+                              isActive && styles.categoryPillTextActive,
+                            ]}
+                          >
+                            {cat}
+                          </Text>
+                          <View
+                            style={[
+                              styles.categoryBadge,
+                              isActive && styles.categoryBadgeActive,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.categoryBadgeText,
+                                isActive && styles.categoryBadgeTextActive,
+                              ]}
+                            >
+                              {catCount}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+
+                {/* Product Grid Area */}
+                {loading && products.length === 0 ? (
+                  <ProductSkeletonGrid />
+                ) : (
+                  <FlatList
+                    ref={posFlatListRef}
+                    data={filteredProducts}
+                    keyExtractor={(item) => item.id}
+                    numColumns={2}
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={styles.productGridContent}
+                    columnWrapperStyle={filteredProducts.length > 0 ? styles.gridRowWrapper : undefined}
+                    renderItem={({ item }) => {
+                      const cartItem = cart.find((c) => c.product.id === item.id);
+                      const qty = cartItem ? cartItem.quantity : 0;
+                      return (
+                        <View style={styles.gridItemContainer}>
+                          <ProductCard
+                            product={item}
+                            quantityInCart={qty}
+                            onAddToCart={addToCart}
+                            onRemoveFromCart={removeFromCart}
+                            onUpdateQuantity={updateCartQuantity}
+                          />
+                        </View>
+                      );
+                    }}
+                    ListEmptyComponent={
+                      <View style={styles.posEmptyCard}>
+                        <View style={styles.posEmptyIconCircle}>
+                          <ShoppingBagIcon size={32} color={Colors.muted} />
+                        </View>
+                        <Text style={styles.posEmptyTitle}>
+                          {products.length === 0 ? 'No Products in Catalog' : 'No Matching Products'}
+                        </Text>
+                        <Text style={styles.posEmptySub}>
+                          {products.length === 0
+                            ? 'Your catalog is clean with no mock items. Go to Home to add your real products.'
+                            : 'No items match the selected category or search filter.'}
+                        </Text>
+                      </View>
+                    }
+                  />
+                )}
+              </>
             )}
 
             {/* Docked Thumb-Zone Cart Bottom Bar in Obsidian Gold */}
-            <CartBottomBar
-              itemCount={totalItemCount}
-              totalAmount={grandTotal}
-              parkedCount={parkedCarts.filter((c) => c.id !== activeCartId && c.items.length > 0).length}
-              onOpenCartSheet={() => setCartSheetVisible(true)}
-              onQuickCheckout={() => setCheckoutModalVisible(true)}
-              onClearCart={clearCart}
-              onParkCart={handleParkCurrentCart}
-            />
+            {(posMode === 'CATALOG' || totalItemCount > 0) && (
+              <CartBottomBar
+                itemCount={totalItemCount}
+                totalAmount={grandTotal}
+                parkedCount={parkedCarts.filter((c) => c.id !== activeCartId && c.items.length > 0).length}
+                onOpenCartSheet={() => setCartSheetVisible(true)}
+                onQuickCheckout={() => setCheckoutModalVisible(true)}
+                onClearCart={clearCart}
+                onParkCart={handleParkCurrentCart}
+              />
+            )}
           </View>
         )}
 
@@ -3754,6 +3905,43 @@ const styles = StyleSheet.create({
   },
   posContainer: {
     flex: 1,
+  },
+  posModeSelector: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    padding: 3,
+    marginHorizontal: 14,
+    marginTop: 8,
+    marginBottom: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  posModeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 7,
+    borderRadius: 9,
+    gap: 6,
+  },
+  posModeBtnActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  posModeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  posModeTextActive: {
+    color: '#0F172A',
+    fontWeight: '700',
   },
   searchSection: {
     backgroundColor: '#F8F9FA',

@@ -1,0 +1,535 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  TextInput,
+  StyleSheet,
+  Vibration,
+  Platform,
+} from 'react-native';
+import { QrCodeIcon, BanknoteIcon, CartIcon, ZapIcon } from './Icons';
+import { Colors } from '../theme/colors';
+
+interface QuickNumpadViewProps {
+  onQuickCashCheckout: (amount: number, note: string) => void;
+  onQuickUpiCheckout: (amount: number, note: string) => void;
+  onAddToCart?: (name: string, amount: number) => void;
+  hapticEnabled?: boolean;
+}
+
+export function QuickNumpadView({
+  onQuickCashCheckout,
+  onQuickUpiCheckout,
+  onAddToCart,
+  hapticEnabled = true,
+}: QuickNumpadViewProps) {
+  const [displayValue, setDisplayValue] = useState<string>('0');
+  const [expression, setExpression] = useState<string>('');
+  const [note, setNote] = useState<string>('');
+
+  const triggerHaptic = () => {
+    if (hapticEnabled) {
+      if (Platform.OS === 'ios') {
+        Vibration.vibrate();
+      } else {
+        Vibration.vibrate(12);
+      }
+    }
+  };
+
+  const handleDigit = (digit: string) => {
+    triggerHaptic();
+    setDisplayValue((prev) => {
+      if (prev === '0' && digit !== '.') {
+        return digit;
+      }
+      if (digit === '.' && prev.includes('.')) {
+        return prev;
+      }
+      if (prev.length >= 8) {
+        return prev;
+      }
+      return prev + digit;
+    });
+  };
+
+  const handleBackspace = () => {
+    triggerHaptic();
+    setDisplayValue((prev) => {
+      if (prev.length <= 1) {
+        return '0';
+      }
+      return prev.slice(0, -1);
+    });
+  };
+
+  const handleClear = () => {
+    triggerHaptic();
+    setDisplayValue('0');
+    setExpression('');
+  };
+
+  const handleQuickAdd = (addAmount: number) => {
+    triggerHaptic();
+    const current = parseFloat(displayValue) || 0;
+    const next = current + addAmount;
+    setDisplayValue(next.toFixed(next % 1 === 0 ? 0 : 2));
+    setExpression(`${current > 0 ? `${current} + ` : ''}${addAmount}`);
+  };
+
+  const handleOperator = (op: '+' | '-') => {
+    triggerHaptic();
+    const current = parseFloat(displayValue) || 0;
+    if (current > 0) {
+      setExpression(`${current} ${op} `);
+      setDisplayValue('0');
+    }
+  };
+
+  const currentAmount = parseFloat(displayValue) || 0;
+
+  const handleCash = () => {
+    if (currentAmount <= 0) return;
+    onQuickCashCheckout(currentAmount, note.trim() || 'Quick Sale');
+    setDisplayValue('0');
+    setExpression('');
+    setNote('');
+  };
+
+  const handleUpi = () => {
+    if (currentAmount <= 0) return;
+    onQuickUpiCheckout(currentAmount, note.trim() || 'Quick Sale');
+    setDisplayValue('0');
+    setExpression('');
+    setNote('');
+  };
+
+  const handleAddCart = () => {
+    if (currentAmount <= 0 || !onAddToCart) return;
+    onAddToCart(note.trim() || 'Quick Sale', currentAmount);
+    setDisplayValue('0');
+    setExpression('');
+    setNote('');
+  };
+
+  return (
+    <View style={styles.container}>
+      {/* Till Display Screen */}
+      <View style={styles.displayCard}>
+        <View style={styles.displayTopRow}>
+          <View style={styles.badgeRow}>
+            <View style={styles.quickBadge}>
+              <ZapIcon size={12} color="#D97706" />
+              <Text style={styles.quickBadgeText}>QUICK BILL / NUMPAD</Text>
+            </View>
+          </View>
+          {expression ? <Text style={styles.expressionText}>{expression}</Text> : null}
+        </View>
+
+        <View style={styles.amountDisplayRow}>
+          <Text style={styles.currencySymbol}>₹</Text>
+          <Text style={styles.amountNumber} numberOfLines={1} adjustsFontSizeToFit>
+            {displayValue}
+          </Text>
+        </View>
+
+        {/* Optional Note / Item Description */}
+        <TextInput
+          style={styles.noteInput}
+          placeholder="Add remark (e.g. Chai, Samosa, Fruits)..."
+          placeholderTextColor="#94A3B8"
+          value={note}
+          onChangeText={setNote}
+          maxLength={40}
+        />
+      </View>
+
+      {/* Preset Quick-Add Amount Chips */}
+      <View style={styles.presetChipsRow}>
+        {[10, 20, 50, 100, 200, 500].map((amt) => (
+          <TouchableOpacity
+            key={amt}
+            style={styles.presetChip}
+            onPress={() => handleQuickAdd(amt)}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.presetChipText}>+₹{amt}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* Numpad Keypad Matrix */}
+      <View style={styles.keypadMatrix}>
+        <View style={styles.keypadRow}>
+          <TouchableOpacity style={styles.keyBtn} onPress={() => handleDigit('1')} activeOpacity={0.7}>
+            <Text style={styles.keyText}>1</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.keyBtn} onPress={() => handleDigit('2')} activeOpacity={0.7}>
+            <Text style={styles.keyText}>2</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.keyBtn} onPress={() => handleDigit('3')} activeOpacity={0.7}>
+            <Text style={styles.keyText}>3</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.operatorKeyBtn} onPress={() => handleOperator('+')} activeOpacity={0.7}>
+            <Text style={styles.operatorKeyText}>+</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.keypadRow}>
+          <TouchableOpacity style={styles.keyBtn} onPress={() => handleDigit('4')} activeOpacity={0.7}>
+            <Text style={styles.keyText}>4</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.keyBtn} onPress={() => handleDigit('5')} activeOpacity={0.7}>
+            <Text style={styles.keyText}>5</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.keyBtn} onPress={() => handleDigit('6')} activeOpacity={0.7}>
+            <Text style={styles.keyText}>6</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.operatorKeyBtn} onPress={() => handleOperator('-')} activeOpacity={0.7}>
+            <Text style={styles.operatorKeyText}>−</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.keypadRow}>
+          <TouchableOpacity style={styles.keyBtn} onPress={() => handleDigit('7')} activeOpacity={0.7}>
+            <Text style={styles.keyText}>7</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.keyBtn} onPress={() => handleDigit('8')} activeOpacity={0.7}>
+            <Text style={styles.keyText}>8</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.keyBtn} onPress={() => handleDigit('9')} activeOpacity={0.7}>
+            <Text style={styles.keyText}>9</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.clearKeyBtn} onPress={handleClear} activeOpacity={0.7}>
+            <Text style={styles.clearKeyText}>C</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.keypadRow}>
+          <TouchableOpacity style={styles.keyBtn} onPress={() => handleDigit('.')} activeOpacity={0.7}>
+            <Text style={styles.keyText}>.</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.keyBtn} onPress={() => handleDigit('0')} activeOpacity={0.7}>
+            <Text style={styles.keyText}>0</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.keyBtn} onPress={() => handleDigit('00')} activeOpacity={0.7}>
+            <Text style={styles.keyText}>00</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.backspaceKeyBtn} onPress={handleBackspace} activeOpacity={0.7}>
+            <Text style={styles.backspaceKeyText}>⌫</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Instant Checkout Action Buttons */}
+      <View style={styles.actionsContainer}>
+        {onAddToCart && (
+          <TouchableOpacity
+            style={[styles.addToCartBtn, currentAmount <= 0 && styles.disabledBtn]}
+            onPress={handleAddCart}
+            disabled={currentAmount <= 0}
+            activeOpacity={0.8}
+          >
+            <CartIcon size={16} color={currentAmount > 0 ? '#1E293B' : '#94A3B8'} strokeWidth={2.4} />
+            <Text style={[styles.addToCartBtnText, currentAmount <= 0 && styles.disabledBtnText]}>
+              Add to Cart
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        <View style={styles.primaryActionsRow}>
+          <TouchableOpacity
+            style={[styles.cashActionBtn, currentAmount <= 0 && styles.disabledBtn]}
+            onPress={handleCash}
+            disabled={currentAmount <= 0}
+            activeOpacity={0.85}
+          >
+            <BanknoteIcon size={18} color="#FFFFFF" strokeWidth={2.5} />
+            <View>
+              <Text style={styles.cashBtnLabel}>CASH SALE</Text>
+              <Text style={styles.actionBtnAmount}>
+                {currentAmount > 0 ? `₹${currentAmount.toFixed(0)}` : 'Enter Amount'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.upiActionBtn, currentAmount <= 0 && styles.disabledBtn]}
+            onPress={handleUpi}
+            disabled={currentAmount <= 0}
+            activeOpacity={0.85}
+          >
+            <QrCodeIcon size={18} color="#FFFFFF" strokeWidth={2.5} />
+            <View>
+              <Text style={styles.upiBtnLabel}>DYNAMIC UPI QR</Text>
+              <Text style={styles.actionBtnAmount}>
+                {currentAmount > 0 ? `₹${currentAmount.toFixed(0)}` : 'Enter Amount'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 16,
+    justifyContent: 'space-between',
+  },
+  displayCard: {
+    backgroundColor: '#0F172A',
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  displayTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  quickBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(217, 119, 6, 0.2)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(217, 119, 6, 0.4)',
+  },
+  quickBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FBBF24',
+    letterSpacing: 0.5,
+  },
+  expressionText: {
+    fontSize: 13,
+    color: '#94A3B8',
+    fontWeight: '600',
+  },
+  amountDisplayRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'flex-end',
+    marginVertical: 4,
+  },
+  currencySymbol: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#EBC02D',
+    marginRight: 6,
+  },
+  amountNumber: {
+    fontSize: 44,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -1,
+  },
+  noteInput: {
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    color: '#F8FAFC',
+    fontSize: 13,
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  presetChipsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginVertical: 8,
+    gap: 6,
+  },
+  presetChip: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    paddingVertical: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  presetChipText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  keypadMatrix: {
+    gap: 8,
+    marginVertical: 4,
+  },
+  keypadRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  keyBtn: {
+    flex: 1,
+    height: 54,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  keyText: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  operatorKeyBtn: {
+    flex: 1,
+    height: 54,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  operatorKeyText: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#334155',
+  },
+  clearKeyBtn: {
+    flex: 1,
+    height: 54,
+    backgroundColor: '#FEE2E2',
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+  },
+  clearKeyText: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#DC2626',
+  },
+  backspaceKeyBtn: {
+    flex: 1,
+    height: 54,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  backspaceKeyText: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#475569',
+  },
+  actionsContainer: {
+    gap: 8,
+    marginTop: 6,
+  },
+  addToCartBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingVertical: 10,
+  },
+  addToCartBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  primaryActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  cashActionBtn: {
+    flex: 1,
+    backgroundColor: '#059669',
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  cashBtnLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: 'rgba(255, 255, 255, 0.85)',
+    letterSpacing: 0.5,
+  },
+  upiActionBtn: {
+    flex: 1.2,
+    backgroundColor: '#0F172A',
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  upiBtnLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#FBBF24',
+    letterSpacing: 0.5,
+  },
+  actionBtnAmount: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#FFFFFF',
+  },
+  disabledBtn: {
+    opacity: 0.45,
+  },
+  disabledBtnText: {
+    color: '#94A3B8',
+  },
+});
