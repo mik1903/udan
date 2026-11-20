@@ -315,11 +315,24 @@ export const SupabaseData = {
         : undefined;
 
       const totalAmount = parseFloat(o.total_amount || 0);
+
+      // Parse Split amounts if SPLIT payment mode
+      let cashAmount: number | undefined = undefined;
+      let upiAmount: number | undefined = undefined;
+      if (o.payment_mode === 'SPLIT' && o.payment_reference) {
+        const match = o.payment_reference.match(/CASH\s*[₹Rs.]*\s*([0-9.]+).*UPI\s*[₹Rs.]*\s*([0-9.]+)/i);
+        if (match) {
+          cashAmount = parseFloat(match[1]);
+          upiAmount = parseFloat(match[2]);
+        }
+      }
+
       let dynamicUpiUri = '';
       if (assignedUpi?.upiId) {
+        const qrAmount = o.payment_mode === 'SPLIT' && upiAmount !== undefined ? upiAmount : totalAmount;
         dynamicUpiUri = `upi://pay?pa=${assignedUpi.upiId}&pn=${encodeURIComponent(
           assignedUpi.payeeName || 'Store'
-        )}&am=${totalAmount.toFixed(2)}&cu=INR&tn=Invoice-${o.order_number}`;
+        )}&am=${qrAmount.toFixed(2)}&cu=INR&tn=Invoice-${o.order_number}`;
       }
 
       let deletedAt: string | undefined = undefined;
@@ -340,6 +353,8 @@ export const SupabaseData = {
         discount: parseFloat(o.discount || 0),
         totalAmount,
         paymentMode: o.payment_mode || 'UPI',
+        cashAmount,
+        upiAmount,
         paymentStatus: o.payment_status || 'PENDING',
         assignedUpiId: o.assigned_upi_id,
         assignedUpi,
@@ -361,7 +376,9 @@ export const SupabaseData = {
       taxAmount: number;
       discount: number;
       totalAmount: number;
-      paymentMode: 'CASH' | 'UPI';
+      paymentMode: 'CASH' | 'UPI' | 'SPLIT';
+      cashAmount?: number;
+      upiAmount?: number;
       assignedUpiId?: string;
       items: Array<{
         productId?: string;
@@ -377,6 +394,12 @@ export const SupabaseData = {
   ): Promise<Order> {
     const orderNumber = payload.orderNumber || `UD-${Math.floor(1000 + Math.random() * 9000)}`;
     const isCash = payload.paymentMode === 'CASH';
+    const isSplit = payload.paymentMode === 'SPLIT';
+    const paymentRef = isSplit
+      ? `SPLIT: CASH ₹${(payload.cashAmount || 0).toFixed(2)} + UPI ₹${(payload.upiAmount || 0).toFixed(2)}`
+      : isCash
+      ? 'CASH_TERMINAL'
+      : null;
 
     // 1. Insert order
     const { data: order, error: orderErr } = await supabase
@@ -393,7 +416,7 @@ export const SupabaseData = {
         payment_status: isCash ? 'PAID' : 'PENDING',
         assigned_upi_id: payload.assignedUpiId || null,
         paid_at: isCash ? new Date().toISOString() : null,
-        payment_reference: isCash ? 'CASH_TERMINAL' : null,
+        payment_reference: paymentRef,
       })
       .select()
       .single();
@@ -473,9 +496,12 @@ export const SupabaseData = {
           isActive: upi.is_active,
           isDefault: upi.is_default,
         };
+        const upiChargeAmt = isSplit && payload.upiAmount !== undefined
+          ? payload.upiAmount
+          : payload.totalAmount;
         dynamicUpiUri = `upi://pay?pa=${upi.upi_id}&pn=${encodeURIComponent(
           upi.payee_name
-        )}&am=${payload.totalAmount.toFixed(2)}&cu=INR&tn=Invoice-${orderNumber}`;
+        )}&am=${upiChargeAmt.toFixed(2)}&cu=INR&tn=Invoice-${orderNumber}`;
       }
     }
 
@@ -487,6 +513,8 @@ export const SupabaseData = {
       discount: parseFloat(order.discount || 0),
       totalAmount: parseFloat(order.total_amount || 0),
       paymentMode: order.payment_mode,
+      cashAmount: payload.cashAmount,
+      upiAmount: payload.upiAmount,
       paymentStatus: order.payment_status,
       assignedUpiId: order.assigned_upi_id,
       assignedUpi,

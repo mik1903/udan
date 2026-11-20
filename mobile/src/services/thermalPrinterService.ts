@@ -136,12 +136,19 @@ export const ThermalPrinterService = {
     lines.push(this.divider('=', width));
 
     // Payment Settlement
-    const mode = order.paymentMode === 'UPI' ? 'UPI PAYMENT' : 'CASH PAYMENT';
     const status = order.paymentStatus === 'PAID' ? 'PAID' : 'PENDING';
-    lines.push(this.padLine(`Mode: ${mode}`, `Status: ${status}`, width));
-
-    if (order.paymentReference) {
-      lines.push(this.padLine('Ref/UTR:', order.paymentReference, width));
+    if (order.paymentMode === 'SPLIT') {
+      const cashPart = order.cashAmount !== undefined ? order.cashAmount.toFixed(2) : '0.00';
+      const upiPart = order.upiAmount !== undefined ? order.upiAmount.toFixed(2) : order.totalAmount.toFixed(2);
+      lines.push(this.padLine('Mode: SPLIT (CASH+UPI)', `Status: ${status}`, width));
+      lines.push(this.padLine(' Cash Tendered:', `Rs.${cashPart}`, width));
+      lines.push(this.padLine(' UPI Received:', `Rs.${upiPart}`, width));
+    } else {
+      const mode = order.paymentMode === 'UPI' ? 'UPI PAYMENT' : 'CASH PAYMENT';
+      lines.push(this.padLine(`Mode: ${mode}`, `Status: ${status}`, width));
+      if (order.paymentReference) {
+        lines.push(this.padLine('Ref/UTR:', order.paymentReference, width));
+      }
     }
 
     lines.push(this.divider('-', width));

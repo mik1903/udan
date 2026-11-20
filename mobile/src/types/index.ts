@@ -81,7 +81,9 @@ export interface Order {
   taxAmount: number;
   discount: number;
   totalAmount: number;
-  paymentMode: 'CASH' | 'UPI';
+  paymentMode: 'CASH' | 'UPI' | 'SPLIT';
+  cashAmount?: number;
+  upiAmount?: number;
   paymentStatus: 'PENDING' | 'PAID' | 'HOLD' | 'CANCELLED' | 'DELETED';
   assignedUpiId?: string;
   assignedUpi?: UpiAccount;

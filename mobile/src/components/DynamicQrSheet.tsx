@@ -56,9 +56,26 @@ export function DynamicQrSheet({
         <View style={styles.cardContent}>
           {/* Amount Callout */}
           <View style={styles.amountBox}>
-            <Text style={styles.orderLabel}>Invoice #{order.orderNumber}</Text>
-            <Text style={styles.amountDisplay}>₹{order.totalAmount.toFixed(2)}</Text>
-            <Text style={styles.promptText}>Scan with PhonePe, GPay, Paytm, or BHIM</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+              <Text style={styles.orderLabel}>Invoice #{order.orderNumber}</Text>
+              {order.paymentMode === 'SPLIT' && (
+                <View style={styles.splitBadge}>
+                  <Text style={styles.splitBadgeText}>SPLIT UPI PORTION</Text>
+                </View>
+              )}
+            </View>
+
+            <Text style={styles.amountDisplay}>
+              ₹{(order.paymentMode === 'SPLIT' && order.upiAmount !== undefined ? order.upiAmount : order.totalAmount).toFixed(2)}
+            </Text>
+
+            {order.paymentMode === 'SPLIT' ? (
+              <Text style={[styles.promptText, { color: '#059669', fontWeight: '700' }]}>
+                ₹{order.cashAmount?.toFixed(2) || '0.00'} in Cash • Scan for remaining ₹{order.upiAmount?.toFixed(2) || '0.00'}
+              </Text>
+            ) : (
+              <Text style={styles.promptText}>Scan with PhonePe, GPay, Paytm, or BHIM</Text>
+            )}
           </View>
 
           {/* Framed QR Code */}
@@ -207,6 +224,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: Colors.muted,
+  },
+  splitBadge: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  splitBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#B45309',
   },
   amountDisplay: {
     fontSize: 32,

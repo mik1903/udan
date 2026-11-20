@@ -84,9 +84,18 @@ export const WhatsAppService = {
         ? `Discount Applied: -₹${order.discount.toFixed(2)}\n`
         : '';
 
-    const mode = order.paymentMode === 'UPI' ? 'UPI / QR' : 'Cash';
     const statusText = order.paymentStatus === 'PAID' ? 'PAID ✅' : 'PENDING ⏳';
-    const refText = order.paymentReference ? `UTR / Ref: ${order.paymentReference}\n` : '';
+    let modeLine = '';
+    if (order.paymentMode === 'SPLIT') {
+      const cashPart = order.cashAmount !== undefined ? order.cashAmount.toFixed(2) : '0.00';
+      const upiPart = order.upiAmount !== undefined ? order.upiAmount.toFixed(2) : order.totalAmount.toFixed(2);
+      modeLine = `*Payment:* SPLIT (${statusText})\n💵 Cash Collected: ₹${cashPart}\n📲 UPI Received: ₹${upiPart}`;
+    } else {
+      const mode = order.paymentMode === 'UPI' ? 'UPI / QR' : 'Cash';
+      modeLine = `*Payment:* ${mode} (${statusText})`;
+    }
+
+    const refText = order.paymentReference && !order.paymentReference.startsWith('SPLIT:') ? `UTR / Ref: ${order.paymentReference}\n` : '';
 
     return `🧾 *TAX INVOICE / RECEIPT*
 🏪 *${storeName.toUpperCase()}*
@@ -100,7 +109,7 @@ ${divider}
 Subtotal: ₹${subtotal}
 ${taxSection}${discountSection}*GRAND TOTAL: ₹${order.totalAmount.toFixed(2)}*
 
-*Payment:* ${mode} (${statusText})
+${modeLine}
 ${refText}${divider}
 ✨ _Thank you for shopping with us!_
 _Please visit again._

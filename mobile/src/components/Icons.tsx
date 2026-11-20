@@ -517,6 +517,19 @@ export function BluetoothIcon({ size = 18, color = '#2563EB', strokeWidth = 2 }:
   );
 }
 
+export function SplitIcon({ size = 18, color = '#D97706', strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx="6" cy="6" r="3" />
+      <Circle cx="18" cy="18" r="3" />
+      <Circle cx="18" cy="6" r="3" />
+      <Path d="M6 9v12" />
+      <Path d="M18 9a9 9 0 0 1-9 9" />
+    </Svg>
+  );
+}
+
+
 
 
 

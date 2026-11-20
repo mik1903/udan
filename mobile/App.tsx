@@ -169,7 +169,8 @@ export default function App() {
   const [cartSheetVisible, setCartSheetVisible] = useState<boolean>(false);
   const [checkoutModalVisible, setCheckoutModalVisible] = useState<boolean>(false);
   const [qrSheetVisible, setQrSheetVisible] = useState<boolean>(false);
-  const [paymentMode, setPaymentMode] = useState<'CASH' | 'UPI'>('UPI');
+  const [paymentMode, setPaymentMode] = useState<'CASH' | 'UPI' | 'SPLIT'>('UPI');
+  const [splitCashAmount, setSplitCashAmount] = useState<string>('');
   const [selectedUpiId, setSelectedUpiId] = useState<string>('');
   const [currentOrder, setCurrentOrder] = useState<Order | null>(null);
   const [qrCodeData, setQrCodeData] = useState<string | null>(null);
@@ -1250,6 +1251,10 @@ export default function App() {
         totalPrice: i.product.sellingPrice * i.quantity,
       }));
 
+      const cashNum = parseFloat(splitCashAmount) || 0;
+      const cashVal = paymentMode === 'SPLIT' ? Math.min(grandTotal, Math.max(0, cashNum)) : undefined;
+      const upiVal = paymentMode === 'SPLIT' ? Math.max(0, grandTotal - (cashVal || 0)) : undefined;
+
       const created: Order = await SupabaseData.createOrder(
         {
           items: itemsPayload,
@@ -1258,7 +1263,9 @@ export default function App() {
           taxAmount,
           totalAmount: grandTotal,
           paymentMode,
-          assignedUpiId: paymentMode === 'UPI' ? selectedUpiId : undefined,
+          cashAmount: cashVal,
+          upiAmount: upiVal,
+          assignedUpiId: paymentMode !== 'CASH' ? selectedUpiId : undefined,
         },
         organization?.id,
         user?.id
@@ -3226,6 +3233,8 @@ export default function App() {
         grandTotal={grandTotal}
         paymentMode={paymentMode}
         onSetPaymentMode={setPaymentMode}
+        splitCashAmount={splitCashAmount}
+        onSetSplitCashAmount={setSplitCashAmount}
         upiAccounts={upiAccounts}
         selectedUpiId={selectedUpiId}
         onSelectUpiId={setSelectedUpiId}

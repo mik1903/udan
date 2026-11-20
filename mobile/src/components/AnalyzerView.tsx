@@ -221,8 +221,16 @@ export function AnalyzerView({
   const grossProfit = totalRevenue - totalCOGS;
   const profitMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
 
-  const cashSales = paidOrders.filter((o) => o.paymentMode === 'CASH').reduce((s, o) => s + o.totalAmount, 0);
-  const upiSales = paidOrders.filter((o) => o.paymentMode === 'UPI').reduce((s, o) => s + o.totalAmount, 0);
+  const cashSales = paidOrders.reduce((s, o) => {
+    if (o.paymentMode === 'CASH') return s + o.totalAmount;
+    if (o.paymentMode === 'SPLIT') return s + (o.cashAmount || 0);
+    return s;
+  }, 0);
+  const upiSales = paidOrders.reduce((s, o) => {
+    if (o.paymentMode === 'UPI') return s + o.totalAmount;
+    if (o.paymentMode === 'SPLIT') return s + (o.upiAmount || 0);
+    return s;
+  }, 0);
 
   // ── Best sellers ───────────────────────────────────────────────────────────
   const salesMap: Record<string, { name: string; qty: number; revenue: number }> = {};
@@ -390,13 +398,21 @@ export function AnalyzerView({
                     <View
                       style={[
                         styles.txModePill,
-                        o.paymentMode === 'UPI' ? styles.txModeUpi : styles.txModeCash,
+                        o.paymentMode === 'UPI'
+                          ? styles.txModeUpi
+                          : o.paymentMode === 'SPLIT'
+                          ? styles.txModeSplit
+                          : styles.txModeCash,
                       ]}
                     >
                       <Text
                         style={[
                           styles.txModeText,
-                          o.paymentMode === 'UPI' ? styles.txModeTextUpi : styles.txModeTextCash,
+                          o.paymentMode === 'UPI'
+                            ? styles.txModeTextUpi
+                            : o.paymentMode === 'SPLIT'
+                            ? styles.txModeTextSplit
+                            : styles.txModeTextCash,
                         ]}
                       >
                         {o.paymentMode}
@@ -479,6 +495,22 @@ export function AnalyzerView({
                           <Text style={styles.txUpiLabel}>UPI Transaction ID (UTR)</Text>
                           <Text style={styles.txUpiValue}>
                             {o.paymentReference || 'UTR-' + o.orderNumber}
+                          </Text>
+                        </View>
+                        {o.assignedUpi?.upiId ? (
+                          <View style={[styles.txMetaRow, { marginTop: 4 }]}>
+                            <Text style={styles.txMetaLabel}>Receiver VPA:</Text>
+                            <Text style={styles.txMetaValue}>{o.assignedUpi.upiId}</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    )}
+                    {o.paymentMode === 'SPLIT' && (
+                      <View style={styles.txUpiCard}>
+                        <View style={styles.txMetaRow}>
+                          <Text style={styles.txMetaLabel}>Split Settlement:</Text>
+                          <Text style={[styles.txMetaValue, { fontWeight: '700', color: '#D97706' }]}>
+                            Cash ₹{o.cashAmount?.toFixed(2) || '0.00'} + UPI ₹{o.upiAmount?.toFixed(2) || '0.00'}
                           </Text>
                         </View>
                         {o.assignedUpi?.upiId ? (
@@ -1478,6 +1510,9 @@ const styles = StyleSheet.create({
   txModeCash: {
     backgroundColor: '#FFFBEB',
   },
+  txModeSplit: {
+    backgroundColor: '#FEF3C7',
+  },
   txModeText: {
     fontSize: 10,
     fontWeight: '700',
@@ -1487,6 +1522,9 @@ const styles = StyleSheet.create({
   },
   txModeTextCash: {
     color: '#D97706',
+  },
+  txModeTextSplit: {
+    color: '#B45309',
   },
   txNumber: {
     fontSize: 13,

@@ -3,6 +3,7 @@ import {
   Modal,
   View,
   Text,
+  TextInput,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
@@ -12,6 +13,7 @@ import {
   CloseIcon,
   BanknoteIcon,
   QrCodeIcon,
+  SplitIcon,
   ArrowRightIcon,
   ClockIcon,
   AlertIcon,
@@ -22,8 +24,10 @@ import { Colors } from '../theme/colors';
 interface CheckoutModalProps {
   visible: boolean;
   grandTotal: number;
-  paymentMode: 'CASH' | 'UPI';
-  onSetPaymentMode: (mode: 'CASH' | 'UPI') => void;
+  paymentMode: 'CASH' | 'UPI' | 'SPLIT';
+  onSetPaymentMode: (mode: 'CASH' | 'UPI' | 'SPLIT') => void;
+  splitCashAmount: string;
+  onSetSplitCashAmount: (amt: string) => void;
   upiAccounts: UpiAccount[];
   selectedUpiId: string;
   onSelectUpiId: (id: string) => void;
@@ -37,6 +41,8 @@ export function CheckoutModal({
   grandTotal,
   paymentMode,
   onSetPaymentMode,
+  splitCashAmount,
+  onSetSplitCashAmount,
   upiAccounts,
   selectedUpiId,
   onSelectUpiId,
@@ -44,6 +50,9 @@ export function CheckoutModal({
   onConfirmPayment,
   onClose,
 }: CheckoutModalProps) {
+  const cashNum = parseFloat(splitCashAmount) || 0;
+  const cashVal = Math.min(grandTotal, Math.max(0, cashNum));
+  const upiVal = Math.max(0, grandTotal - cashVal);
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -88,7 +97,7 @@ export function CheckoutModal({
                   ]}
                 >
                   <BanknoteIcon
-                    size={20}
+                    size={18}
                     color={paymentMode === 'CASH' ? '#FFFFFF' : Colors.muted}
                   />
                 </View>
@@ -100,7 +109,7 @@ export function CheckoutModal({
                 >
                   Cash
                 </Text>
-                <Text style={styles.modeSub}>Manual drawer tender</Text>
+                <Text style={styles.modeSub}>Drawer cash</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -115,7 +124,7 @@ export function CheckoutModal({
                   ]}
                 >
                   <QrCodeIcon
-                    size={20}
+                    size={18}
                     color={paymentMode === 'UPI' ? '#FFFFFF' : Colors.muted}
                   />
                 </View>
@@ -125,17 +134,114 @@ export function CheckoutModal({
                     paymentMode === 'UPI' && styles.modeTitleActive,
                   ]}
                 >
-                  UPI Dynamic QR
+                  UPI QR
                 </Text>
-                <Text style={styles.modeSub}>Instant verified sync</Text>
+                <Text style={styles.modeSub}>Full digital</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.modeCard, paymentMode === 'SPLIT' && styles.modeCardActive]}
+                onPress={() => onSetPaymentMode('SPLIT')}
+                activeOpacity={0.8}
+              >
+                <View
+                  style={[
+                    styles.modeIconCircle,
+                    paymentMode === 'SPLIT' ? styles.modeIconSplitActive : styles.modeIconInactive,
+                  ]}
+                >
+                  <SplitIcon
+                    size={18}
+                    color={paymentMode === 'SPLIT' ? '#FFFFFF' : Colors.muted}
+                  />
+                </View>
+                <Text
+                  style={[
+                    styles.modeTitle,
+                    paymentMode === 'SPLIT' && styles.modeTitleActive,
+                  ]}
+                >
+                  Split
+                </Text>
+                <Text style={styles.modeSub}>Cash + UPI</Text>
               </TouchableOpacity>
             </View>
 
+            {/* Split Breakdown Configuration Card */}
+            {paymentMode === 'SPLIT' && (
+              <View style={styles.splitCard}>
+                <View style={styles.splitCardHeader}>
+                  <Text style={styles.splitCardTitle}>SPLIT TENDER BREAKDOWN</Text>
+                  <Text style={styles.splitTotalBanner}>Total: ₹{grandTotal.toFixed(2)}</Text>
+                </View>
+
+                {/* Cash Input & UPI Balance */}
+                <View style={styles.splitInputRow}>
+                  <View style={styles.splitInputField}>
+                    <Text style={styles.splitFieldLabel}>CASH COLLECTED</Text>
+                    <View style={styles.splitInputBox}>
+                      <Text style={styles.rupeeSign}>₹</Text>
+                      <TextInput
+                        style={styles.splitTextInput}
+                        value={splitCashAmount}
+                        onChangeText={onSetSplitCashAmount}
+                        placeholder="0"
+                        placeholderTextColor="#94A3B8"
+                        keyboardType="numeric"
+                        selectTextOnFocus
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.splitInputField}>
+                    <Text style={styles.splitFieldLabel}>UPI QR AMOUNT</Text>
+                    <View style={[styles.splitInputBox, styles.splitInputBoxDisabled]}>
+                      <Text style={styles.rupeeSign}>₹</Text>
+                      <Text style={styles.splitDisabledText}>{upiVal.toFixed(2)}</Text>
+                    </View>
+                  </View>
+                </View>
+
+                {/* Quick Split Ratio Chips */}
+                <View style={styles.splitChipsRow}>
+                  <TouchableOpacity
+                    style={styles.splitChip}
+                    onPress={() => onSetSplitCashAmount(Math.round(grandTotal / 2).toString())}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.splitChipText}>50% Split</Text>
+                  </TouchableOpacity>
+
+                  {[50, 100, 200, 500].filter((amt) => amt < grandTotal).map((amt) => (
+                    <TouchableOpacity
+                      key={amt}
+                      style={styles.splitChip}
+                      onPress={() => onSetSplitCashAmount(amt.toString())}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.splitChipText}>₹{amt} Cash</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {/* Visual Summary Pill */}
+                <View style={styles.splitSummaryPill}>
+                  <Text style={styles.splitSummaryText}>
+                    💵 Collect ₹{cashVal.toFixed(2)} in Cash • 📲 Generate ₹{upiVal.toFixed(2)} UPI QR
+                  </Text>
+                </View>
+              </View>
+            )}
+
             {/* Manual UPI Selector with Threshold Alert */}
-            {paymentMode === 'UPI' && (
+            {(paymentMode === 'UPI' || paymentMode === 'SPLIT') && (
               <View style={styles.upiSection}>
                 <View style={styles.upiHeaderRow}>
-                  <Text style={styles.sectionLabel}>RECEIVING UPI ACCOUNT</Text>
+                  <Text style={styles.sectionLabel}>
+                    {paymentMode === 'SPLIT'
+                      ? `RECEIVING UPI (FOR ₹${upiVal.toFixed(2)})`
+                      : 'RECEIVING UPI ACCOUNT'}
+                  </Text>
                   <Text style={styles.upiTip}>Manual Selection</Text>
                 </View>
 
@@ -217,6 +323,8 @@ export function CheckoutModal({
                   <Text style={styles.primaryActionText}>
                     {paymentMode === 'CASH'
                       ? `Confirm Cash Payment (₹${grandTotal.toFixed(0)})`
+                      : paymentMode === 'SPLIT'
+                      ? `Collect ₹${cashVal.toFixed(0)} Cash & Gen ₹${upiVal.toFixed(0)} QR`
                       : 'Generate Dynamic UPI QR'}
                   </Text>
                   <ArrowRightIcon size={16} color="#FFFFFF" strokeWidth={2.8} />
@@ -364,6 +472,111 @@ const styles = StyleSheet.create({
   },
   modeIconInactive: {
     backgroundColor: '#F1F3F5',
+  },
+  modeIconSplitActive: {
+    backgroundColor: '#D97706',
+  },
+  splitCard: {
+    backgroundColor: '#FFFBEB',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    padding: 14,
+    marginBottom: 16,
+  },
+  splitCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  splitCardTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#92400E',
+    letterSpacing: 0.5,
+  },
+  splitTotalBanner: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#B45309',
+  },
+  splitInputRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 10,
+  },
+  splitInputField: {
+    flex: 1,
+  },
+  splitFieldLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#78350F',
+    marginBottom: 4,
+  },
+  splitInputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#F59E0B',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    height: 42,
+  },
+  splitInputBoxDisabled: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#FDE68A',
+  },
+  rupeeSign: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#92400E',
+    marginRight: 4,
+  },
+  splitTextInput: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0F172A',
+    paddingVertical: 0,
+  },
+  splitDisabledText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#B45309',
+  },
+  splitChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  splitChip: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  splitChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  splitSummaryPill: {
+    backgroundColor: 'rgba(217, 119, 6, 0.1)',
+    borderRadius: 8,
+    padding: 8,
+    alignItems: 'center',
+  },
+  splitSummaryText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#92400E',
+    textAlign: 'center',
   },
   modeTitle: {
     fontSize: 13,
