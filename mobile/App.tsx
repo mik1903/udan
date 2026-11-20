@@ -116,6 +116,7 @@ async function saveMaxStockMap(map: Record<string, number>) {
 export default function App() {
   // Navigation: HOME | POS | REPORTS | PROFILE | SETTINGS
   const [activeTab, setActiveTab] = useState<'HOME' | 'POS' | 'REPORTS' | 'PROFILE' | 'SETTINGS'>('HOME');
+  const [profileSubTab, setProfileSubTab] = useState<'SETTINGS' | 'STORE'>('SETTINGS');
 
   // Auth & Org State
   const [isCheckingSession, setIsCheckingSession] = useState<boolean>(true);
@@ -1913,11 +1914,18 @@ export default function App() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.bellBtn, activeTab === 'SETTINGS' && { backgroundColor: '#F3F4F6', borderColor: '#111827' }]}
-            onPress={() => setActiveTab(activeTab === 'SETTINGS' ? 'PROFILE' : 'SETTINGS')}
+            style={[styles.bellBtn, ((activeTab === 'PROFILE' || activeTab === 'SETTINGS') && profileSubTab === 'SETTINGS') && { backgroundColor: '#F3F4F6', borderColor: '#111827' }]}
+            onPress={() => {
+              if (activeTab === 'PROFILE' && profileSubTab === 'SETTINGS') {
+                setActiveTab('POS');
+              } else {
+                setProfileSubTab('SETTINGS');
+                setActiveTab('PROFILE');
+              }
+            }}
             activeOpacity={0.8}
           >
-            <SettingsIcon size={17} color={activeTab === 'SETTINGS' ? Colors.black : Colors.textPrimary} strokeWidth={activeTab === 'SETTINGS' ? 2.4 : 2} />
+            <SettingsIcon size={17} color={((activeTab === 'PROFILE' || activeTab === 'SETTINGS') && profileSubTab === 'SETTINGS') ? Colors.black : Colors.textPrimary} strokeWidth={((activeTab === 'PROFILE' || activeTab === 'SETTINGS') && profileSubTab === 'SETTINGS') ? 2.4 : 2} />
           </TouchableOpacity>
         </View>
       </View>
@@ -1959,47 +1967,57 @@ export default function App() {
               onOpenParkedModal={() => setParkedCartsModalVisible(true)}
             />
 
-            {/* POS Mode Switcher: Shown only if at least one alternative mode is enabled */}
-            {(numpadPosEnabled || barcodeScannerEnabled) && (
-              <View style={styles.posModeSelector}>
+            {/* POS Mode Switcher & Quick Settings Button */}
+            <View style={styles.posModeSelector}>
+              <TouchableOpacity
+                style={[styles.posModeBtn, posMode === 'CATALOG' && styles.posModeBtnActive]}
+                onPress={() => setPosMode('CATALOG')}
+                activeOpacity={0.8}
+              >
+                <ShoppingBagIcon size={14} color={posMode === 'CATALOG' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
+                <Text style={[styles.posModeText, posMode === 'CATALOG' && styles.posModeTextActive]}>
+                  Catalog
+                </Text>
+              </TouchableOpacity>
+
+              {numpadPosEnabled && (
                 <TouchableOpacity
-                  style={[styles.posModeBtn, posMode === 'CATALOG' && styles.posModeBtnActive]}
-                  onPress={() => setPosMode('CATALOG')}
+                  style={[styles.posModeBtn, posMode === 'NUMPAD' && styles.posModeBtnActive]}
+                  onPress={() => setPosMode('NUMPAD')}
                   activeOpacity={0.8}
                 >
-                  <ShoppingBagIcon size={14} color={posMode === 'CATALOG' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
-                  <Text style={[styles.posModeText, posMode === 'CATALOG' && styles.posModeTextActive]}>
-                    Catalog View
+                  <ZapIcon size={14} color={posMode === 'NUMPAD' ? '#D97706' : '#64748B'} strokeWidth={2.2} />
+                  <Text style={[styles.posModeText, posMode === 'NUMPAD' && styles.posModeTextActive]}>
+                    Quick Numpad
                   </Text>
                 </TouchableOpacity>
+              )}
 
-                {numpadPosEnabled && (
-                  <TouchableOpacity
-                    style={[styles.posModeBtn, posMode === 'NUMPAD' && styles.posModeBtnActive]}
-                    onPress={() => setPosMode('NUMPAD')}
-                    activeOpacity={0.8}
-                  >
-                    <ZapIcon size={14} color={posMode === 'NUMPAD' ? '#D97706' : '#64748B'} strokeWidth={2.2} />
-                    <Text style={[styles.posModeText, posMode === 'NUMPAD' && styles.posModeTextActive]}>
-                      Quick Numpad
-                    </Text>
-                  </TouchableOpacity>
-                )}
+              {barcodeScannerEnabled && (
+                <TouchableOpacity
+                  style={[styles.posModeBtn, styles.posModeBtnScanner]}
+                  onPress={() => setContinuousScannerVisible(true)}
+                  activeOpacity={0.8}
+                >
+                  <BarcodeIcon size={14} color="#10B981" strokeWidth={2.2} />
+                  <Text style={[styles.posModeText, styles.posModeTextScanner]}>
+                    Beep Scan
+                  </Text>
+                </TouchableOpacity>
+              )}
 
-                {barcodeScannerEnabled && (
-                  <TouchableOpacity
-                    style={[styles.posModeBtn, styles.posModeBtnScanner]}
-                    onPress={() => setContinuousScannerVisible(true)}
-                    activeOpacity={0.8}
-                  >
-                    <BarcodeIcon size={14} color="#10B981" strokeWidth={2.2} />
-                    <Text style={[styles.posModeText, styles.posModeTextScanner]}>
-                      Beep-Beep Scan
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            )}
+              <TouchableOpacity
+                style={styles.posModeSettingsBtn}
+                onPress={() => {
+                  setProfileSubTab('SETTINGS');
+                  setActiveTab('PROFILE');
+                }}
+                activeOpacity={0.7}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <SettingsIcon size={14} color="#64748B" />
+              </TouchableOpacity>
+            </View>
 
             {posMode === 'NUMPAD' && numpadPosEnabled ? (
               <QuickNumpadView
@@ -2197,14 +2215,41 @@ export default function App() {
           />
         )}
 
-        {/* ===================== TAB 4: PROFILE & SETTINGS ===================== */}
-        {activeTab === 'PROFILE' && (
+        {/* ===================== TAB 4 & 5: PROFILE & SETTINGS ===================== */}
+        {(activeTab === 'PROFILE' || activeTab === 'SETTINGS') && (
           <ScrollView
             style={styles.profileContainer}
             contentContainerStyle={{ paddingBottom: 50 }}
             showsVerticalScrollIndicator={false}
           >
-            {/* Store & Team Profile Header */}
+            {/* Top Segmented Switcher: POS & App Settings vs Store & Staff Profile */}
+            <View style={styles.settingsTopSegmentBar}>
+              <TouchableOpacity
+                style={[styles.settingsTopSegmentBtn, profileSubTab === 'SETTINGS' && styles.settingsTopSegmentBtnActive]}
+                onPress={() => setProfileSubTab('SETTINGS')}
+                activeOpacity={0.8}
+              >
+                <SettingsIcon size={14} color={profileSubTab === 'SETTINGS' ? '#FFFFFF' : '#64748B'} strokeWidth={2.2} />
+                <Text style={[styles.settingsTopSegmentText, profileSubTab === 'SETTINGS' && styles.settingsTopSegmentTextActive]}>
+                  POS & App Settings
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.settingsTopSegmentBtn, profileSubTab === 'STORE' && styles.settingsTopSegmentBtnActive]}
+                onPress={() => setProfileSubTab('STORE')}
+                activeOpacity={0.8}
+              >
+                <StoreIcon size={14} color={profileSubTab === 'STORE' ? '#FFFFFF' : '#64748B'} strokeWidth={2.2} />
+                <Text style={[styles.settingsTopSegmentText, profileSubTab === 'STORE' && styles.settingsTopSegmentTextActive]}>
+                  Store & Staff Profile
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {profileSubTab === 'STORE' ? (
+              <>
+                {/* Store & Team Profile Header */}
             <View style={styles.settingsHeader}>
               <Text style={styles.settingsHeaderTitle}>Store & Team Profile</Text>
               <Text style={styles.settingsHeaderSub}>
@@ -2655,61 +2700,50 @@ export default function App() {
               )}
             </View>
 
-            {/* Dedicated App Settings Entry in Profile */}
-            <TouchableOpacity
-              style={styles.appSettingsEntryCard}
-              onPress={() => setActiveTab('SETTINGS')}
-              activeOpacity={0.8}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#F3F4F6', justifyContent: 'center', alignItems: 'center' }}>
-                  <SettingsIcon size={18} color={Colors.black} strokeWidth={2.2} />
-                </View>
-                <View>
-                  <Text style={{ fontSize: 13.5, fontWeight: '700', color: Colors.black }}>App & POS Settings</Text>
-                  <Text style={{ fontSize: 11, color: Colors.muted, marginTop: 1 }}>Soundbox alerts, thermal printer, haptics & cache</Text>
-                </View>
-              </View>
-              <ChevronRightIcon size={16} color="#9CA3AF" strokeWidth={2.2} />
-            </TouchableOpacity>
-
-            {/* Session Action in Profile */}
-            <View style={[styles.profileActionsRow, { marginTop: 4, marginBottom: 20 }]}>
-              <TouchableOpacity
-                style={[styles.profileRoleBtn, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}
-                onPress={handleLogout}
-              >
-                <Text style={[styles.profileRoleBtnText, { color: '#DC2626' }]}>
-                  Sign Out & Clear Session
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        )}
-
-        {/* ===================== TAB 5: APP SETTINGS ===================== */}
-        {activeTab === 'SETTINGS' && (
-          <ScrollView
-            style={styles.profileContainer}
-            contentContainerStyle={{ paddingBottom: 50 }}
-            showsVerticalScrollIndicator={false}
-          >
-            {/* Settings Header */}
-            <View style={styles.settingsHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={styles.settingsHeaderTitle}>App Settings</Text>
+                {/* Shortcut Card to Settings */}
                 <TouchableOpacity
-                  style={styles.settingsDoneBtn}
-                  onPress={() => setActiveTab('PROFILE')}
+                  style={styles.appSettingsEntryCard}
+                  onPress={() => setProfileSubTab('SETTINGS')}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.settingsDoneBtnText}>Done</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#F3F4F6', justifyContent: 'center', alignItems: 'center' }}>
+                      <SettingsIcon size={18} color={Colors.black} strokeWidth={2.2} />
+                    </View>
+                    <View>
+                      <Text style={{ fontSize: 13.5, fontWeight: '700', color: Colors.black }}>Configure POS & Terminal Settings</Text>
+                      <Text style={{ fontSize: 11, color: Colors.muted, marginTop: 1 }}>Quick Calculator, Barcode Scanner, Soundbox & Printer</Text>
+                    </View>
+                  </View>
+                  <ChevronRightIcon size={16} color="#9CA3AF" strokeWidth={2.2} />
                 </TouchableOpacity>
-              </View>
-              <Text style={styles.settingsHeaderSub}>
-                Sound alerts, POS billing behavior, thermal printing & cloud sync
-              </Text>
-            </View>
+
+                {/* Session Action in Profile */}
+                <View style={[styles.profileActionsRow, { marginTop: 4, marginBottom: 20 }]}>
+                  <TouchableOpacity
+                    style={[styles.profileRoleBtn, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}
+                    onPress={handleLogout}
+                  >
+                    <Text style={[styles.profileRoleBtnText, { color: '#DC2626' }]}>
+                      Sign Out & Clear Session
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            ) : (
+              <>
+                {/* Settings Header */}
+                <View style={styles.settingsHeader}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={styles.settingsHeaderTitle}>POS & App Settings</Text>
+                    <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#86EFAC' }}>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#15803D' }}>v1.0.1 (Build 14)</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.settingsHeaderSub}>
+                    Quick calculator, barcode scanner, soundbox voice alerts & printer
+                  </Text>
+                </View>
 
             {/* Section 1: Audio & Voice Alerts */}
             <View style={styles.profileCard}>
@@ -3047,7 +3081,12 @@ export default function App() {
 
               <View style={styles.settingsFieldRow}>
                 <Text style={styles.settingsFieldLabel}>App Version</Text>
-                <Text style={styles.settingsFieldValue}>v2.4.0 (Retail Terminal)</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={[styles.settingsFieldValue, { fontWeight: '700' }]}>v1.0.1 (Build 14)</Text>
+                  <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                    <Text style={{ fontSize: 10, fontWeight: '800', color: '#15803D' }}>LATEST</Text>
+                  </View>
+                </View>
               </View>
 
               <TouchableOpacity
@@ -3079,6 +3118,8 @@ export default function App() {
                 </Text>
               </TouchableOpacity>
             </View>
+              </>
+            )}
           </ScrollView>
         )}
       </View>
@@ -3141,19 +3182,22 @@ export default function App() {
           </Text>
         </TouchableOpacity>
 
-        {/* 4. Profile */}
+        {/* 4. Settings */}
         <TouchableOpacity
           style={styles.navItem}
-          onPress={() => setActiveTab('PROFILE')}
+          onPress={() => {
+            setProfileSubTab('SETTINGS');
+            setActiveTab('PROFILE');
+          }}
           activeOpacity={0.75}
         >
-          <UserIcon
+          <SettingsIcon
             size={22}
-            color={activeTab === 'PROFILE' ? Colors.black : Colors.muted}
-            strokeWidth={activeTab === 'PROFILE' ? 2.5 : 1.8}
+            color={(activeTab === 'PROFILE' || activeTab === 'SETTINGS') ? Colors.black : Colors.muted}
+            strokeWidth={(activeTab === 'PROFILE' || activeTab === 'SETTINGS') ? 2.5 : 1.8}
           />
-          <Text style={[styles.navLabel, activeTab === 'PROFILE' && styles.navLabelActive]}>
-            Profile
+          <Text style={[styles.navLabel, (activeTab === 'PROFILE' || activeTab === 'SETTINGS') && styles.navLabelActive]}>
+            Settings
           </Text>
         </TouchableOpacity>
       </View>
@@ -5528,5 +5572,49 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#065F46',
+  },
+  posModeSettingsBtn: {
+    width: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  settingsTopSegmentBar: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    padding: 3,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  settingsTopSegmentBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    borderRadius: 9,
+    gap: 6,
+  },
+  settingsTopSegmentBtnActive: {
+    backgroundColor: '#111827',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.12,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  settingsTopSegmentText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  settingsTopSegmentTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
 });
