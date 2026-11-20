@@ -271,6 +271,8 @@ export default function App() {
   const [askCustomerMobile, setAskCustomerMobile] = useState<boolean>(true);
   const [receiptPaperWidth, setReceiptPaperWidth] = useState<'58mm' | '80mm'>('80mm');
   const [offlineSyncEnabled, setOfflineSyncEnabled] = useState<boolean>(true);
+  const [numpadPosEnabled, setNumpadPosEnabled] = useState<boolean>(true);
+  const [barcodeScannerEnabled, setBarcodeScannerEnabled] = useState<boolean>(true);
 
   useEffect(() => {
     async function loadStoredAppSettings() {
@@ -285,6 +287,8 @@ export default function App() {
           if (parsed.askCustomerMobile !== undefined) setAskCustomerMobile(parsed.askCustomerMobile);
           if (parsed.receiptPaperWidth) setReceiptPaperWidth(parsed.receiptPaperWidth);
           if (parsed.offlineSync !== undefined) setOfflineSyncEnabled(parsed.offlineSync);
+          if (parsed.numpadPosEnabled !== undefined) setNumpadPosEnabled(parsed.numpadPosEnabled);
+          if (parsed.barcodeScannerEnabled !== undefined) setBarcodeScannerEnabled(parsed.barcodeScannerEnabled);
         }
       } catch {}
     }
@@ -1955,41 +1959,49 @@ export default function App() {
               onOpenParkedModal={() => setParkedCartsModalVisible(true)}
             />
 
-            {/* POS Mode Switcher: Catalog View vs Quick Numpad POS vs Beep-Beep Scan */}
-            <View style={styles.posModeSelector}>
-              <TouchableOpacity
-                style={[styles.posModeBtn, posMode === 'CATALOG' && styles.posModeBtnActive]}
-                onPress={() => setPosMode('CATALOG')}
-                activeOpacity={0.8}
-              >
-                <ShoppingBagIcon size={14} color={posMode === 'CATALOG' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
-                <Text style={[styles.posModeText, posMode === 'CATALOG' && styles.posModeTextActive]}>
-                  Catalog View
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.posModeBtn, posMode === 'NUMPAD' && styles.posModeBtnActive]}
-                onPress={() => setPosMode('NUMPAD')}
-                activeOpacity={0.8}
-              >
-                <ZapIcon size={14} color={posMode === 'NUMPAD' ? '#D97706' : '#64748B'} strokeWidth={2.2} />
-                <Text style={[styles.posModeText, posMode === 'NUMPAD' && styles.posModeTextActive]}>
-                  Quick Numpad
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.posModeBtn, styles.posModeBtnScanner]}
-                onPress={() => setContinuousScannerVisible(true)}
-                activeOpacity={0.8}
-              >
-                <BarcodeIcon size={14} color="#10B981" strokeWidth={2.2} />
-                <Text style={[styles.posModeText, styles.posModeTextScanner]}>
-                  Beep-Beep Scan
-                </Text>
-              </TouchableOpacity>
-            </View>
+            {/* POS Mode Switcher: Shown only if at least one alternative mode is enabled */}
+            {(numpadPosEnabled || barcodeScannerEnabled) && (
+              <View style={styles.posModeSelector}>
+                <TouchableOpacity
+                  style={[styles.posModeBtn, posMode === 'CATALOG' && styles.posModeBtnActive]}
+                  onPress={() => setPosMode('CATALOG')}
+                  activeOpacity={0.8}
+                >
+                  <ShoppingBagIcon size={14} color={posMode === 'CATALOG' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
+                  <Text style={[styles.posModeText, posMode === 'CATALOG' && styles.posModeTextActive]}>
+                    Catalog View
+                  </Text>
+                </TouchableOpacity>
 
-            {posMode === 'NUMPAD' ? (
+                {numpadPosEnabled && (
+                  <TouchableOpacity
+                    style={[styles.posModeBtn, posMode === 'NUMPAD' && styles.posModeBtnActive]}
+                    onPress={() => setPosMode('NUMPAD')}
+                    activeOpacity={0.8}
+                  >
+                    <ZapIcon size={14} color={posMode === 'NUMPAD' ? '#D97706' : '#64748B'} strokeWidth={2.2} />
+                    <Text style={[styles.posModeText, posMode === 'NUMPAD' && styles.posModeTextActive]}>
+                      Quick Numpad
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                {barcodeScannerEnabled && (
+                  <TouchableOpacity
+                    style={[styles.posModeBtn, styles.posModeBtnScanner]}
+                    onPress={() => setContinuousScannerVisible(true)}
+                    activeOpacity={0.8}
+                  >
+                    <BarcodeIcon size={14} color="#10B981" strokeWidth={2.2} />
+                    <Text style={[styles.posModeText, styles.posModeTextScanner]}>
+                      Beep-Beep Scan
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+
+            {posMode === 'NUMPAD' && numpadPosEnabled ? (
               <QuickNumpadView
                 onQuickCashCheckout={handleQuickCashCheckout}
                 onQuickUpiCheckout={handleQuickUpiCheckout}
@@ -2010,14 +2022,16 @@ export default function App() {
                       onChangeText={setSearchQuery}
                       clearButtonMode="while-editing"
                     />
-                    <TouchableOpacity
-                      style={styles.searchBarcodeBtn}
-                      onPress={() => setContinuousScannerVisible(true)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      activeOpacity={0.7}
-                    >
-                      <BarcodeIcon size={18} color="#10B981" />
-                    </TouchableOpacity>
+                    {barcodeScannerEnabled && (
+                      <TouchableOpacity
+                        style={styles.searchBarcodeBtn}
+                        onPress={() => setContinuousScannerVisible(true)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        activeOpacity={0.7}
+                      >
+                        <BarcodeIcon size={18} color="#10B981" />
+                      </TouchableOpacity>
+                    )}
                   </View>
 
                   {/* Obsidian Gold Category Filter Carousel */}
@@ -2757,6 +2771,59 @@ export default function App() {
                   <ReceiptIcon size={18} color={Colors.black} />
                   <Text style={styles.settingsSectionTitle}>POS Terminal & Billing</Text>
                 </View>
+              </View>
+
+              <View style={styles.settingToggleRow}>
+                <View style={styles.settingToggleContent}>
+                  <Text style={styles.settingToggleLabel}>Quick Numpad POS (Calculator)</Text>
+                  <Text style={styles.settingToggleSub}>
+                    Fast calculator screen in POS for instant ₹ billing without selecting catalog items
+                  </Text>
+                </View>
+                <Switch
+                  value={numpadPosEnabled}
+                  onValueChange={(val) => {
+                    setNumpadPosEnabled(val);
+                    updateAppSetting('numpadPosEnabled', val);
+                    if (!val && posMode === 'NUMPAD') {
+                      setPosMode('CATALOG');
+                    }
+                    showToast({
+                      id: Date.now().toString(),
+                      type: 'INFO',
+                      title: val ? 'Quick Numpad Enabled' : 'Quick Numpad Hidden',
+                      message: val ? 'Calculator mode is active in the POS screen.' : 'Calculator mode hidden from POS tab.',
+                      duration: 2000,
+                    });
+                  }}
+                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              <View style={styles.settingToggleRow}>
+                <View style={styles.settingToggleContent}>
+                  <Text style={styles.settingToggleLabel}>Continuous Barcode Scanner</Text>
+                  <Text style={styles.settingToggleSub}>
+                    Enable "Beep-Beep" camera viewfinder and barcode icon in search bar
+                  </Text>
+                </View>
+                <Switch
+                  value={barcodeScannerEnabled}
+                  onValueChange={(val) => {
+                    setBarcodeScannerEnabled(val);
+                    updateAppSetting('barcodeScannerEnabled', val);
+                    showToast({
+                      id: Date.now().toString(),
+                      type: 'INFO',
+                      title: val ? 'Scanner Enabled' : 'Scanner Disabled',
+                      message: val ? 'Camera barcode scanner is active in POS.' : 'Camera barcode scanner hidden from POS.',
+                      duration: 2000,
+                    });
+                  }}
+                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  thumbColor="#FFFFFF"
+                />
               </View>
 
               <View style={styles.settingToggleRow}>
