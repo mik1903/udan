@@ -342,4 +342,124 @@ export const ThermalPrinterService = {
       };
     }
   },
+
+  /**
+   * Formats a complete Day-End Closing Z-Report for thermal printers.
+   */
+  formatZReportText(
+    report: any,
+    organization?: any | null,
+    paperWidth: '58mm' | '80mm' = '58mm'
+  ): string {
+    const width = paperWidth === '80mm' ? this.WIDTH_80MM : this.WIDTH_58MM;
+    const storeName = organization?.businessName || organization?.name || 'UDAN RETAIL STORE';
+    const lines: string[] = [];
+
+    lines.push(this.centerText(storeName.toUpperCase(), width));
+    lines.push(this.centerText('*** END OF DAY Z-REPORT ***', width));
+    lines.push(this.centerText('DAILY REGISTER CLOSING TALLY', width));
+    lines.push(this.divider('=', width));
+
+    lines.push(this.padLine('Report ID:', `#${report.id}`, width));
+    lines.push(this.padLine('Date:', report.dateDisplay, width));
+    lines.push(this.padLine('Closed At:', new Date(report.closedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }), width));
+    lines.push(this.padLine('Closed By:', report.closedBy, width));
+    lines.push(this.divider('-', width));
+
+    lines.push(this.centerText('-- COLLECTIONS & REVENUE --', width));
+    lines.push(this.padLine('Total Invoices:', `${report.totalInvoices} Paid`, width));
+    lines.push(this.padLine('Cash Sales:', `Rs.${report.cashSales.toFixed(2)}`, width));
+    lines.push(this.padLine('UPI Sales:', `Rs.${report.upiSales.toFixed(2)}`, width));
+    if (report.splitBillsCount > 0) {
+      lines.push(this.padLine('Split Bills:', `${report.splitBillsCount} bills`, width));
+    }
+    lines.push(this.divider('-', width));
+    lines.push(this.padLine('GROSS SALES:', `Rs.${report.totalRevenue.toFixed(2)}`, width));
+    lines.push(this.padLine('Est. Profit:', `Rs.${report.estimatedProfit.toFixed(2)} (${report.profitMargin.toFixed(0)}%)`, width));
+    lines.push(this.divider('-', width));
+
+    lines.push(this.centerText('-- CASH DRAWER TALLY --', width));
+    lines.push(this.padLine('Opening Float:', `Rs.${report.openingFloat.toFixed(2)}`, width));
+    lines.push(this.padLine('Cash Collected:', `Rs.${report.cashSales.toFixed(2)}`, width));
+    lines.push(this.padLine('Expected Drawer:', `Rs.${report.expectedCash.toFixed(2)}`, width));
+    lines.push(this.padLine('Counted Cash:', `Rs.${report.countedCash.toFixed(2)}`, width));
+    const varSymbol = report.cashVariance === 0 ? 'Rs.0.00' : (report.cashVariance > 0 ? '+Rs.' : '-Rs.') + Math.abs(report.cashVariance).toFixed(2);
+    lines.push(this.padLine('Tally Variance:', varSymbol, width));
+    lines.push(this.divider('-', width));
+
+    if (report.cancelledInvoices > 0) {
+      lines.push(this.padLine('Void/Cancelled:', `${report.cancelledInvoices} bills (Rs.${report.cancelledAmount.toFixed(2)})`, width));
+      lines.push(this.divider('-', width));
+    }
+
+    if (report.topSellingProducts && report.topSellingProducts.length > 0) {
+      lines.push(this.centerText('-- TOP PRODUCTS SOLD --', width));
+      report.topSellingProducts.slice(0, 4).forEach((p: any, i: number) => {
+        lines.push(this.padLine(`${i + 1}. ${p.name.slice(0, 16)}`, `${p.quantity}x Rs.${p.revenue.toFixed(0)}`, width));
+      });
+      lines.push(this.divider('-', width));
+    }
+
+    lines.push('');
+    lines.push(this.centerText('Cashier: _______________', width));
+    lines.push('');
+    lines.push(this.centerText('Manager: _______________', width));
+    lines.push(this.divider('=', width));
+    lines.push(this.centerText('Udan POS Fiscal Summary', width));
+
+    return lines.join('\n');
+  },
+
+  /**
+   * Dispatches the Z-Report to Bluetooth thermal printer or native print sheet.
+   */
+  async printZReport(
+    report: any,
+    organization?: any | null,
+    paperWidth: '58mm' | '80mm' = '58mm'
+  ): Promise<{ success: boolean; method: string; message: string }> {
+    const rawText = this.formatZReportText(report, organization, paperWidth);
+
+    const ESC = '\x1B';
+    const GS = '\x1D';
+    const INIT = `${ESC}@`;
+    const CUT = `${GS}V\x41\x03`;
+    const DRAWER = `${ESC}p\x00\x19\xFA`;
+    const escPosContent = `${INIT}\n${rawText}\n\n\n\n${CUT}${DRAWER}`;
+
+    try {
+      const base64Data = Buffer ? Buffer.from(escPosContent).toString('base64') : btoa(escPosContent);
+      const rawbtUri = `rawbt:data:base64,${base64Data}`;
+
+      const canRawbt = await Linking.canOpenURL(rawbtUri).catch(() => false);
+      if (canRawbt) {
+        await Linking.openURL(rawbtUri);
+        return {
+          success: true,
+          method: 'RAWBT_BLUETOOTH',
+          message: `Dispatched Z-Report to Bluetooth printer (${paperWidth})`,
+        };
+      }
+    } catch {
+      // Continue to fallback
+    }
+
+    try {
+      await Share.share({
+        title: `Z-Report ${report.id}`,
+        message: rawText,
+      });
+      return {
+        success: true,
+        method: 'SYSTEM_PRINT',
+        message: `Z-Report slip ready for printer (${paperWidth})`,
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        method: 'ERROR',
+        message: err?.message || 'Could not dispatch print job',
+      };
+    }
+  },
 };

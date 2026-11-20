@@ -11,7 +11,7 @@ import {
 import Svg, { Path, Line, Circle, Polyline, Rect, G } from 'react-native-svg';
 import { Colors } from '../theme/colors';
 import { Order, Product, PaymentLog } from '../types';
-import { CheckCircleIcon, QrCodeIcon, CheckIcon, TrashIcon, ChevronDownIcon, ChevronUpIcon, WhatsAppIcon, UsersIcon, PrinterIcon } from './Icons';
+import { CheckCircleIcon, QrCodeIcon, CheckIcon, TrashIcon, ChevronDownIcon, ChevronUpIcon, WhatsAppIcon, UsersIcon, PrinterIcon, ReceiptIcon, ChevronRightIcon } from './Icons';
 
 // ─── Mini Icons ────────────────────────────────────────────────────────────────
 function TrendUpIcon({ size = 14, color = '#10B981' }: { size?: number; color?: string }) {
@@ -155,6 +155,7 @@ interface AnalyzerViewProps {
   onOpenWhatsApp?: (order: Order) => void;
   onOpenCustomerDirectory?: () => void;
   onOpenThermalPrint?: (order: Order) => void;
+  onOpenZReport?: () => void;
 }
 
 type Period = 'today' | 'week' | 'month' | 'all';
@@ -171,6 +172,7 @@ export function AnalyzerView({
   onOpenWhatsApp,
   onOpenCustomerDirectory,
   onOpenThermalPrint,
+  onOpenZReport,
 }: AnalyzerViewProps) {
   const [period, setPeriod] = useState<Period>('today');
   const [activeSection, setActiveSection] = useState<'overview' | 'sales' | 'stock' | 'queue'>('overview');
@@ -602,6 +604,16 @@ export function AnalyzerView({
           <Text style={styles.subheading}>Business intelligence & insights</Text>
         </View>
         <View style={styles.headerRight}>
+          {Boolean(onOpenZReport) && (
+            <TouchableOpacity
+              style={styles.zReportHeaderBtn}
+              onPress={onOpenZReport}
+              activeOpacity={0.8}
+            >
+              <ReceiptIcon size={14} color="#0F172A" />
+              <Text style={styles.zReportHeaderBtnText}>Z-Report</Text>
+            </TouchableOpacity>
+          )}
           {Boolean(onOpenCustomerDirectory) && (
             <TouchableOpacity
               style={styles.customerDirectoryPill}
@@ -661,6 +673,36 @@ export function AnalyzerView({
         {/* ════════════════════ OVERVIEW ════════════════════ */}
         {activeSection === 'overview' && (
           <>
+            {/* Day-End Closing Hisab (Z-Report) Banner */}
+            {Boolean(onOpenZReport) && (
+              <TouchableOpacity
+                style={styles.zReportBanner}
+                onPress={onOpenZReport}
+                activeOpacity={0.85}
+              >
+                <View style={styles.zReportBannerLeft}>
+                  <View style={styles.zReportBannerIcon}>
+                    <ReceiptIcon size={20} color="#EBC02D" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={styles.zReportBannerTitle}>Day-End Closing Hisab (Z-Report)</Text>
+                      <View style={styles.eodBadge}>
+                        <Text style={styles.eodBadgeText}>10 PM TILL</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.zReportBannerSub}>
+                      Reconcile Cash & UPI, count drawer cash & send PDF to Owner's WhatsApp
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.zReportBannerBtn}>
+                  <Text style={styles.zReportBannerBtnText}>Close Till</Text>
+                  <ChevronRightIcon size={14} color="#000000" />
+                </View>
+              </TouchableOpacity>
+            )}
+
             {/* KPI Grid */}
             <View style={styles.kpiGrid}>
               {/* Revenue */}
@@ -1158,6 +1200,85 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#0F172A',
+  },
+  zReportHeaderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(235, 192, 45, 0.15)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(235, 192, 45, 0.35)',
+  },
+  zReportHeaderBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#B45309',
+  },
+  zReportBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#0F172A',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  zReportBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+    marginRight: 10,
+  },
+  zReportBannerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: 'rgba(235, 192, 45, 0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  zReportBannerTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#F8FAFC',
+  },
+  eodBadge: {
+    backgroundColor: '#EBC02D',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  eodBadgeText: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: '#000000',
+    letterSpacing: 0.5,
+  },
+  zReportBannerSub: {
+    fontSize: 11,
+    color: '#94A3B8',
+    marginTop: 2,
+    lineHeight: 15,
+  },
+  zReportBannerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#EBC02D',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  zReportBannerBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#000000',
   },
 
   // Period pills

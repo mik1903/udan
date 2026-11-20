@@ -86,6 +86,7 @@ import { WhatsAppInvoiceModal } from './src/components/WhatsAppInvoiceModal';
 import { CustomerDirectoryModal } from './src/components/CustomerDirectoryModal';
 import { ThermalReceiptModal } from './src/components/ThermalReceiptModal';
 import { ContinuousScannerModal } from './src/components/ContinuousScannerModal';
+import { DayEndClosingModal } from './src/components/DayEndClosingModal';
 import { ThermalPrinterService } from './src/services/thermalPrinterService';
 import { SupabaseAuth, UserProfile, TeamMember } from './src/services/supabaseAuth';
 import { supabase } from './src/services/supabase';
@@ -189,6 +190,9 @@ export default function App() {
 
   // Continuous Camera Barcode Scanner ("Beep-Beep" Mode)
   const [continuousScannerVisible, setContinuousScannerVisible] = useState<boolean>(false);
+
+  // Day-End Closing Hisab (Z-Report)
+  const [dayEndClosingModalVisible, setDayEndClosingModalVisible] = useState<boolean>(false);
 
   // Notifications Drawer Modal
   const [notificationModalVisible, setNotificationModalVisible] = useState<boolean>(false);
@@ -2175,6 +2179,7 @@ export default function App() {
               setThermalReceiptOrder(order);
               setThermalReceiptModalVisible(true);
             }}
+            onOpenZReport={() => setDayEndClosingModalVisible(true)}
           />
         )}
 
@@ -2888,6 +2893,30 @@ export default function App() {
                   <Text style={styles.settingToggleLabel}>Customer Phone Directory</Text>
                   <Text style={styles.settingToggleSub}>
                     View saved customer contacts, total purchase value & export festival broadcast list
+                  </Text>
+                </View>
+                <ChevronRightIcon size={18} color={Colors.muted} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Section: Day-End Closing Hisab (Z-Report) */}
+            <View style={styles.profileCard}>
+              <View style={styles.settingsSectionHeader}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <ReceiptIcon size={18} color="#D97706" />
+                  <Text style={styles.settingsSectionTitle}>Day-End Closing Hisab (Z-Report)</Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }}
+                onPress={() => setDayEndClosingModalVisible(true)}
+                activeOpacity={0.75}
+              >
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={styles.settingToggleLabel}>Close Register & Daily Hisab</Text>
+                  <Text style={styles.settingToggleSub}>
+                    Count drawer cash, reconcile daily UPI, lock today's register & send PDF to Owner's WhatsApp
                   </Text>
                 </View>
                 <ChevronRightIcon size={18} color={Colors.muted} />
@@ -4034,6 +4063,25 @@ export default function App() {
         }}
         hapticsEnabled={hapticFeedbackEnabled}
         onAddCustomItem={handleQuickAddToCart}
+      />
+
+      {/* ===================== DAY-END CLOSING HISAB (END-OF-DAY Z-REPORT) ===================== */}
+      <DayEndClosingModal
+        visible={dayEndClosingModalVisible}
+        onClose={() => setDayEndClosingModalVisible(false)}
+        orders={orders}
+        products={products}
+        organization={organization}
+        userProfile={user}
+        onRegisterClosed={(closedReport) => {
+          showToast({
+            id: Date.now().toString(),
+            type: 'SUCCESS',
+            title: 'Register Closed for Today',
+            message: `Hisab #${closedReport.id} locked. Total sales: ₹${closedReport.totalRevenue.toFixed(2)}`,
+            duration: 3500,
+          });
+        }}
       />
     </View>
   );
