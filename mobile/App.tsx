@@ -59,6 +59,7 @@ import {
   UndoIcon,
   WhatsAppIcon,
   BluetoothIcon,
+  BarcodeIcon,
 } from './src/components/Icons';
 import { CustomSpinner } from './src/components/CustomSpinner';
 import { ProductSkeletonGrid } from './src/components/SkeletonLoader';
@@ -84,6 +85,7 @@ import { QuickNumpadView } from './src/components/QuickNumpadView';
 import { WhatsAppInvoiceModal } from './src/components/WhatsAppInvoiceModal';
 import { CustomerDirectoryModal } from './src/components/CustomerDirectoryModal';
 import { ThermalReceiptModal } from './src/components/ThermalReceiptModal';
+import { ContinuousScannerModal } from './src/components/ContinuousScannerModal';
 import { ThermalPrinterService } from './src/services/thermalPrinterService';
 import { SupabaseAuth, UserProfile, TeamMember } from './src/services/supabaseAuth';
 import { supabase } from './src/services/supabase';
@@ -184,6 +186,9 @@ export default function App() {
   // Bluetooth Thermal Receipt Printing
   const [thermalReceiptModalVisible, setThermalReceiptModalVisible] = useState<boolean>(false);
   const [thermalReceiptOrder, setThermalReceiptOrder] = useState<Order | null>(null);
+
+  // Continuous Camera Barcode Scanner ("Beep-Beep" Mode)
+  const [continuousScannerVisible, setContinuousScannerVisible] = useState<boolean>(false);
 
   // Notifications Drawer Modal
   const [notificationModalVisible, setNotificationModalVisible] = useState<boolean>(false);
@@ -1946,7 +1951,7 @@ export default function App() {
               onOpenParkedModal={() => setParkedCartsModalVisible(true)}
             />
 
-            {/* POS Mode Switcher: Catalog View vs Quick Numpad POS */}
+            {/* POS Mode Switcher: Catalog View vs Quick Numpad POS vs Beep-Beep Scan */}
             <View style={styles.posModeSelector}>
               <TouchableOpacity
                 style={[styles.posModeBtn, posMode === 'CATALOG' && styles.posModeBtnActive]}
@@ -1965,7 +1970,17 @@ export default function App() {
               >
                 <ZapIcon size={14} color={posMode === 'NUMPAD' ? '#D97706' : '#64748B'} strokeWidth={2.2} />
                 <Text style={[styles.posModeText, posMode === 'NUMPAD' && styles.posModeTextActive]}>
-                  Quick Numpad POS
+                  Quick Numpad
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.posModeBtn, styles.posModeBtnScanner]}
+                onPress={() => setContinuousScannerVisible(true)}
+                activeOpacity={0.8}
+              >
+                <BarcodeIcon size={14} color="#10B981" strokeWidth={2.2} />
+                <Text style={[styles.posModeText, styles.posModeTextScanner]}>
+                  Beep-Beep Scan
                 </Text>
               </TouchableOpacity>
             </View>
@@ -1991,6 +2006,14 @@ export default function App() {
                       onChangeText={setSearchQuery}
                       clearButtonMode="while-editing"
                     />
+                    <TouchableOpacity
+                      style={styles.searchBarcodeBtn}
+                      onPress={() => setContinuousScannerVisible(true)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      activeOpacity={0.7}
+                    >
+                      <BarcodeIcon size={18} color="#10B981" />
+                    </TouchableOpacity>
                   </View>
 
                   {/* Obsidian Gold Category Filter Carousel */}
@@ -3995,6 +4018,23 @@ export default function App() {
           });
         }}
       />
+
+      {/* ===================== CONTINUOUS CAMERA BARCODE SCANNER ("BEEP-BEEP" MODE) ===================== */}
+      <ContinuousScannerModal
+        visible={continuousScannerVisible}
+        onClose={() => setContinuousScannerVisible(false)}
+        products={products}
+        cart={cart}
+        onAddToCart={addToCart}
+        onUpdateQuantity={updateCartQuantity}
+        onRemoveFromCart={removeFromCart}
+        onOpenCheckout={() => {
+          setContinuousScannerVisible(false);
+          setCheckoutModalVisible(true);
+        }}
+        hapticsEnabled={hapticFeedbackEnabled}
+        onAddCustomItem={handleQuickAddToCart}
+      />
     </View>
   );
 }
@@ -4101,6 +4141,11 @@ const styles = StyleSheet.create({
     shadowRadius: 2,
     elevation: 2,
   },
+  posModeBtnScanner: {
+    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.3)',
+  },
   posModeText: {
     fontSize: 12,
     fontWeight: '600',
@@ -4108,6 +4153,10 @@ const styles = StyleSheet.create({
   },
   posModeTextActive: {
     color: '#0F172A',
+    fontWeight: '700',
+  },
+  posModeTextScanner: {
+    color: '#059669',
     fontWeight: '700',
   },
   searchSection: {
@@ -4135,6 +4184,13 @@ const styles = StyleSheet.create({
     color: Colors.black,
     paddingVertical: 0,
     fontWeight: '500',
+  },
+  searchBarcodeBtn: {
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#DCFCE7',
   },
   categoryScroll: {
     marginTop: 10,

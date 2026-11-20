@@ -529,6 +529,49 @@ export function SplitIcon({ size = 18, color = '#D97706', strokeWidth = 2 }: Ico
   );
 }
 
+export function BarcodeIcon({ size = 18, color = '#10B981', strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M3 5v14" />
+      <Path d="M8 5v14" />
+      <Path d="M12 5v14" />
+      <Path d="M17 5v14" />
+      <Path d="M21 5v14" />
+    </Svg>
+  );
+}
+
+export function FlashlightIcon({ size = 18, color = '#F59E0B', strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M18 6l-3-3H9L6 6l2 4v11a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V10l2-4z" />
+      <Line x1="6" y1="6" x2="18" y2="6" />
+      <Line x1="12" y1="12" x2="12" y2="12.01" />
+    </Svg>
+  );
+}
+
+export function VolumeMuteIcon({ size = 18, color = '#64748B', strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <Line x1="23" y1="9" x2="17" y2="15" />
+      <Line x1="17" y1="9" x2="23" y2="15" />
+    </Svg>
+  );
+}
+
+export function CameraFlipIcon({ size = 18, color = '#FFFFFF', strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M20 10c0-4.418-3.582-8-8-8s-8 3.582-8 8c0 2.062.78 3.94 2.067 5.36L4 18" />
+      <Path d="M4 14c0 4.418 3.582 8 8 8s8-3.582 8-8c0-2.062-.78-3.94-2.067-5.36L20 6" />
+      <Polyline points="20 14 20 19 15 19" />
+      <Polyline points="4 10 4 5 9 5" />
+    </Svg>
+  );
+}
+
 
 
 

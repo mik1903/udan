@@ -43,6 +43,12 @@
         {
           "photosPermission": "Allow Udan to access your photos to set product images."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Udan to access your camera for high-speed continuous barcode scanning."
+        }
       ]
     ]
   }
