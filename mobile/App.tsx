@@ -435,13 +435,6 @@ export default function App() {
     setIsAuthenticated(true);
     setAuthModalVisible(false);
 
-    showToast({
-      id: Date.now().toString(),
-      type: 'SUCCESS',
-      title: `Welcome, ${profile.name}`,
-      message: `Terminal connected to ${profile.orgName} (${profile.role})`,
-    });
-
     await refreshAllData(profile.orgId);
   };
 
@@ -516,12 +509,6 @@ export default function App() {
     await ImageService.saveProfileAvatar(user.id, null);
     await ImageService.syncToSupabase({ profileImage: null });
     setUser((prev: any) => ({ ...prev, avatarUrl: undefined }));
-    showToast({
-      id: Date.now().toString(),
-      type: 'INFO',
-      title: 'Profile Picture Removed',
-      message: 'Default user initials avatar restored.',
-    });
   };
 
   const handleLogout = async () => {
@@ -537,12 +524,6 @@ export default function App() {
       setUpiAccounts([]);
       setPaymentLogs([]);
       setAuthModalVisible(true);
-      showToast({
-        id: Date.now().toString(),
-        type: 'INFO',
-        title: 'Logged Out',
-        message: 'Supabase session and local cache cleared.',
-      });
     } catch (e) {
       console.error(e);
     }
@@ -633,12 +614,6 @@ export default function App() {
     setIsRefreshing(true);
     try {
       await refreshAllData();
-      showToast({
-        id: Date.now().toString(),
-        type: 'SUCCESS',
-        title: 'Catalog Refreshed',
-        message: 'Loaded latest stock and valuation.',
-      });
     } catch (err: any) {
       showToast({
         id: Date.now().toString(),
@@ -971,26 +946,11 @@ export default function App() {
       }
       return [{ product, quantity: clampedQty }, ...prev];
     });
-
-    showToast({
-      id: Date.now().toString(),
-      type: 'SUCCESS',
-      title: 'Quantity Updated',
-      message: `${product.name} quantity set to ${clampedQty}.`,
-      duration: 1500,
-    });
   }
 
   function clearCart() {
     setCart([]);
     setDiscount('0');
-    showToast({
-      id: Date.now().toString(),
-      type: 'INFO',
-      title: 'Cart Cleared',
-      message: 'All items removed from active checkout.',
-      duration: 1500,
-    });
   }
 
   // ===================== MULTI-CART / PARKED TABS MANAGEMENT =====================
@@ -1004,16 +964,6 @@ export default function App() {
     setCart(target.items || []);
     setDiscount(target.discount || '0');
     setDiscountType(target.discountType || 'PERCENT');
-
-    if (target.items.length > 0) {
-      showToast({
-        id: Date.now().toString(),
-        type: 'INFO',
-        title: `Switched to ${target.name}`,
-        message: `${target.items.length} items loaded (₹${target.items.reduce((s, i) => s + i.product.sellingPrice * i.quantity, 0).toFixed(0)}).`,
-        duration: 1800,
-      });
-    }
   }
 
   function handleCreateNewCart() {
@@ -1034,19 +984,10 @@ export default function App() {
     setCart([]);
     setDiscount('0');
     setDiscountType('PERCENT');
-
-    showToast({
-      id: Date.now().toString(),
-      type: 'SUCCESS',
-      title: 'New Customer Tab Opened',
-      message: `Ready for ${newCart.name}. Previous cart is safely held.`,
-      duration: 2000,
-    });
   }
 
   function handleParkCurrentCart() {
     const currentCartObj = parkedCarts.find((c) => c.id === activeCartId);
-    const currentName = currentCartObj?.name || 'Customer';
 
     if (cart.length === 0) {
       showToast({
@@ -1062,13 +1003,6 @@ export default function App() {
     const emptyCart = parkedCarts.find((c) => c.id !== activeCartId && c.items.length === 0);
     if (emptyCart) {
       handleSwitchCart(emptyCart.id);
-      showToast({
-        id: Date.now().toString(),
-        type: 'INFO',
-        title: 'Cart Held in Queue',
-        message: `${currentName} parked. Switched to ${emptyCart.name}.`,
-        duration: 2500,
-      });
     } else {
       const nextNum = parkedCarts.length + 1;
       const newCartId = `cart-${Date.now()}`;
@@ -1087,14 +1021,6 @@ export default function App() {
       setCart([]);
       setDiscount('0');
       setDiscountType('PERCENT');
-
-      showToast({
-        id: Date.now().toString(),
-        type: 'INFO',
-        title: 'Cart Held in Queue',
-        message: `${currentName} parked. Ready for next customer.`,
-        duration: 2500,
-      });
     }
   }
 
@@ -1114,14 +1040,6 @@ export default function App() {
       setDiscount(nextActive.discount || '0');
       setDiscountType(nextActive.discountType || 'PERCENT');
     }
-
-    showToast({
-      id: Date.now().toString(),
-      type: 'INFO',
-      title: 'Cart Discarded',
-      message: `${cartName} removed from queue.`,
-      duration: 2000,
-    });
   }
 
   function handleRenameParkedCart(cartId: string, newName: string, customerNote?: string) {
@@ -1130,13 +1048,6 @@ export default function App() {
         c.id === cartId ? { ...c, name: newName, customerNote, updatedAt: new Date().toISOString() } : c
       )
     );
-    showToast({
-      id: Date.now().toString(),
-      type: 'SUCCESS',
-      title: 'Tab Renamed',
-      message: `Tab renamed to ${newName}.`,
-      duration: 1500,
-    });
   }
 
   function handleAfterOrderSettled() {
@@ -1937,9 +1848,19 @@ export default function App() {
     });
   }, [products, searchQuery, selectedCategory, cart]);
 
-  const holdOrdersCount = orders.filter(
-    (o) => o.paymentStatus === 'HOLD' || o.paymentStatus === 'PENDING'
-  ).length;
+  const pendingHoldOrders = useMemo(
+    () => orders.filter((o) => o.paymentStatus === 'HOLD' || o.paymentStatus === 'PENDING'),
+    [orders]
+  );
+
+  const holdOrdersCount = pendingHoldOrders.length;
+
+  const lowStockProducts = useMemo(
+    () => products.filter((p) => p.currentStock <= p.lowStockThreshold && p.currentStock >= 0),
+    [products]
+  );
+
+  const actionableNotificationCount = lowStockProducts.length + holdOrdersCount;
 
   const deletedOrders = useMemo(
     () => orders.filter((o) => o.paymentStatus === 'DELETED'),
@@ -1997,7 +1918,7 @@ export default function App() {
             activeOpacity={0.8}
           >
             <BellIcon size={17} color={Colors.textPrimary} strokeWidth={2} />
-            {holdOrdersCount > 0 && <View style={styles.bellDot} />}
+            {actionableNotificationCount > 0 && <View style={styles.bellDot} />}
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -2855,13 +2776,6 @@ export default function App() {
                   onValueChange={(val) => {
                     setSoundAlertsEnabled(val);
                     updateAppSetting('soundAlerts', val);
-                    showToast({
-                      id: Date.now().toString(),
-                      type: 'INFO',
-                      title: val ? 'Soundbox Enabled' : 'Soundbox Muted',
-                      message: val ? 'Voice alerts will announce incoming payments.' : 'Voice announcements disabled.',
-                      duration: 2000,
-                    });
                   }}
                   trackColor={{ false: '#E2E8F0', true: '#111827' }}
                   thumbColor="#FFFFFF"
@@ -2911,13 +2825,6 @@ export default function App() {
                     if (!val && posMode === 'NUMPAD') {
                       setPosMode('CATALOG');
                     }
-                    showToast({
-                      id: Date.now().toString(),
-                      type: 'INFO',
-                      title: val ? 'Quick Numpad Enabled' : 'Quick Numpad Hidden',
-                      message: val ? 'Calculator mode is active in the POS screen.' : 'Calculator mode hidden from POS tab.',
-                      duration: 2000,
-                    });
                   }}
                   trackColor={{ false: '#E2E8F0', true: '#111827' }}
                   thumbColor="#FFFFFF"
@@ -2936,13 +2843,6 @@ export default function App() {
                   onValueChange={(val) => {
                     setBarcodeScannerEnabled(val);
                     updateAppSetting('barcodeScannerEnabled', val);
-                    showToast({
-                      id: Date.now().toString(),
-                      type: 'INFO',
-                      title: val ? 'Scanner Enabled' : 'Scanner Disabled',
-                      message: val ? 'Camera barcode scanner is active in POS.' : 'Camera barcode scanner hidden from POS.',
-                      duration: 2000,
-                    });
                   }}
                   trackColor={{ false: '#E2E8F0', true: '#111827' }}
                   thumbColor="#FFFFFF"
@@ -3124,12 +3024,6 @@ export default function App() {
                   style={styles.profileRefreshBtn}
                   onPress={() => {
                     refreshAllData();
-                    showToast({
-                      id: Date.now().toString(),
-                      type: 'INFO',
-                      title: 'Data Synced',
-                      message: 'Latest catalog & store records fetched from Supabase.',
-                    });
                   }}
                   activeOpacity={0.7}
                 >
@@ -3182,12 +3076,6 @@ export default function App() {
                 style={styles.syncActionBtn}
                 onPress={() => {
                   refreshAllData();
-                  showToast({
-                    id: Date.now().toString(),
-                    type: 'SUCCESS',
-                    title: 'Cache Refreshed',
-                    message: 'Local memory cache flushed & latest store state reloaded.',
-                  });
                 }}
                 activeOpacity={0.8}
               >
@@ -3291,54 +3179,154 @@ export default function App() {
         </TouchableOpacity>
       </View>
 
-      {/* ===================== NOTIFICATIONS & RECENT SYNC MODAL ===================== */}
+      {/* ===================== MEANINGFUL STORE NOTIFICATIONS MODAL ===================== */}
       <Modal visible={notificationModalVisible} animationType="slide" transparent>
         <View style={styles.modalBackdrop}>
-          <View style={styles.notificationCard}>
+          <View style={[styles.notificationCard, { maxHeight: '85%' }]}>
             <View style={styles.dialogHeader}>
               <View style={styles.dialogHeaderLeft}>
-                <BellIcon size={18} color={Colors.gold} />
-                <Text style={styles.dialogTitle}>Activity & Sync Alerts</Text>
+                <BellIcon size={18} color={Colors.black} />
+                <Text style={styles.dialogTitle}>Store Notifications</Text>
+                {actionableNotificationCount > 0 && (
+                  <View style={{ backgroundColor: '#FEE2E2', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 }}>
+                    <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#DC2626' }}>
+                      {actionableNotificationCount} NEW
+                    </Text>
+                  </View>
+                )}
               </View>
               <TouchableOpacity onPress={() => setNotificationModalVisible(false)}>
                 <CloseIcon size={20} color={Colors.muted} />
               </TouchableOpacity>
             </View>
 
-            {/* Socket Status Row */}
-            <View style={styles.socketStatusRow}>
-              <View style={[styles.statusDot, { backgroundColor: socketConnected ? Colors.green : Colors.red }]} />
-              <Text style={styles.socketStatusText}>
-                {socketConnected ? 'Live POS Socket Active (Port 5001)' : 'Reconnecting to Server...'}
-              </Text>
-            </View>
-
-            <Text style={styles.notifSectionTitle}>Recent UPI Notifications ({paymentLogs.length})</Text>
-
             <ScrollView style={styles.notifScroll} showsVerticalScrollIndicator={false}>
-              {paymentLogs.length === 0 ? (
-                <View style={styles.emptyNotifs}>
-                  <Text style={styles.emptyNotifText}>No recent payments received yet.</Text>
-                </View>
-              ) : (
-                paymentLogs.slice(0, 10).map((log) => (
-                  <View key={log.id} style={styles.notifItem}>
-                    <View style={styles.notifItemTop}>
-                      <Text style={styles.notifAmount}>+₹{log.amount.toFixed(2)}</Text>
-                      <View style={[styles.notifTag, log.isMatched ? styles.notifTagOk : styles.notifTagPending]}>
-                        <Text style={[styles.notifTagText, log.isMatched ? styles.textOk : styles.textLow]}>
-                          {log.isMatched ? 'MATCHED' : 'UNMATCHED'}
-                        </Text>
+              {/* Section 1: Low Stock Alerts */}
+              {lowStockProducts.length > 0 && (
+                <View style={{ marginBottom: 16 }}>
+                  <Text style={[styles.notifSectionTitle, { color: '#DC2626', marginBottom: 8 }]}>
+                    ⚠️ Low Stock Items ({lowStockProducts.length})
+                  </Text>
+                  {lowStockProducts.map((p) => {
+                    const isSoldOut = p.currentStock <= 0;
+                    return (
+                      <View
+                        key={p.id}
+                        style={[
+                          styles.notifItem,
+                          {
+                            borderColor: isSoldOut ? '#FECACA' : '#FED7AA',
+                            backgroundColor: isSoldOut ? '#FEF2F2' : '#FFFBEB',
+                          },
+                        ]}
+                      >
+                        <View style={styles.notifItemTop}>
+                          <Text style={[styles.notifAmount, { fontSize: 13.5, color: isSoldOut ? '#B91C1C' : '#C2410C' }]}>
+                            {p.name}
+                          </Text>
+                          <View style={[styles.notifTag, { backgroundColor: isSoldOut ? '#FEE2E2' : '#FFEDD5' }]}>
+                            <Text style={[styles.notifTagText, { color: isSoldOut ? '#B91C1C' : '#9A3412', fontWeight: '800' }]}>
+                              {isSoldOut ? 'OUT OF STOCK' : `${p.currentStock} ${p.unit.toLowerCase()} left`}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                          <Text style={{ fontSize: 11, color: '#64748B' }}>
+                            Category: {p.category} • Min: {p.lowStockThreshold}
+                          </Text>
+                          <TouchableOpacity
+                            onPress={() => {
+                              setNotificationModalVisible(false);
+                              setSelectedProductToRestock(p);
+                              setRestockModalVisible(true);
+                            }}
+                            style={{ backgroundColor: '#111827', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6 }}
+                          >
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#FFFFFF' }}>+ Restock</Text>
+                          </TouchableOpacity>
+                        </View>
                       </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              {/* Section 2: Pending / On-Hold Orders */}
+              {pendingHoldOrders.length > 0 && (
+                <View style={{ marginBottom: 16 }}>
+                  <Text style={[styles.notifSectionTitle, { color: '#D97706', marginBottom: 8 }]}>
+                    ⏸️ Pending & Held Bills ({pendingHoldOrders.length})
+                  </Text>
+                  {pendingHoldOrders.map((ord) => (
+                    <View key={ord.id} style={styles.notifItem}>
+                      <View style={styles.notifItemTop}>
+                        <Text style={styles.notifAmount}>Bill #{ord.orderNumber}</Text>
+                        <View style={[styles.notifTag, { backgroundColor: '#FEF3C7' }]}>
+                          <Text style={[styles.notifTagText, { color: '#B45309' }]}>
+                            {ord.paymentStatus}
+                          </Text>
+                        </View>
+                      </View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.black }}>
+                          ₹{ord.totalAmount.toFixed(2)} • {ord.items.length} items
+                        </Text>
+                        <TouchableOpacity
+                          onPress={() => {
+                            setNotificationModalVisible(false);
+                            handleOpenQrAgain(ord);
+                          }}
+                          style={{ backgroundColor: '#111827', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6 }}
+                        >
+                          <Text style={{ fontSize: 10, fontWeight: '700', color: '#FFFFFF' }}>Open QR</Text>
+                        </TouchableOpacity>
+                      </View>
+                      <Text style={styles.notifTime}>
+                        Held at {new Date(ord.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </Text>
                     </View>
-                    <Text style={styles.notifSender}>
-                      {log.senderName || log.receiverUpi || 'UPI Payment Alert'} • UTR: {log.utr || 'N/A'}
-                    </Text>
-                    <Text style={styles.notifTime}>
-                      {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </Text>
+                  ))}
+                </View>
+              )}
+
+              {/* Section 3: Recent Confirmed Payments */}
+              <View style={{ marginBottom: 8 }}>
+                <Text style={styles.notifSectionTitle}>
+                  💰 Recent Confirmed Payments ({paymentLogs.length})
+                </Text>
+                {paymentLogs.length === 0 ? (
+                  <View style={styles.emptyNotifs}>
+                    <Text style={styles.emptyNotifText}>No recent payments received yet.</Text>
                   </View>
-                ))
+                ) : (
+                  paymentLogs.slice(0, 8).map((log) => (
+                    <View key={log.id} style={styles.notifItem}>
+                      <View style={styles.notifItemTop}>
+                        <Text style={[styles.notifAmount, { color: '#15803D' }]}>+₹{log.amount.toFixed(2)}</Text>
+                        <View style={[styles.notifTag, log.isMatched ? styles.notifTagOk : styles.notifTagPending]}>
+                          <Text style={[styles.notifTagText, log.isMatched ? styles.textOk : styles.textLow]}>
+                            {log.isMatched ? 'VERIFIED' : 'RECEIVED'}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text style={styles.notifSender}>
+                        {log.senderName || log.receiverUpi || 'UPI Payment'} • UTR: {log.utr || 'N/A'}
+                      </Text>
+                      <Text style={styles.notifTime}>
+                        {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </Text>
+                    </View>
+                  ))
+                )}
+              </View>
+
+              {/* All Clear state if no low stock and no pending orders */}
+              {actionableNotificationCount === 0 && (
+                <View style={{ backgroundColor: '#F0FDF4', borderRadius: 12, padding: 12, alignItems: 'center', marginTop: 4, marginBottom: 8 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#166534' }}>
+                    ✨ Stock levels healthy & all bills settled!
+                  </Text>
+                </View>
               )}
             </ScrollView>
 
