@@ -64,6 +64,8 @@ import {
   FileTextIcon,
   MoonIcon,
   SunIcon,
+  GridIcon,
+  ListIcon,
 } from './src/components/Icons';
 import { CustomSpinner } from './src/components/CustomSpinner';
 import { ProductSkeletonGrid } from './src/components/SkeletonLoader';
@@ -298,6 +300,7 @@ export default function App() {
   const [numpadPosEnabled, setNumpadPosEnabled] = useState<boolean>(true);
   const [barcodeScannerEnabled, setBarcodeScannerEnabled] = useState<boolean>(true);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
+  const [catalogLayout, setCatalogLayout] = useState<'grid' | 'list'>('grid');
 
   useEffect(() => {
     async function loadStoredAppSettings() {
@@ -315,6 +318,7 @@ export default function App() {
           if (parsed.numpadPosEnabled !== undefined) setNumpadPosEnabled(parsed.numpadPosEnabled);
           if (parsed.barcodeScannerEnabled !== undefined) setBarcodeScannerEnabled(parsed.barcodeScannerEnabled);
           if (parsed.isDarkMode !== undefined) setIsDarkMode(parsed.isDarkMode);
+          if (parsed.catalogLayout !== undefined) setCatalogLayout(parsed.catalogLayout);
         }
       } catch {}
     }
@@ -328,6 +332,11 @@ export default function App() {
       current[key] = value;
       await AsyncStorage.setItem('@udan_app_settings', JSON.stringify(current));
     } catch {}
+  };
+
+  const updateCatalogLayout = (layout: 'grid' | 'list') => {
+    setCatalogLayout(layout);
+    updateAppSetting('catalogLayout', layout);
   };
 
   // Load persisted parked customer carts on app launch
@@ -2114,60 +2123,103 @@ export default function App() {
                     )}
                   </View>
 
-                  {/* Obsidian Gold Category Filter Carousel */}
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    style={styles.categoryScroll}
-                    contentContainerStyle={styles.categoryContent}
-                  >
-                    {categories.map((cat) => {
-                      const isActive = selectedCategory === cat;
-                      const catCount =
-                        cat === 'All'
-                          ? products.length
-                          : products.filter((p) => p.category === cat).length;
-                      return (
-                        <TouchableOpacity
-                          key={cat}
-                          style={[
-                            styles.categoryPill,
-                            isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' },
-                            isActive && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : styles.categoryPillActive),
-                          ]}
-                          onPress={() => setSelectedCategory(cat)}
-                          activeOpacity={0.8}
-                        >
-                          <Text
+                  {/* Category Filter Carousel with View Switcher (Squares vs List) */}
+                  <View style={styles.categoryRowWithToggle}>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={[styles.categoryScroll, { flex: 1 }]}
+                      contentContainerStyle={styles.categoryContent}
+                    >
+                      {categories.map((cat) => {
+                        const isActive = selectedCategory === cat;
+                        const catCount =
+                          cat === 'All'
+                            ? products.length
+                            : products.filter((p) => p.category === cat).length;
+                        return (
+                          <TouchableOpacity
+                            key={cat}
                             style={[
-                              styles.categoryPillText,
-                              isDarkMode && { color: '#FFFFFF' },
-                              isActive && (isDarkMode ? { color: '#0F1115' } : styles.categoryPillTextActive),
+                              styles.categoryPill,
+                              isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' },
+                              isActive && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : styles.categoryPillActive),
                             ]}
-                          >
-                            {cat}
-                          </Text>
-                          <View
-                            style={[
-                              styles.categoryBadge,
-                              isDarkMode && { backgroundColor: '#20232B' },
-                              isActive && (isDarkMode ? { backgroundColor: '#F1F3F5' } : styles.categoryBadgeActive),
-                            ]}
+                            onPress={() => setSelectedCategory(cat)}
+                            activeOpacity={0.8}
                           >
                             <Text
                               style={[
-                                styles.categoryBadgeText,
-                                isDarkMode && { color: '#94A3B8' },
-                                isActive && (isDarkMode ? { color: '#0F1115' } : styles.categoryBadgeTextActive),
+                                styles.categoryPillText,
+                                isDarkMode && { color: '#FFFFFF' },
+                                isActive && (isDarkMode ? { color: '#0F1115' } : styles.categoryPillTextActive),
                               ]}
                             >
-                              {catCount}
+                              {cat}
                             </Text>
-                          </View>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
+                            <View
+                              style={[
+                                styles.categoryBadge,
+                                isDarkMode && { backgroundColor: '#20232B' },
+                                isActive && (isDarkMode ? { backgroundColor: '#F1F3F5' } : styles.categoryBadgeActive),
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.categoryBadgeText,
+                                  isDarkMode && { color: '#94A3B8' },
+                                  isActive && (isDarkMode ? { color: '#0F1115' } : styles.categoryBadgeTextActive),
+                                ]}
+                              >
+                                {catCount}
+                              </Text>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+
+                    {/* View Switcher: Grid (Squares) vs List */}
+                    <View style={[styles.viewTogglePill, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' }]}>
+                      <TouchableOpacity
+                        style={[
+                          styles.viewToggleBtn,
+                          catalogLayout === 'grid' && (isDarkMode ? styles.viewToggleBtnActiveDark : styles.viewToggleBtnActive),
+                        ]}
+                        onPress={() => updateCatalogLayout('grid')}
+                        activeOpacity={0.8}
+                      >
+                        <GridIcon
+                          size={13}
+                          color={
+                            catalogLayout === 'grid'
+                              ? (isDarkMode ? '#0F1115' : '#0F172A')
+                              : (isDarkMode ? '#64748B' : '#94A3B8')
+                          }
+                          strokeWidth={catalogLayout === 'grid' ? 2.6 : 2}
+                        />
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={[
+                          styles.viewToggleBtn,
+                          catalogLayout === 'list' && (isDarkMode ? styles.viewToggleBtnActiveDark : styles.viewToggleBtnActive),
+                        ]}
+                        onPress={() => updateCatalogLayout('list')}
+                        activeOpacity={0.8}
+                      >
+                        <ListIcon
+                          size={13}
+                          color={
+                            catalogLayout === 'list'
+                              ? (isDarkMode ? '#0F1115' : '#0F172A')
+                              : (isDarkMode ? '#64748B' : '#94A3B8')
+                          }
+                          strokeWidth={catalogLayout === 'list' ? 2.6 : 2}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
                 </View>
 
                 {/* Product Grid Area */}
@@ -2176,18 +2228,22 @@ export default function App() {
                 ) : (
                   <FlatList
                     ref={posFlatListRef}
+                    key={catalogLayout === 'grid' ? 'pos-grid-2' : 'pos-list-1'}
                     data={filteredProducts}
                     keyExtractor={(item) => item.id}
-                    numColumns={2}
+                    numColumns={catalogLayout === 'grid' ? 2 : 1}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
-                    contentContainerStyle={styles.productGridContent}
-                    columnWrapperStyle={filteredProducts.length > 0 ? styles.gridRowWrapper : undefined}
+                    contentContainerStyle={[
+                      styles.productGridContent,
+                      catalogLayout === 'list' && { paddingHorizontal: 14, gap: 10 },
+                    ]}
+                    columnWrapperStyle={catalogLayout === 'grid' && filteredProducts.length > 0 ? styles.gridRowWrapper : undefined}
                     renderItem={({ item }) => {
                       const cartItem = cart.find((c) => c.product.id === item.id);
                       const qty = cartItem ? cartItem.quantity : 0;
                       return (
-                        <View style={styles.gridItemContainer}>
+                        <View style={catalogLayout === 'grid' ? styles.gridItemContainer : styles.listItemContainer}>
                           <ProductCard
                             product={item}
                             quantityInCart={qty}
@@ -2195,6 +2251,7 @@ export default function App() {
                             onRemoveFromCart={removeFromCart}
                             onUpdateQuantity={updateCartQuantity}
                             isDarkMode={isDarkMode}
+                            viewMode={catalogLayout}
                           />
                         </View>
                       );
@@ -2953,6 +3010,51 @@ export default function App() {
                   trackColor={{ false: '#E2E8F0', true: '#10B981' }}
                   thumbColor="#FFFFFF"
                 />
+              </View>
+
+              <View style={[{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Catalog Layout View</Text>
+                <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
+                  Display products as 2-column square cards or compact list rows
+                </Text>
+                <View style={styles.paperWidthRow}>
+                  <TouchableOpacity
+                    style={[
+                      styles.paperWidthPill,
+                      isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' },
+                      catalogLayout === 'grid' && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : styles.paperWidthPillActive),
+                    ]}
+                    onPress={() => updateCatalogLayout('grid')}
+                    activeOpacity={0.8}
+                  >
+                    <GridIcon size={12} color={catalogLayout === 'grid' ? (isDarkMode ? '#0F1115' : '#0F172A') : (isDarkMode ? '#94A3B8' : '#64748B')} />
+                    <Text style={[
+                      styles.paperWidthPillText,
+                      isDarkMode && { color: '#94A3B8' },
+                      catalogLayout === 'grid' && (isDarkMode ? { color: '#0F1115' } : styles.paperWidthPillTextActive),
+                    ]}>
+                      Squares
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.paperWidthPill,
+                      isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' },
+                      catalogLayout === 'list' && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : styles.paperWidthPillActive),
+                    ]}
+                    onPress={() => updateCatalogLayout('list')}
+                    activeOpacity={0.8}
+                  >
+                    <ListIcon size={12} color={catalogLayout === 'list' ? (isDarkMode ? '#0F1115' : '#0F172A') : (isDarkMode ? '#94A3B8' : '#64748B')} />
+                    <Text style={[
+                      styles.paperWidthPillText,
+                      isDarkMode && { color: '#94A3B8' },
+                      catalogLayout === 'list' && (isDarkMode ? { color: '#0F1115' } : styles.paperWidthPillTextActive),
+                    ]}>
+                      List
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
 
               <View style={[styles.settingToggleRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
@@ -4741,7 +4843,42 @@ const styles = StyleSheet.create({
     borderColor: '#DCFCE7',
   },
   categoryScroll: {
-    marginTop: 10,
+    marginTop: 4,
+  },
+  categoryRowWithToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  viewTogglePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F3F5',
+    borderRadius: 12,
+    padding: 3,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginLeft: 8,
+    gap: 2,
+    height: 34,
+  },
+  viewToggleBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  viewToggleBtnActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.12,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  viewToggleBtnActiveDark: {
+    backgroundColor: '#FFFFFF',
   },
   categoryContent: {
     gap: 8,
@@ -4798,6 +4935,10 @@ const styles = StyleSheet.create({
   },
   gridItemContainer: {
     width: '48.5%',
+  },
+  listItemContainer: {
+    width: '100%',
+    marginBottom: 8,
   },
   profileContainer: {
     flex: 1,

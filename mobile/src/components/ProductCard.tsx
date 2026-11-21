@@ -12,6 +12,7 @@ interface ProductCardProps {
   onUpdateQuantity?: (product: Product, quantity: number) => void;
   onOpenManualQuantity?: (product: Product) => void;
   isDarkMode?: boolean;
+  viewMode?: 'grid' | 'list';
 }
 
 export function ProductCard({
@@ -21,6 +22,7 @@ export function ProductCard({
   onRemoveFromCart,
   onUpdateQuantity,
   isDarkMode = false,
+  viewMode = 'grid',
 }: ProductCardProps) {
   const [localText, setLocalText] = useState<string | null>(null);
 
@@ -44,6 +46,130 @@ export function ProductCard({
   // Stock percentage for progress bar using maximum recorded baseline
   const baselineStock = Math.max(product.maxStock || 0, product.currentStock, 1);
   const stockPercent = Math.min(100, Math.max(isOut ? 0 : 4, Math.round((availableStock / baselineStock) * 100)));
+
+  if (viewMode === 'list') {
+    return (
+      <View
+        style={[
+          styles.listCard,
+          inCart && styles.listCardInCart,
+          isOut && styles.cardOut,
+          isDarkMode && {
+            backgroundColor: '#16181F',
+            borderColor: inCart ? '#FFFFFF' : '#2A2E39',
+          },
+        ]}
+      >
+        {/* Monogram squircle avatar */}
+        <View style={[styles.listMonogramBox, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
+          <Text style={[styles.listMonogramText, isDarkMode && { color: '#FFFFFF' }]}>{monogram}</Text>
+        </View>
+
+        {/* Center: Title + SKU + Category + Stock status pill */}
+        <View style={styles.listInfoArea}>
+          <Text style={[styles.listProductName, isDarkMode && { color: '#FFFFFF' }]} numberOfLines={1}>
+            {product.name}
+          </Text>
+          <View style={styles.listMetaRow}>
+            <Text style={[styles.listSkuText, isDarkMode && { color: '#94A3B8' }]} numberOfLines={1}>
+              {product.sku || 'SKU-001'} • {product.category || 'General'}
+            </Text>
+            <View
+              style={[
+                styles.stockPill,
+                styles.listStockPill,
+                isOut ? styles.pillOut : isLow ? styles.pillLow : styles.pillOk,
+                isDarkMode && (
+                  isOut ? { backgroundColor: 'rgba(239, 68, 68, 0.2)' }
+                  : isLow ? { backgroundColor: 'rgba(245, 158, 11, 0.2)' }
+                  : { backgroundColor: 'rgba(16, 185, 129, 0.2)' }
+                ),
+              ]}
+            >
+              <Text
+                style={[
+                  styles.stockPillText,
+                  isOut ? styles.textOut : isLow ? styles.textLow : styles.textOk,
+                  isDarkMode && (
+                    isOut ? { color: '#F87171' }
+                    : isLow ? { color: '#FBBF24' }
+                    : { color: '#34D399' }
+                  ),
+                ]}
+              >
+                {isOut ? 'Out' : `${availableStock} left`}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Right: Price & Stepper / Add */}
+        <View style={styles.listRightCol}>
+          <View style={styles.listPriceGroup}>
+            <Text style={[styles.listPriceAmount, isDarkMode && { color: '#FFFFFF' }]}>
+              ₹{product.sellingPrice.toFixed(0)}
+            </Text>
+            {product.taxRate > 0 ? (
+              <Text style={[styles.taxText, isDarkMode && { color: '#94A3B8' }]}>+{product.taxRate}% GST</Text>
+            ) : null}
+          </View>
+
+          {isOut ? (
+            <View style={[styles.soldOutBadge, isDarkMode && { backgroundColor: '#20232B' }]}>
+              <Text style={[styles.soldOutText, isDarkMode && { color: '#94A3B8' }]}>Out</Text>
+            </View>
+          ) : inCart ? (
+            <View style={[styles.activeStepper, isDarkMode && { backgroundColor: '#20232B', borderColor: '#FFFFFF' }]}>
+              <TouchableOpacity
+                style={styles.stepBtn}
+                onPress={() => onRemoveFromCart(product.id)}
+              >
+                <MinusIcon size={12} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+              </TouchableOpacity>
+
+              <TextInput
+                style={[styles.stepQtyInput, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544', color: '#FFFFFF' }]}
+                keyboardType="numeric"
+                value={localText !== null ? localText : String(quantityInCart)}
+                onChangeText={(text) => {
+                  setLocalText(text);
+                  const parsed = parseInt(text.replace(/[^0-9]/g, ''), 10);
+                  if (!isNaN(parsed) && onUpdateQuantity) {
+                    onUpdateQuantity(product, parsed);
+                  }
+                }}
+                onBlur={() => {
+                  if (localText !== null) {
+                    const parsed = parseInt(localText.replace(/[^0-9]/g, ''), 10);
+                    if (isNaN(parsed) || parsed <= 0) {
+                      onRemoveFromCart(product.id);
+                    }
+                    setLocalText(null);
+                  }
+                }}
+                selectTextOnFocus
+              />
+
+              <TouchableOpacity
+                style={styles.stepBtn}
+                onPress={() => onAddToCart(product)}
+              >
+                <PlusIcon size={12} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={[styles.addBtn, isDarkMode && { backgroundColor: '#FFFFFF', shadowColor: '#FFFFFF' }]}
+              onPress={() => onAddToCart(product)}
+              activeOpacity={0.8}
+            >
+              <PlusIcon size={14} color={isDarkMode ? '#0F1115' : '#FFFFFF'} strokeWidth={2.8} />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View
@@ -390,5 +516,90 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: 0,
     paddingHorizontal: 4,
+  },
+
+  // List view specific styles
+  listCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: '#ECEFF2',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 4,
+    elevation: 1,
+    width: '100%',
+    minHeight: 64,
+  },
+  listCardInCart: {
+    borderWidth: 1.5,
+    borderColor: Colors.black,
+    backgroundColor: '#FAFAFB',
+  },
+  listMonogramBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#F1F3F5',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  listMonogramText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: Colors.black,
+    letterSpacing: 0.5,
+  },
+  listInfoArea: {
+    flex: 1,
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  listProductName: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: Colors.black,
+    letterSpacing: -0.2,
+    lineHeight: 17,
+    marginBottom: 2,
+  },
+  listMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  listSkuText: {
+    fontSize: 10.5,
+    color: Colors.muted,
+    fontWeight: '500',
+    maxWidth: 120,
+  },
+  listStockPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 6,
+  },
+  listRightCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  listPriceGroup: {
+    alignItems: 'flex-end',
+    minWidth: 46,
+  },
+  listPriceAmount: {
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: Colors.black,
+    letterSpacing: -0.3,
   },
 });

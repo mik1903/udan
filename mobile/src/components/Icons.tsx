@@ -350,6 +350,19 @@ export function GridIcon({ size = 20, color = '#111827', strokeWidth = 2 }: Icon
   );
 }
 
+export function ListIcon({ size = 20, color = '#111827', strokeWidth = 2 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <Line x1="8" y1="6" x2="21" y2="6" />
+      <Line x1="8" y1="12" x2="21" y2="12" />
+      <Line x1="8" y1="18" x2="21" y2="18" />
+      <Line x1="3" y1="6" x2="3.01" y2="6" strokeWidth={strokeWidth + 1} />
+      <Line x1="3" y1="12" x2="3.01" y2="12" strokeWidth={strokeWidth + 1} />
+      <Line x1="3" y1="18" x2="3.01" y2="18" strokeWidth={strokeWidth + 1} />
+    </Svg>
+  );
+}
+
 export function UndoIcon({ size = 16, color = '#FFFFFF', strokeWidth = 2 }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
