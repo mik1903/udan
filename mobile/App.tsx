@@ -61,6 +61,7 @@ import {
   WhatsAppIcon,
   BluetoothIcon,
   BarcodeIcon,
+  FileTextIcon,
 } from './src/components/Icons';
 import { CustomSpinner } from './src/components/CustomSpinner';
 import { ProductSkeletonGrid } from './src/components/SkeletonLoader';
@@ -76,6 +77,7 @@ import { DynamicQrSheet } from './src/components/DynamicQrSheet';
 import { HoldOrdersView } from './src/components/HoldOrdersView';
 import { AnalyzerView } from './src/components/AnalyzerView';
 import { InventoryView } from './src/components/InventoryView';
+import { InvoicesView } from './src/components/InvoicesView';
 import { UpiManagementView } from './src/components/UpiManagementView';
 import { SimulatorView } from './src/components/SimulatorView';
 import { AuthScreen } from './src/components/AuthScreen';
@@ -115,8 +117,8 @@ async function saveMaxStockMap(map: Record<string, number>) {
 }
 
 export default function App() {
-  // Navigation: HOME | POS | REPORTS | PROFILE | SETTINGS
-  const [activeTab, setActiveTab] = useState<'HOME' | 'POS' | 'REPORTS' | 'PROFILE' | 'SETTINGS'>('HOME');
+  // Navigation: HOME | INVOICES | POS | REPORTS | PROFILE | SETTINGS
+  const [activeTab, setActiveTab] = useState<'HOME' | 'INVOICES' | 'POS' | 'REPORTS' | 'PROFILE' | 'SETTINGS'>('HOME');
 
   // Auth & Org State
   const [isCheckingSession, setIsCheckingSession] = useState<boolean>(true);
@@ -1950,6 +1952,24 @@ export default function App() {
           />
         )}
 
+        {/* ===================== TAB: INVOICES (Store Invoices & Billing Records) ===================== */}
+        {activeTab === 'INVOICES' && (
+          <InvoicesView
+            orders={orders}
+            organization={organization}
+            onOpenWhatsAppInvoice={(order) => {
+              setWhatsAppOrder(order);
+              setWhatsAppModalVisible(true);
+            }}
+            onOpenThermalPrint={(order) => {
+              setThermalReceiptOrder(order);
+              setThermalReceiptModalVisible(true);
+            }}
+            onRefresh={handleUserPullToRefresh}
+            isRefreshing={isRefreshing}
+          />
+        )}
+
         {/* ===================== TAB 2: ITEMS / POS BILLING TERMINAL ===================== */}
         {activeTab === 'POS' && (
           <View style={styles.posContainer}>
@@ -3090,7 +3110,23 @@ export default function App() {
           </Text>
         </TouchableOpacity>
 
-        {/* 2. Bill */}
+        {/* 2. Invoices (Between Home and Bill) */}
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => setActiveTab('INVOICES')}
+          activeOpacity={0.75}
+        >
+          <FileTextIcon
+            size={22}
+            color={activeTab === 'INVOICES' ? Colors.black : Colors.muted}
+            strokeWidth={activeTab === 'INVOICES' ? 2.5 : 1.8}
+          />
+          <Text style={[styles.navLabel, activeTab === 'INVOICES' && styles.navLabelActive]}>
+            Invoices
+          </Text>
+        </TouchableOpacity>
+
+        {/* 3. Bill (In Center) */}
         <TouchableOpacity
           style={styles.navItem}
           onPress={() => setActiveTab('POS')}
