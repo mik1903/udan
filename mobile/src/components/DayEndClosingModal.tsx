@@ -193,7 +193,7 @@ export function DayEndClosingModal({
         <View style={styles.headerBar}>
           <View style={styles.headerLeft}>
             <View style={styles.headerIconCircle}>
-              <ReceiptIcon size={20} color="#F8FAFC" />
+              <ReceiptIcon size={20} color="#0F172A" />
             </View>
             <View>
               <Text style={styles.headerTitle}>DAY-END CLOSING HISAB</Text>
@@ -203,7 +203,7 @@ export function DayEndClosingModal({
             </View>
           </View>
           <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
-            <CloseIcon size={20} color="#94A3B8" />
+            <CloseIcon size={20} color="#0F172A" />
           </TouchableOpacity>
         </View>
 
@@ -368,10 +368,10 @@ export function DayEndClosingModal({
 
               <View style={styles.kpiCard}>
                 <View style={styles.kpiHeaderRow}>
-                  <QrCodeIcon size={16} color="#38BDF8" />
+                  <QrCodeIcon size={16} color="#2563EB" />
                   <Text style={styles.kpiLabel}>UPI IN BANK</Text>
                 </View>
-                <Text style={[styles.kpiValue, { color: '#38BDF8' }]}>
+                <Text style={[styles.kpiValue, { color: '#0F172A' }]}>
                   ₹{report.upiSales.toFixed(2)}
                 </Text>
                 <Text style={styles.kpiSub}>Direct account credits</Text>
@@ -379,7 +379,7 @@ export function DayEndClosingModal({
 
               <View style={styles.kpiCard}>
                 <View style={styles.kpiHeaderRow}>
-                  <ReceiptIcon size={16} color="#A78BFA" />
+                  <ReceiptIcon size={16} color="#6366F1" />
                   <Text style={styles.kpiLabel}>GROSS SALES</Text>
                 </View>
                 <Text style={styles.kpiValue}>₹{report.totalRevenue.toFixed(2)}</Text>
@@ -600,12 +600,12 @@ export function DayEndClosingModal({
               disabled={isSaving}
             >
               {isSaving ? (
-                <ActivityIndicator size="small" color="#000000" />
+                <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <>
-                  <LockIcon size={18} color="#000000" strokeWidth={2.5} />
+                  <LockIcon size={18} color="#FFFFFF" strokeWidth={2.5} />
                   <Text style={styles.lockRegisterText}>Confirm & Lock Register for Today</Text>
-                  <ArrowRightIcon size={16} color="#000000" strokeWidth={2.5} />
+                  <ArrowRightIcon size={16} color="#FFFFFF" strokeWidth={2.5} />
                 </>
               )}
             </TouchableOpacity>
@@ -619,7 +619,7 @@ export function DayEndClosingModal({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0B0D13',
+    backgroundColor: '#F8F9FA',
   },
   headerBar: {
     flexDirection: 'row',
@@ -628,8 +628,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
-    backgroundColor: '#0F172A',
+    borderBottomColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
   },
   headerLeft: {
     flexDirection: 'row',
@@ -640,39 +640,39 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: '#F1F3F5',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 14,
     fontWeight: '900',
-    color: '#F8FAFC',
+    color: '#111827',
     letterSpacing: 0.6,
   },
   headerSubtitle: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#6B7280',
     marginTop: 1,
   },
   closeBtn: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F1F3F5',
     alignItems: 'center',
     justifyContent: 'center',
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#0F172A',
-    padding: 6,
+    backgroundColor: '#F1F3F5',
+    padding: 4,
     marginHorizontal: 14,
-    marginTop: 10,
+    marginTop: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#1E293B',
-    gap: 6,
+    borderColor: '#E5E7EB',
+    gap: 4,
   },
   tabBtn: {
     flex: 1,
@@ -684,15 +684,20 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tabBtnActive: {
-    backgroundColor: '#334155',
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 2,
   },
   tabBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#94A3B8',
+    color: '#6B7280',
   },
   tabBtnTextActive: {
-    color: '#F8FAFC',
+    color: '#111827',
   },
   contentScroll: {
     flex: 1,
@@ -709,11 +714,16 @@ const styles = StyleSheet.create({
   },
   kpiCard: {
     width: (Dimensions.get('window').width - 38) / 2,
-    backgroundColor: '#1E293B',
-    borderRadius: 12,
-    padding: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 14,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E5E7EB',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 3,
+    elevation: 1,
   },
   kpiHeaderRow: {
     flexDirection: 'row',
@@ -724,44 +734,49 @@ const styles = StyleSheet.create({
   kpiLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#94A3B8',
+    color: '#6B7280',
     letterSpacing: 0.5,
   },
   kpiValue: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#F8FAFC',
+    color: '#111827',
     marginVertical: 2,
   },
   kpiSub: {
     fontSize: 10,
-    color: '#64748B',
+    color: '#9CA3AF',
   },
   cancelledBanner: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    borderRadius: 10,
+    backgroundColor: '#FEF2F2',
+    borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.25)',
+    borderColor: '#FEE2E2',
     marginBottom: 12,
   },
   cancelledTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#EF4444',
+    color: '#DC2626',
   },
   cancelledSub: {
     fontSize: 11,
-    color: '#FCA5A5',
+    color: '#991B1B',
     marginTop: 2,
   },
   sectionCard: {
-    backgroundColor: '#1E293B',
-    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E5E7EB',
     marginBottom: 12,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 3,
+    elevation: 1,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -772,39 +787,43 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#111827',
   },
   sectionSubtitle: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#6B7280',
     marginBottom: 12,
   },
   varianceBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
+    borderWidth: 1,
   },
   varianceBalanced: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
   },
   varianceSurplus: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
   },
   varianceShortage: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECDD3',
   },
   varianceText: {
     fontSize: 11,
     fontWeight: '800',
   },
   varianceTextBalanced: {
-    color: '#10B981',
+    color: '#065F46',
   },
   varianceTextSurplus: {
-    color: '#10B981',
+    color: '#065F46',
   },
   varianceTextShortage: {
-    color: '#EF4444',
+    color: '#DC2626',
   },
   tallyInputsRow: {
     flexDirection: 'row',
@@ -813,40 +832,48 @@ const styles = StyleSheet.create({
   inputFieldLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#CBD5E1',
+    color: '#374151',
     marginBottom: 4,
   },
   inputFieldHint: {
     fontSize: 10,
-    color: '#64748B',
+    color: '#9CA3AF',
     marginTop: 2,
   },
   tallyInput: {
-    backgroundColor: '#0F172A',
-    color: '#F8FAFC',
+    backgroundColor: '#F8FAFC',
+    color: '#111827',
     fontSize: 14,
     fontWeight: '700',
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
   },
   tallyInputCounted: {
     borderColor: '#10B981',
+    backgroundColor: '#ECFDF5',
+    color: '#065F46',
   },
   productRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: '#F1F5F9',
   },
   productRank: {
     width: 24,
+    height: 24,
+    borderRadius: 6,
+    backgroundColor: '#F1F3F5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
   },
   rankNum: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
     color: '#10B981',
   },
@@ -856,32 +883,32 @@ const styles = StyleSheet.create({
   productName: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#111827',
   },
   productQty: {
     fontSize: 10,
-    color: '#94A3B8',
+    color: '#6B7280',
     marginTop: 1,
   },
   productRevenue: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#10B981',
+    color: '#111827',
   },
   noProductsText: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#9CA3AF',
     fontStyle: 'italic',
     paddingVertical: 8,
   },
   notesInput: {
-    backgroundColor: '#0F172A',
-    color: '#F8FAFC',
+    backgroundColor: '#F8FAFC',
+    color: '#111827',
     fontSize: 12,
     borderRadius: 8,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     textAlignVertical: 'top',
   },
   ownerPhoneRow: {
@@ -890,23 +917,23 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   ownerPhoneInput: {
-    backgroundColor: '#0F172A',
-    color: '#F8FAFC',
+    backgroundColor: '#F8FAFC',
+    color: '#111827',
     fontSize: 13,
     fontWeight: '600',
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
   },
   paperWidthPills: {
     flexDirection: 'row',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F1F3F5',
     borderRadius: 8,
     padding: 3,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
   },
   widthPill: {
     paddingHorizontal: 10,
@@ -914,15 +941,19 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   widthPillActive: {
-    backgroundColor: '#334155',
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 1,
   },
   widthPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#94A3B8',
+    color: '#6B7280',
   },
   widthPillTextActive: {
-    color: '#F8FAFC',
+    color: '#111827',
   },
   actionsContainer: {
     flexDirection: 'row',
@@ -944,23 +975,28 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   waBtn: {
-    backgroundColor: '#25D366',
+    backgroundColor: '#10B981',
   },
   pdfBtn: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#0F1115',
   },
   printBtn: {
-    backgroundColor: '#475569',
+    backgroundColor: '#374151',
   },
   lockRegisterBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#10B981',
+    backgroundColor: '#0F1115',
     paddingVertical: 14,
     borderRadius: 12,
     marginTop: 4,
+    shadowColor: '#0F1115',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 3,
   },
   lockRegisterText: {
     fontSize: 14,
@@ -968,12 +1004,17 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   historyCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E5E7EB',
     marginBottom: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 3,
+    elevation: 1,
   },
   historyCardTop: {
     flexDirection: 'row',
@@ -984,44 +1025,44 @@ const styles = StyleSheet.create({
   historyDate: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#111827',
   },
   historyTime: {
     fontSize: 10,
-    color: '#94A3B8',
+    color: '#6B7280',
     marginTop: 1,
   },
   historyRevenuePill: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: '#ECFDF5',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
+    borderColor: '#A7F3D0',
   },
   historyRevenueText: {
     fontSize: 13,
     fontWeight: '900',
-    color: '#10B981',
+    color: '#065F46',
   },
   historyCardBreakdown: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#334155',
+    borderTopColor: '#F1F5F9',
   },
   historyBreakdownItem: {
     fontSize: 11,
-    color: '#CBD5E1',
+    color: '#4B5563',
     fontWeight: '600',
   },
   historyDetailCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E5E7EB',
   },
   backToHistoryBtn: {
     marginBottom: 12,
@@ -1029,44 +1070,46 @@ const styles = StyleSheet.create({
   backToHistoryText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#38BDF8',
+    color: '#2563EB',
   },
   lockedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: '#ECFDF5',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
     alignSelf: 'flex-start',
     marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
   },
   lockedText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#10B981',
+    color: '#065F46',
   },
   emptyHistoryCard: {
     alignItems: 'center',
     justifyContent: 'center',
     padding: 32,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E5E7EB',
     marginTop: 20,
   },
   emptyHistoryTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#111827',
     marginTop: 12,
     marginBottom: 6,
   },
   emptyHistoryDesc: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#6B7280',
     textAlign: 'center',
     lineHeight: 18,
   },

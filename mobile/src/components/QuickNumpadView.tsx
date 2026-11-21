@@ -120,7 +120,7 @@ export function QuickNumpadView({
         <View style={styles.displayTopRow}>
           <View style={styles.badgeRow}>
             <View style={styles.quickBadge}>
-              <ZapIcon size={12} color="#D97706" />
+              <ZapIcon size={12} color="#10B981" />
               <Text style={styles.quickBadgeText}>QUICK BILL / NUMPAD</Text>
             </View>
           </View>
@@ -308,17 +308,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(217, 119, 6, 0.2)',
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(217, 119, 6, 0.4)',
+    borderColor: 'rgba(16, 185, 129, 0.3)',
   },
   quickBadgeText: {
     fontSize: 9.5,
     fontWeight: '800',
-    color: '#FBBF24',
+    color: '#10B981',
     letterSpacing: 0.5,
   },
   expressionText: {
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
   currencySymbol: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#EBC02D',
+    color: '#10B981',
     marginRight: 5,
   },
   amountNumber: {
@@ -480,7 +480,7 @@ const styles = StyleSheet.create({
   },
   cashActionBtn: {
     flex: 1,
-    backgroundColor: '#059669',
+    backgroundColor: '#10B981',
     borderRadius: 12,
     paddingVertical: 9,
     paddingHorizontal: 10,
@@ -488,7 +488,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    shadowColor: '#059669',
+    shadowColor: '#10B981',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 4,
@@ -497,12 +497,12 @@ const styles = StyleSheet.create({
   cashBtnLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: 'rgba(255, 255, 255, 0.85)',
+    color: 'rgba(255, 255, 255, 0.95)',
     letterSpacing: 0.5,
   },
   upiActionBtn: {
     flex: 1.2,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0F1115',
     borderRadius: 12,
     paddingVertical: 9,
     paddingHorizontal: 10,
@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   upiBtnLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#FBBF24',
+    color: 'rgba(255, 255, 255, 0.95)',
     letterSpacing: 0.5,
   },
   actionBtnAmount: {

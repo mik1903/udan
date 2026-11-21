@@ -2010,7 +2010,7 @@ export default function App() {
                     onPress={() => setPosMode('NUMPAD')}
                     activeOpacity={0.8}
                   >
-                    <ZapIcon size={13} color={posMode === 'NUMPAD' ? '#D97706' : '#64748B'} strokeWidth={2.2} />
+                    <ZapIcon size={13} color={posMode === 'NUMPAD' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
                     <Text
                       style={[styles.posModeText, posMode === 'NUMPAD' && styles.posModeTextActive]}
                       numberOfLines={1}
@@ -4553,9 +4553,9 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   posModeBtnScanner: {
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.25)',
+    borderColor: '#E2E8F0',
   },
   posModeText: {
     fontSize: 11.5,
