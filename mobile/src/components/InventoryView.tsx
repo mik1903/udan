@@ -100,22 +100,9 @@ export function InventoryView({
         }
         ListHeaderComponent={
           <View style={styles.headerComponentContainer}>
-            {/* Screen Title & Quick Refresh Button */}
+            {/* Screen Title */}
             <View style={styles.titleRow}>
               <Text style={styles.screenTitle}>Inventory</Text>
-              {onRefresh && (
-                <TouchableOpacity
-                  style={styles.refreshPill}
-                  onPress={onRefresh}
-                  disabled={refreshing}
-                  activeOpacity={0.7}
-                >
-                  <RefreshIcon size={14} color="#374151" strokeWidth={2.2} />
-                  <Text style={styles.refreshPillText}>
-                    {refreshing ? 'Syncing...' : 'Refresh'}
-                  </Text>
-                </TouchableOpacity>
-              )}
             </View>
 
             {/* Segmented Filter Pills */}

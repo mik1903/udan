@@ -1905,15 +1905,6 @@ export default function App() {
         <View style={styles.headerRightActions}>
           <TouchableOpacity
             style={styles.bellBtn}
-            onPress={handleUserPullToRefresh}
-            disabled={isRefreshing}
-            activeOpacity={0.8}
-          >
-            <RefreshIcon size={16} color={Colors.textPrimary} strokeWidth={2.2} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.bellBtn}
             onPress={() => setNotificationModalVisible(true)}
             activeOpacity={0.8}
           >
@@ -2180,6 +2171,8 @@ export default function App() {
             orders={orders}
             products={products}
             paymentLogs={paymentLogs}
+            refreshing={isRefreshing}
+            onRefresh={handleUserPullToRefresh}
             onManualVerify={async (orderId, orderNum) => {
               await SupabaseData.manualVerifyPayment(orderId);
               showToast({

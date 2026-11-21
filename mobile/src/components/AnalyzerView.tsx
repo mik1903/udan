@@ -7,6 +7,7 @@ import {
   StyleSheet,
   FlatList,
   Alert,
+  RefreshControl,
 } from 'react-native';
 import Svg, { Path, Line, Circle, Polyline, Rect, G } from 'react-native-svg';
 import { Colors } from '../theme/colors';
@@ -148,6 +149,8 @@ interface AnalyzerViewProps {
   orders: Order[];
   products: Product[];
   paymentLogs: PaymentLog[];
+  refreshing?: boolean;
+  onRefresh?: () => Promise<void> | void;
   onManualVerify: (orderId: string, orderNumber: string) => void;
   onCancelOrder: (orderId: string) => void;
   onOpenQrAgain: (order: Order) => void;
@@ -165,6 +168,8 @@ export function AnalyzerView({
   orders,
   products,
   paymentLogs,
+  refreshing = false,
+  onRefresh,
   onManualVerify,
   onCancelOrder,
   onOpenQrAgain,
@@ -669,6 +674,16 @@ export function AnalyzerView({
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={Boolean(refreshing)}
+              onRefresh={onRefresh}
+              tintColor={Colors.black}
+              colors={[Colors.black]}
+            />
+          ) : undefined
+        }
       >
         {/* ════════════════════ OVERVIEW ════════════════════ */}
         {activeSection === 'overview' && (
@@ -682,13 +697,13 @@ export function AnalyzerView({
               >
                 <View style={styles.zReportBannerLeft}>
                   <View style={styles.zReportBannerIcon}>
-                    <ReceiptIcon size={20} color="#EBC02D" />
+                    <ReceiptIcon size={20} color={Colors.black} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       <Text style={styles.zReportBannerTitle}>Day-End Closing Hisab (Z-Report)</Text>
                       <View style={styles.eodBadge}>
-                        <Text style={styles.eodBadgeText}>10 PM TILL</Text>
+                        <Text style={styles.eodBadgeText}>DAILY HISAB</Text>
                       </View>
                     </View>
                     <Text style={styles.zReportBannerSub}>
@@ -698,7 +713,7 @@ export function AnalyzerView({
                 </View>
                 <View style={styles.zReportBannerBtn}>
                   <Text style={styles.zReportBannerBtnText}>Close Till</Text>
-                  <ChevronRightIcon size={14} color="#000000" />
+                  <ChevronRightIcon size={14} color="#FFFFFF" />
                 </View>
               </TouchableOpacity>
             )}
@@ -748,8 +763,8 @@ export function AnalyzerView({
 
               {/* Avg Order */}
               <View style={styles.kpiCard}>
-                <View style={[styles.kpiIconBox, { backgroundColor: Colors.amberBg }]}>
-                  <BoxSmallIcon size={14} color={Colors.amber} />
+                <View style={[styles.kpiIconBox, { backgroundColor: '#F1F3F5' }]}>
+                  <BoxSmallIcon size={14} color={Colors.black} />
                 </View>
                 <Text style={styles.kpiLabel}>Avg. Bill</Text>
                 <Text style={styles.kpiValue}>
@@ -1205,28 +1220,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(235, 192, 45, 0.15)',
+    backgroundColor: '#F1F3F5',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(235, 192, 45, 0.35)',
+    borderColor: '#E2E8F0',
   },
   zReportHeaderBtnText: {
     fontSize: 11,
-    fontWeight: '800',
-    color: '#B45309',
+    fontWeight: '700',
+    color: '#0F172A',
   },
   zReportBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#0F172A',
-    borderRadius: 14,
-    padding: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: 18,
+    padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: Colors.border,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 6,
+    elevation: 1,
   },
   zReportBannerLeft: {
     flexDirection: 'row',
@@ -1238,47 +1258,47 @@ const styles = StyleSheet.create({
   zReportBannerIcon: {
     width: 40,
     height: 40,
-    borderRadius: 10,
-    backgroundColor: 'rgba(235, 192, 45, 0.15)',
+    borderRadius: 12,
+    backgroundColor: '#F1F3F5',
     alignItems: 'center',
     justifyContent: 'center',
   },
   zReportBannerTitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: Colors.textPrimary,
   },
   eodBadge: {
-    backgroundColor: '#EBC02D',
+    backgroundColor: '#F1F3F5',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
   eodBadgeText: {
     fontSize: 9,
-    fontWeight: '900',
-    color: '#000000',
+    fontWeight: '800',
+    color: '#475569',
     letterSpacing: 0.5,
   },
   zReportBannerSub: {
-    fontSize: 11,
-    color: '#94A3B8',
+    fontSize: 11.5,
+    color: Colors.textSecondary,
     marginTop: 2,
-    lineHeight: 15,
+    lineHeight: 16,
   },
   zReportBannerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#EBC02D',
-    paddingHorizontal: 10,
+    gap: 5,
+    backgroundColor: Colors.black,
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 10,
   },
   zReportBannerBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#000000',
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 
   // Period pills

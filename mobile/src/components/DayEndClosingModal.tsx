@@ -193,7 +193,7 @@ export function DayEndClosingModal({
         <View style={styles.headerBar}>
           <View style={styles.headerLeft}>
             <View style={styles.headerIconCircle}>
-              <ReceiptIcon size={20} color="#EBC02D" />
+              <ReceiptIcon size={20} color="#F8FAFC" />
             </View>
             <View>
               <Text style={styles.headerTitle}>DAY-END CLOSING HISAB</Text>
@@ -276,7 +276,7 @@ export function DayEndClosingModal({
                   </View>
                   <View style={styles.kpiCard}>
                     <Text style={styles.kpiLabel}>EST. PROFIT</Text>
-                    <Text style={[styles.kpiValue, { color: '#EBC02D' }]}>
+                    <Text style={[styles.kpiValue, { color: '#10B981' }]}>
                       ₹{selectedHistory.estimatedProfit.toFixed(2)}
                     </Text>
                     <Text style={styles.kpiSub}>{selectedHistory.profitMargin.toFixed(1)}% Margin</Text>
@@ -379,7 +379,7 @@ export function DayEndClosingModal({
 
               <View style={styles.kpiCard}>
                 <View style={styles.kpiHeaderRow}>
-                  <ReceiptIcon size={16} color="#EBC02D" />
+                  <ReceiptIcon size={16} color="#A78BFA" />
                   <Text style={styles.kpiLabel}>GROSS SALES</Text>
                 </View>
                 <Text style={styles.kpiValue}>₹{report.totalRevenue.toFixed(2)}</Text>
@@ -388,10 +388,10 @@ export function DayEndClosingModal({
 
               <View style={styles.kpiCard}>
                 <View style={styles.kpiHeaderRow}>
-                  <SparklesIcon size={16} color="#F59E0B" />
+                  <SparklesIcon size={16} color="#10B981" />
                   <Text style={styles.kpiLabel}>TOTAL PROFIT</Text>
                 </View>
-                <Text style={[styles.kpiValue, { color: '#F59E0B' }]}>
+                <Text style={[styles.kpiValue, { color: '#10B981' }]}>
                   ₹{report.estimatedProfit.toFixed(2)}
                 </Text>
                 <Text style={styles.kpiSub}>{report.profitMargin.toFixed(1)}% gross margin</Text>
@@ -640,7 +640,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: 'rgba(235, 192, 45, 0.15)',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -684,7 +684,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tabBtnActive: {
-    backgroundColor: '#EBC02D',
+    backgroundColor: '#334155',
   },
   tabBtnText: {
     fontSize: 12,
@@ -692,7 +692,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   tabBtnTextActive: {
-    color: '#0F172A',
+    color: '#F8FAFC',
   },
   contentScroll: {
     flex: 1,
@@ -833,7 +833,7 @@ const styles = StyleSheet.create({
     borderColor: '#334155',
   },
   tallyInputCounted: {
-    borderColor: '#EBC02D',
+    borderColor: '#10B981',
   },
   productRow: {
     flexDirection: 'row',
@@ -848,7 +848,7 @@ const styles = StyleSheet.create({
   rankNum: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#EBC02D',
+    color: '#10B981',
   },
   productInfo: {
     flex: 1,
@@ -914,7 +914,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   widthPillActive: {
-    backgroundColor: '#EBC02D',
+    backgroundColor: '#334155',
   },
   widthPillText: {
     fontSize: 11,
@@ -922,7 +922,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   widthPillTextActive: {
-    color: '#0F172A',
+    color: '#F8FAFC',
   },
   actionsContainer: {
     flexDirection: 'row',
@@ -957,7 +957,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#EBC02D',
+    backgroundColor: '#10B981',
     paddingVertical: 14,
     borderRadius: 12,
     marginTop: 4,
@@ -965,7 +965,7 @@ const styles = StyleSheet.create({
   lockRegisterText: {
     fontSize: 14,
     fontWeight: '900',
-    color: '#000000',
+    color: '#FFFFFF',
   },
   historyCard: {
     backgroundColor: '#1E293B',
@@ -992,17 +992,17 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   historyRevenuePill: {
-    backgroundColor: 'rgba(235, 192, 45, 0.15)',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(235, 192, 45, 0.3)',
+    borderColor: 'rgba(16, 185, 129, 0.3)',
   },
   historyRevenueText: {
     fontSize: 13,
     fontWeight: '900',
-    color: '#EBC02D',
+    color: '#10B981',
   },
   historyCardBreakdown: {
     flexDirection: 'row',
