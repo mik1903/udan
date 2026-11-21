@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { CartIcon, ArrowRightIcon, ChevronUpIcon, TrashIcon, PauseIcon } from './Icons';
+import { CartIcon, ArrowRightIcon, ChevronUpIcon, TrashIcon } from './Icons';
 import { Colors } from '../theme/colors';
 
 interface CartBottomBarProps {
@@ -50,10 +50,10 @@ export function CartBottomBar({
         </View>
 
         <View style={styles.priceInfo}>
-          <Text style={styles.itemCountLabel}>
+          <Text style={styles.itemCountLabel} numberOfLines={1}>
             {itemCount} {itemCount === 1 ? 'item' : 'items'} in bill
           </Text>
-          <Text style={styles.totalDisplay}>₹{totalAmount.toFixed(2)}</Text>
+          <Text style={styles.totalDisplay} numberOfLines={1}>₹{totalAmount.toFixed(2)}</Text>
         </View>
 
         <View style={styles.chevronPill}>
@@ -62,18 +62,6 @@ export function CartBottomBar({
       </TouchableOpacity>
 
       <View style={styles.rightActionsGroup}>
-        {onParkCart && (
-          <TouchableOpacity
-            style={styles.parkCartBtn}
-            onPress={onParkCart}
-            activeOpacity={0.75}
-            accessibilityLabel="Park Cart"
-            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-          >
-            <PauseIcon size={15} color="#B45309" strokeWidth={2.4} />
-          </TouchableOpacity>
-        )}
-
         {onClearCart && (
           <TouchableOpacity
             style={styles.clearCartBtn}
@@ -92,7 +80,7 @@ export function CartBottomBar({
           activeOpacity={0.85}
         >
           <Text style={styles.checkoutBtnText}>CHECKOUT</Text>
-          <ArrowRightIcon size={14} color="#FFFFFF" strokeWidth={2.8} />
+          <ArrowRightIcon size={13} color="#FFFFFF" strokeWidth={2.8} />
         </TouchableOpacity>
       </View>
     </View>
@@ -104,9 +92,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#ECEFF2',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -120,18 +108,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    paddingRight: 12,
+    paddingRight: 8,
   },
   cartBadgeContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 11,
     backgroundColor: '#F1F3F5',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 10,
+    marginRight: 8,
   },
   badgePill: {
     position: 'absolute',
@@ -154,45 +142,36 @@ const styles = StyleSheet.create({
   },
   priceInfo: {
     flex: 1,
+    justifyContent: 'center',
   },
   itemCountLabel: {
-    fontSize: 10.5,
+    fontSize: 10,
     color: Colors.muted,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   totalDisplay: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
     color: Colors.black,
-    letterSpacing: -0.4,
+    letterSpacing: -0.3,
   },
   chevronPill: {
-    padding: 6,
-    borderRadius: 8,
+    padding: 5,
+    borderRadius: 7,
     backgroundColor: '#F1F3F5',
-    marginLeft: 6,
+    marginLeft: 4,
   },
   rightActionsGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  parkCartBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    justifyContent: 'center',
-    alignItems: 'center',
+    gap: 8,
   },
   clearCartBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: '#FEE2E2',
     borderWidth: 1,
     borderColor: '#FECDD3',
@@ -202,15 +181,10 @@ const styles = StyleSheet.create({
   checkoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.black,
-    paddingVertical: 10,
+    backgroundColor: '#0F1115',
     paddingHorizontal: 14,
-    borderRadius: 14,
-    shadowColor: Colors.black,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    elevation: 3,
+    height: 38,
+    borderRadius: 11,
     gap: 5,
   },
   checkoutBtnText: {

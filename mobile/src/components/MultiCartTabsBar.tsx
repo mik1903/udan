@@ -28,10 +28,20 @@ export function MultiCartTabsBar({
   onOpenParkedModal,
 }: MultiCartTabsBarProps) {
   const parkedCount = carts.filter((c) => c.id !== activeCartId && c.items.length > 0).length;
+  const scrollViewRef = React.useRef<ScrollView>(null);
+
+  React.useEffect(() => {
+    const activeIndex = carts.findIndex((c) => c.id === activeCartId);
+    if (activeIndex >= 0 && scrollViewRef.current) {
+      const targetX = Math.max(0, 70 + activeIndex * 146 - 40);
+      scrollViewRef.current.scrollTo({ x: targetX, animated: true });
+    }
+  }, [activeCartId, carts.length]);
 
   return (
     <View style={styles.container}>
       <ScrollView
+        ref={scrollViewRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -143,20 +153,21 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
-    paddingVertical: 6,
+    paddingVertical: 7,
   },
   scrollContent: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
   },
   parkedOverviewBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
+    gap: 5,
+    height: 40,
     paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
+    borderRadius: 10,
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -181,27 +192,27 @@ const styles = StyleSheet.create({
   },
   divider: {
     width: 1,
-    height: 22,
+    height: 24,
     backgroundColor: '#E2E8F0',
-    marginHorizontal: 2,
+    marginHorizontal: 1,
   },
   tabPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    justifyContent: 'center',
+    height: 40,
+    width: 140,
+    paddingHorizontal: 9,
     borderRadius: 10,
     borderWidth: 1,
-    minWidth: 110,
-    maxWidth: 180,
   },
   tabPillActive: {
     backgroundColor: '#0F172A',
     borderColor: '#0F172A',
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowRadius: 3,
     elevation: 2,
   },
   tabPillInactive: {
@@ -212,18 +223,19 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#EBC02D',
+    backgroundColor: '#10B981',
     marginRight: 6,
   },
   tabInfoCol: {
     flex: 1,
+    justifyContent: 'center',
   },
   tabHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   tabNameText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   tabNameTextActive: {
@@ -233,7 +245,7 @@ const styles = StyleSheet.create({
     color: '#1E293B',
   },
   tabNoteTag: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: '#94A3B8',
     marginLeft: 3,
     flexShrink: 1,
@@ -244,36 +256,37 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   tabMetaText: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '500',
   },
   tabMetaTextActive: {
-    color: '#CBD5E1',
+    color: '#94A3B8',
   },
   tabMetaTextInactive: {
     color: '#64748B',
   },
   closeTabBtn: {
-    padding: 3,
-    marginLeft: 6,
+    padding: 2,
+    marginLeft: 4,
     borderRadius: 6,
   },
   newTabBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
+    gap: 5,
+    height: 40,
     paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderStyle: 'dashed',
   },
   newTabIconWrapper: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     backgroundColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',

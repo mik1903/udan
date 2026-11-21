@@ -1966,56 +1966,58 @@ export default function App() {
               onOpenParkedModal={() => setParkedCartsModalVisible(true)}
             />
 
-            {/* POS Mode Switcher & Quick Settings Button */}
-            <View style={styles.posModeSelector}>
-              <TouchableOpacity
-                style={[styles.posModeBtn, posMode === 'CATALOG' && styles.posModeBtnActive]}
-                onPress={() => setPosMode('CATALOG')}
-                activeOpacity={0.8}
-              >
-                <ShoppingBagIcon size={14} color={posMode === 'CATALOG' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
-                <Text style={[styles.posModeText, posMode === 'CATALOG' && styles.posModeTextActive]}>
-                  Catalog
-                </Text>
-              </TouchableOpacity>
-
-              {numpadPosEnabled && (
+            {/* POS Mode Switcher & Quick Settings Button (only when Numpad or Barcode Scanner is enabled) */}
+            {(numpadPosEnabled || barcodeScannerEnabled) && (
+              <View style={styles.posModeSelector}>
                 <TouchableOpacity
-                  style={[styles.posModeBtn, posMode === 'NUMPAD' && styles.posModeBtnActive]}
-                  onPress={() => setPosMode('NUMPAD')}
+                  style={[styles.posModeBtn, posMode === 'CATALOG' && styles.posModeBtnActive]}
+                  onPress={() => setPosMode('CATALOG')}
                   activeOpacity={0.8}
                 >
-                  <ZapIcon size={14} color={posMode === 'NUMPAD' ? '#D97706' : '#64748B'} strokeWidth={2.2} />
-                  <Text style={[styles.posModeText, posMode === 'NUMPAD' && styles.posModeTextActive]}>
-                    Quick Numpad
+                  <ShoppingBagIcon size={14} color={posMode === 'CATALOG' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
+                  <Text style={[styles.posModeText, posMode === 'CATALOG' && styles.posModeTextActive]}>
+                    Catalog
                   </Text>
                 </TouchableOpacity>
-              )}
 
-              {barcodeScannerEnabled && (
+                {numpadPosEnabled && (
+                  <TouchableOpacity
+                    style={[styles.posModeBtn, posMode === 'NUMPAD' && styles.posModeBtnActive]}
+                    onPress={() => setPosMode('NUMPAD')}
+                    activeOpacity={0.8}
+                  >
+                    <ZapIcon size={14} color={posMode === 'NUMPAD' ? '#D97706' : '#64748B'} strokeWidth={2.2} />
+                    <Text style={[styles.posModeText, posMode === 'NUMPAD' && styles.posModeTextActive]}>
+                      Quick Numpad
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                {barcodeScannerEnabled && (
+                  <TouchableOpacity
+                    style={[styles.posModeBtn, styles.posModeBtnScanner]}
+                    onPress={() => setContinuousScannerVisible(true)}
+                    activeOpacity={0.8}
+                  >
+                    <BarcodeIcon size={14} color="#10B981" strokeWidth={2.2} />
+                    <Text style={[styles.posModeText, styles.posModeTextScanner]}>
+                      Beep Scan
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
                 <TouchableOpacity
-                  style={[styles.posModeBtn, styles.posModeBtnScanner]}
-                  onPress={() => setContinuousScannerVisible(true)}
-                  activeOpacity={0.8}
+                  style={styles.posModeSettingsBtn}
+                  onPress={() => {
+                    setActiveTab('SETTINGS');
+                  }}
+                  activeOpacity={0.7}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <BarcodeIcon size={14} color="#10B981" strokeWidth={2.2} />
-                  <Text style={[styles.posModeText, styles.posModeTextScanner]}>
-                    Beep Scan
-                  </Text>
+                  <SettingsIcon size={14} color="#64748B" />
                 </TouchableOpacity>
-              )}
-
-              <TouchableOpacity
-                style={styles.posModeSettingsBtn}
-                onPress={() => {
-                  setActiveTab('SETTINGS');
-                }}
-                activeOpacity={0.7}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <SettingsIcon size={14} color="#64748B" />
-              </TouchableOpacity>
-            </View>
+              </View>
+            )}
 
             {posMode === 'NUMPAD' && numpadPosEnabled ? (
               <QuickNumpadView
@@ -2156,7 +2158,6 @@ export default function App() {
                 onOpenCartSheet={() => setCartSheetVisible(true)}
                 onQuickCheckout={() => setCheckoutModalVisible(true)}
                 onClearCart={clearCart}
-                onParkCart={handleParkCurrentCart}
               />
             )}
           </View>
