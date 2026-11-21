@@ -142,6 +142,13 @@ export default function App() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [paymentLogs, setPaymentLogs] = useState<PaymentLog[]>([]);
 
+  // Dynamically derived list of all categories in the store catalog
+  const existingCategories = useMemo(() => {
+    const raw = products.map((p) => (p.category || 'General').trim()).filter(Boolean);
+    const unique = Array.from(new Set(raw));
+    return unique.length > 0 ? unique : ['General'];
+  }, [products]);
+
   // Filtering & Search in POS Catalog
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -205,11 +212,15 @@ export default function App() {
   const [newProductModalVisible, setNewProductModalVisible] = useState<boolean>(false);
   const [newProdName, setNewProdName] = useState<string>('');
   const [newProdSku, setNewProdSku] = useState<string>('');
+  const [newProdBarcode, setNewProdBarcode] = useState<string>('');
+  const [newProdUnit, setNewProdUnit] = useState<string>('PACK');
   const [newProdPrice, setNewProdPrice] = useState<string>('');
   const [newProdCost, setNewProdCost] = useState<string>('');
   const [newProdStock, setNewProdStock] = useState<string>('20');
-  const [newProdTax, setNewProdTax] = useState<string>('5');
-  const [newProdCategory, setNewProdCategory] = useState<string>('Grocery');
+  const [newProdTax, setNewProdTax] = useState<string>('0');
+  const [newProdCategory, setNewProdCategory] = useState<string>('General');
+  const [newProdIsNewCategory, setNewProdIsNewCategory] = useState<boolean>(false);
+  const [newProdCustomCategory, setNewProdCustomCategory] = useState<string>('');
 
   const [restockModalVisible, setRestockModalVisible] = useState<boolean>(false);
   const [selectedProductToRestock, setSelectedProductToRestock] = useState<Product | null>(null);
@@ -219,9 +230,16 @@ export default function App() {
   const [newUpiId, setNewUpiId] = useState<string>('');
   const [newUpiBank, setNewUpiBank] = useState<string>('HDFC Bank');
 
-  // Edit Stock State
+  // Edit Stock & Full Product Details State
   const [editStockModalVisible, setEditStockModalVisible] = useState<boolean>(false);
   const [selectedProductToEdit, setSelectedProductToEdit] = useState<Product | null>(null);
+  const [editStockName, setEditStockName] = useState<string>('');
+  const [editStockCategory, setEditStockCategory] = useState<string>('');
+  const [editStockBarcode, setEditStockBarcode] = useState<string>('');
+  const [editStockUnit, setEditStockUnit] = useState<string>('PACK');
+  const [editStockTaxRate, setEditStockTaxRate] = useState<string>('0');
+  const [editStockIsNewCategory, setEditStockIsNewCategory] = useState<boolean>(false);
+  const [editStockCustomCategory, setEditStockCustomCategory] = useState<string>('');
   const [editStockQty, setEditStockQty] = useState<string>('');
   const [editStockLowThreshold, setEditStockLowThreshold] = useState<string>('5');
   const [editStockSellingPrice, setEditStockSellingPrice] = useState<string>('');
@@ -1360,7 +1378,7 @@ export default function App() {
 
   // Add Product Submit
   async function handleCreateProductSubmit() {
-    if (!newProdName || !newProdPrice || !newProdCost) {
+    if (!newProdName.trim() || !newProdPrice || !newProdCost) {
       showToast({
         id: Date.now().toString(),
         type: 'WARNING',
@@ -1369,17 +1387,22 @@ export default function App() {
       });
       return;
     }
+    const finalCategory = newProdIsNewCategory
+      ? (newProdCustomCategory.trim() || 'General')
+      : (newProdCategory || 'General');
+
     try {
       const created = await SupabaseData.createProduct(
         {
-          name: newProdName,
-          sku: newProdSku || undefined,
-          category: newProdCategory,
+          name: newProdName.trim(),
+          sku: newProdSku.trim() || undefined,
+          barcode: newProdBarcode.trim() || undefined,
+          category: finalCategory,
           costPrice: parseFloat(newProdCost),
           sellingPrice: parseFloat(newProdPrice),
           taxRate: isGstStore ? (parseFloat(newProdTax) || 0) : 0,
           currentStock: parseFloat(newProdStock) || 0,
-          unit: 'PACK',
+          unit: newProdUnit || 'PACK',
         },
         organization?.id
       );
@@ -1395,12 +1418,17 @@ export default function App() {
       setNewProdName('');
       setNewProdPrice('');
       setNewProdCost('');
+      setNewProdSku('');
+      setNewProdBarcode('');
+      setNewProdStock('20');
+      setNewProdIsNewCategory(false);
+      setNewProdCustomCategory('');
       await loadProducts();
       showToast({
         id: Date.now().toString(),
         type: 'SUCCESS',
         title: 'Product Added',
-        message: `${newProdName} added to Supabase catalog.`,
+        message: `${newProdName.trim()} added under ${finalCategory}.`,
       });
     } catch (err: any) {
       showToast({
@@ -1595,6 +1623,13 @@ export default function App() {
   // Edit Stock Handlers
   function handleOpenEditStock(product: Product) {
     setSelectedProductToEdit(product);
+    setEditStockName(product.name || '');
+    setEditStockCategory(product.category || 'General');
+    setEditStockIsNewCategory(false);
+    setEditStockCustomCategory('');
+    setEditStockBarcode(product.barcode || '');
+    setEditStockUnit(product.unit || 'PACK');
+    setEditStockTaxRate((product.taxRate ?? 0).toString());
     setEditStockQty(product.currentStock.toString());
     setEditStockLowThreshold(product.lowStockThreshold.toString());
     setEditStockSellingPrice(product.sellingPrice.toString());
@@ -1609,21 +1644,40 @@ export default function App() {
 
   async function handleSaveEditStockSubmit() {
     if (!selectedProductToEdit) return;
+    if (!editStockName.trim()) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Product Name Required',
+        message: 'Please provide a valid product name.',
+      });
+      return;
+    }
+    const finalCategory = editStockIsNewCategory
+      ? (editStockCustomCategory.trim() || selectedProductToEdit.category || 'General')
+      : (editStockCategory || selectedProductToEdit.category || 'General');
+
     try {
       const newQty = parseFloat(editStockQty);
       const newThreshold = parseFloat(editStockLowThreshold);
       const newSell = parseFloat(editStockSellingPrice);
       const newCost = parseFloat(editStockCostPrice);
       const explicitMax = parseFloat(editStockMaxCapacity);
+      const newTax = parseFloat(editStockTaxRate);
 
       const finalQty = isNaN(newQty) ? selectedProductToEdit.currentStock : newQty;
 
       await SupabaseData.updateProduct(selectedProductToEdit.id, {
+        name: editStockName.trim(),
+        category: finalCategory,
+        barcode: editStockBarcode.trim() || undefined,
+        unit: editStockUnit,
         currentStock: finalQty,
         lowStockThreshold: isNaN(newThreshold) ? selectedProductToEdit.lowStockThreshold : newThreshold,
         sellingPrice: isNaN(newSell) ? selectedProductToEdit.sellingPrice : newSell,
         costPrice: isNaN(newCost) ? selectedProductToEdit.costPrice : newCost,
-        sku: editStockSku,
+        taxRate: isNaN(newTax) ? selectedProductToEdit.taxRate : newTax,
+        sku: editStockSku.trim() || undefined,
       });
 
       // Update max stock benchmark in persistent storage
@@ -1642,14 +1696,14 @@ export default function App() {
       showToast({
         id: Date.now().toString(),
         type: 'SUCCESS',
-        title: 'Stock Updated',
-        message: `${selectedProductToEdit.name} updated: ${finalQty} / ${resolvedMax} units.`,
+        title: 'Product Updated',
+        message: `${editStockName.trim()} updated successfully.`,
       });
     } catch (err: any) {
       showToast({
         id: Date.now().toString(),
         type: 'WARNING',
-        title: 'Stock Update Error',
+        title: 'Product Update Error',
         message: err.message,
       });
     }
@@ -3545,6 +3599,68 @@ export default function App() {
                 onChangeText={setNewProdName}
               />
 
+              <Text style={styles.fieldLabel}>Category *</Text>
+              <Text style={styles.fieldSubHelp}>Select existing or create a new category:</Text>
+              <View style={styles.chipGrid}>
+                {existingCategories.map((cat) => {
+                  const isSelected = !newProdIsNewCategory && newProdCategory === cat;
+                  return (
+                    <TouchableOpacity
+                      key={cat}
+                      style={[styles.chipItem, isSelected && styles.chipItemActive]}
+                      onPress={() => {
+                        setNewProdIsNewCategory(false);
+                        setNewProdCategory(cat);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                        {cat}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                <TouchableOpacity
+                  style={[styles.chipItem, styles.chipItemNew, newProdIsNewCategory && styles.chipItemNewActive]}
+                  onPress={() => setNewProdIsNewCategory(true)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.chipText, styles.chipTextNew, newProdIsNewCategory && styles.chipTextNewActive]}>
+                    + Create New
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {newProdIsNewCategory && (
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={[styles.fieldLabel, { color: '#2563EB' }]}>New Category Name *</Text>
+                  <TextInput
+                    style={[styles.fieldInput, { borderColor: '#93C5FD', backgroundColor: '#EFF6FF' }]}
+                    placeholder="Enter new category name..."
+                    placeholderTextColor={Colors.muted}
+                    value={newProdCustomCategory}
+                    onChangeText={setNewProdCustomCategory}
+                  />
+                </View>
+              )}
+
+              <Text style={styles.fieldLabel}>Unit of Measurement</Text>
+              <View style={styles.chipGrid}>
+                {['PACK', 'PCS', 'KG', 'LTR', 'BOX', 'MTR'].map((u) => {
+                  const isSel = newProdUnit === u;
+                  return (
+                    <TouchableOpacity
+                      key={u}
+                      style={[styles.chipItem, isSel && styles.chipItemActive]}
+                      onPress={() => setNewProdUnit(u)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.chipText, isSel && styles.chipTextActive]}>{u}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
               <View style={styles.rowTwo}>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={styles.fieldLabel}>Selling Price (₹) *</Text>
@@ -3609,23 +3725,28 @@ export default function App() {
                 </View>
               )}
 
-              <Text style={styles.fieldLabel}>Category</Text>
-              <TextInput
-                style={styles.fieldInput}
-                placeholder="Grocery"
-                placeholderTextColor={Colors.muted}
-                value={newProdCategory}
-                onChangeText={setNewProdCategory}
-              />
-
-              <Text style={styles.fieldLabel}>SKU / Aisle Location</Text>
-              <TextInput
-                style={styles.fieldInput}
-                placeholder="e.g. SKU-101 / Aisle 2"
-                placeholderTextColor={Colors.muted}
-                value={newProdSku}
-                onChangeText={setNewProdSku}
-              />
+              <View style={styles.rowTwo}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={styles.fieldLabel}>Barcode (Optional)</Text>
+                  <TextInput
+                    style={styles.fieldInput}
+                    placeholder="e.g. 890123..."
+                    placeholderTextColor={Colors.muted}
+                    value={newProdBarcode}
+                    onChangeText={setNewProdBarcode}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.fieldLabel}>SKU / Aisle</Text>
+                  <TextInput
+                    style={styles.fieldInput}
+                    placeholder="e.g. SKU-101"
+                    placeholderTextColor={Colors.muted}
+                    value={newProdSku}
+                    onChangeText={setNewProdSku}
+                  />
+                </View>
+              </View>
 
               <TouchableOpacity
                 style={styles.formSubmitBtn}
@@ -3686,16 +3807,16 @@ export default function App() {
         </View>
       </Modal>
 
-      {/* ===================== EDIT STOCK MODAL ===================== */}
-      <Modal visible={editStockModalVisible} animationType="fade" transparent>
+      {/* ===================== EDIT STOCK & PRODUCT DETAILS MODAL ===================== */}
+      <Modal visible={editStockModalVisible} animationType="slide" transparent>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalBackdrop}
         >
-          <View style={styles.dialogCard}>
+          <View style={styles.formCard}>
             <View style={styles.formHeader}>
               <View style={{ flex: 1, paddingRight: 8 }}>
-                <Text style={styles.dialogTitle}>Edit Stock & Details</Text>
+                <Text style={styles.formTitle}>Edit Product & Stock</Text>
                 <Text style={styles.dialogSub} numberOfLines={1}>{selectedProductToEdit?.name}</Text>
               </View>
               <TouchableOpacity onPress={() => setEditStockModalVisible(false)}>
@@ -3703,100 +3824,201 @@ export default function App() {
               </TouchableOpacity>
             </View>
 
-            <View style={styles.rowTwo}>
-              <View style={{ flex: 1, marginRight: 8 }}>
-                <Text style={styles.fieldLabel}>Current Stock *</Text>
-                <TextInput
-                  style={styles.fieldInput}
-                  value={editStockQty}
-                  onChangeText={setEditStockQty}
-                  keyboardType="numeric"
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>Low Threshold</Text>
-                <TextInput
-                  style={styles.fieldInput}
-                  value={editStockLowThreshold}
-                  onChangeText={setEditStockLowThreshold}
-                  keyboardType="numeric"
-                />
-              </View>
-            </View>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              style={styles.formBody}
+              contentContainerStyle={styles.formBodyContent}
+              keyboardShouldPersistTaps="handled"
+              bounces={false}
+            >
+              <Text style={styles.fieldLabel}>Product Name *</Text>
+              <TextInput
+                style={styles.fieldInput}
+                value={editStockName}
+                onChangeText={setEditStockName}
+                placeholder="Product Name"
+                placeholderTextColor={Colors.muted}
+              />
 
-            <View style={styles.rowTwo}>
-              <View style={{ flex: 1, marginRight: 8 }}>
-                <Text style={styles.fieldLabel}>Max Stock Capacity</Text>
-                <TextInput
-                  style={styles.fieldInput}
-                  value={editStockMaxCapacity}
-                  onChangeText={setEditStockMaxCapacity}
-                  placeholder="e.g. 124"
-                  placeholderTextColor={Colors.muted}
-                  keyboardType="numeric"
-                />
+              <Text style={styles.fieldLabel}>Category *</Text>
+              <Text style={styles.fieldSubHelp}>Select existing or create a new category:</Text>
+              <View style={styles.chipGrid}>
+                {existingCategories.map((cat) => {
+                  const isSelected = !editStockIsNewCategory && editStockCategory === cat;
+                  return (
+                    <TouchableOpacity
+                      key={cat}
+                      style={[styles.chipItem, isSelected && styles.chipItemActive]}
+                      onPress={() => {
+                        setEditStockIsNewCategory(false);
+                        setEditStockCategory(cat);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>
+                        {cat}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+                <TouchableOpacity
+                  style={[styles.chipItem, styles.chipItemNew, editStockIsNewCategory && styles.chipItemNewActive]}
+                  onPress={() => setEditStockIsNewCategory(true)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.chipText, styles.chipTextNew, editStockIsNewCategory && styles.chipTextNewActive]}>
+                    + Create New
+                  </Text>
+                </TouchableOpacity>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>SKU / Aisle</Text>
-                <TextInput
-                  style={styles.fieldInput}
-                  value={editStockSku}
-                  onChangeText={setEditStockSku}
-                  placeholder="e.g. SKU-101 / Aisle 2"
-                  placeholderTextColor={Colors.muted}
-                />
-              </View>
-            </View>
 
-            <View style={styles.rowTwo}>
-              <View style={{ flex: 1, marginRight: 8 }}>
-                <Text style={styles.fieldLabel}>Selling Price (₹)</Text>
-                <TextInput
-                  style={styles.fieldInput}
-                  value={editStockSellingPrice}
-                  onChangeText={setEditStockSellingPrice}
-                  keyboardType="numeric"
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fieldLabel}>Cost Price (₹)</Text>
-                <TextInput
-                  style={styles.fieldInput}
-                  value={editStockCostPrice}
-                  onChangeText={setEditStockCostPrice}
-                  keyboardType="numeric"
-                />
-              </View>
-            </View>
+              {editStockIsNewCategory && (
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={[styles.fieldLabel, { color: '#2563EB' }]}>New Category Name *</Text>
+                  <TextInput
+                    style={[styles.fieldInput, { borderColor: '#93C5FD', backgroundColor: '#EFF6FF' }]}
+                    placeholder="Enter new category name..."
+                    placeholderTextColor={Colors.muted}
+                    value={editStockCustomCategory}
+                    onChangeText={setEditStockCustomCategory}
+                  />
+                </View>
+              )}
 
-            <View style={styles.dialogButtons}>
+              <Text style={styles.fieldLabel}>Unit of Measurement</Text>
+              <View style={styles.chipGrid}>
+                {['PACK', 'PCS', 'KG', 'LTR', 'BOX', 'MTR'].map((u) => {
+                  const isSel = editStockUnit === u;
+                  return (
+                    <TouchableOpacity
+                      key={u}
+                      style={[styles.chipItem, isSel && styles.chipItemActive]}
+                      onPress={() => setEditStockUnit(u)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.chipText, isSel && styles.chipTextActive]}>{u}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <View style={styles.rowTwo}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={styles.fieldLabel}>Selling Price (₹) *</Text>
+                  <TextInput
+                    style={styles.fieldInput}
+                    value={editStockSellingPrice}
+                    onChangeText={setEditStockSellingPrice}
+                    keyboardType="numeric"
+                    placeholder="0"
+                    placeholderTextColor={Colors.muted}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.fieldLabel}>Cost Price (₹) *</Text>
+                  <TextInput
+                    style={styles.fieldInput}
+                    value={editStockCostPrice}
+                    onChangeText={setEditStockCostPrice}
+                    keyboardType="numeric"
+                    placeholder="0"
+                    placeholderTextColor={Colors.muted}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.rowTwo}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={styles.fieldLabel}>Current Stock *</Text>
+                  <TextInput
+                    style={styles.fieldInput}
+                    value={editStockQty}
+                    onChangeText={setEditStockQty}
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.fieldLabel}>Low Threshold</Text>
+                  <TextInput
+                    style={styles.fieldInput}
+                    value={editStockLowThreshold}
+                    onChangeText={setEditStockLowThreshold}
+                    keyboardType="numeric"
+                  />
+                </View>
+              </View>
+
+              <View style={styles.rowTwo}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={styles.fieldLabel}>Max Stock Capacity</Text>
+                  <TextInput
+                    style={styles.fieldInput}
+                    value={editStockMaxCapacity}
+                    onChangeText={setEditStockMaxCapacity}
+                    placeholder="e.g. 124"
+                    placeholderTextColor={Colors.muted}
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.fieldLabel}>SKU / Aisle</Text>
+                  <TextInput
+                    style={styles.fieldInput}
+                    value={editStockSku}
+                    onChangeText={setEditStockSku}
+                    placeholder="e.g. SKU-101 / Aisle 2"
+                    placeholderTextColor={Colors.muted}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.rowTwo}>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={styles.fieldLabel}>Barcode (Optional)</Text>
+                  <TextInput
+                    style={styles.fieldInput}
+                    value={editStockBarcode}
+                    onChangeText={setEditStockBarcode}
+                    placeholder="e.g. 890123..."
+                    placeholderTextColor={Colors.muted}
+                  />
+                </View>
+                {isGstStore ? (
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.fieldLabel}>GST Rate (%)</Text>
+                    <TextInput
+                      style={styles.fieldInput}
+                      value={editStockTaxRate}
+                      onChangeText={setEditStockTaxRate}
+                      placeholder="0"
+                      placeholderTextColor={Colors.muted}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                ) : null}
+              </View>
+
               <TouchableOpacity
-                style={styles.dialogCancelBtn}
-                onPress={() => setEditStockModalVisible(false)}
-              >
-                <Text style={styles.dialogCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.dialogSubmitBtn}
+                style={styles.formSubmitBtn}
                 onPress={handleSaveEditStockSubmit}
               >
-                <Text style={styles.dialogSubmitText}>Save Stock Changes</Text>
+                <Text style={styles.formSubmitBtnText}>Save Product Changes</Text>
               </TouchableOpacity>
-            </View>
 
-            <TouchableOpacity
-              style={styles.dialogDeleteProdBtn}
-              onPress={() => {
-                if (selectedProductToEdit) {
-                  setEditStockModalVisible(false);
-                  handlePromptDeleteProduct(selectedProductToEdit);
-                }
-              }}
-              activeOpacity={0.8}
-            >
-              <TrashIcon size={14} color={Colors.red} />
-              <Text style={styles.dialogDeleteProdBtnText}>Remove Product from Catalog</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.dialogDeleteProdBtn}
+                onPress={() => {
+                  if (selectedProductToEdit) {
+                    setEditStockModalVisible(false);
+                    handlePromptDeleteProduct(selectedProductToEdit);
+                  }
+                }}
+                activeOpacity={0.8}
+              >
+                <TrashIcon size={14} color={Colors.red} />
+                <Text style={styles.dialogDeleteProdBtnText}>Remove Product from Catalog</Text>
+              </TouchableOpacity>
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -5234,6 +5456,55 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 13.5,
     fontWeight: '800',
+  },
+  fieldSubHelp: {
+    fontSize: 11,
+    color: Colors.muted,
+    marginBottom: 6,
+    marginTop: -2,
+  },
+  chipGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 12,
+  },
+  chipItem: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  chipItemActive: {
+    backgroundColor: '#0F172A',
+    borderColor: '#0F172A',
+  },
+  chipItemNew: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
+  },
+  chipItemNewActive: {
+    backgroundColor: '#2563EB',
+    borderColor: '#2563EB',
+  },
+  chipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4B5563',
+  },
+  chipTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  chipTextNew: {
+    color: '#2563EB',
+    fontWeight: '700',
+  },
+  chipTextNewActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
   modalErrorBanner: {
     backgroundColor: '#FEF2F2',

@@ -99,19 +99,19 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist-apk/udan-pos.apk
-          tag_name: v1.0.1-build-${{ github.run_number }}
-          name: Udan POS Android APK v1.0.1 (Build #${{ github.run_number }})
+          tag_name: v1.0.2-build-${{ github.run_number }}
+          name: Udan POS Android APK v1.0.2 (Build #${{ github.run_number }})
           body: |
             ## 🚀 Udan POS Android APK Release
 
-            - **Version:** `v1.0.1`
+            - **Version:** `v1.0.2`
             - **Build Number:** #${{ github.run_number }}
             - **Commit:** `${{ github.sha }}`
             - **Branch:** `${{ github.ref_name }}`
             - **File Size:** ${{ env.APK_SIZE }}
 
             ### 📲 One-Click Direct Download:
-            - **[Download udan-pos.apk](https://github.com/${{ github.repository }}/releases/download/v1.0.1-build-${{ github.run_number }}/udan-pos.apk)**
+            - **[Download udan-pos.apk](https://github.com/${{ github.repository }}/releases/download/v1.0.2-build-${{ github.run_number }}/udan-pos.apk)**
 
             ---
             *Built and packaged automatically by Udan POS GitHub Actions CI.*
