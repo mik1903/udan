@@ -647,7 +647,7 @@ export default function App() {
 
         return {
           ...p,
-          maxStock: Math.max(resolvedMax, 20),
+          maxStock: resolvedMax > 0 ? resolvedMax : (p.currentStock > 0 ? p.currentStock : 1),
         };
       });
 
@@ -1572,7 +1572,7 @@ export default function App() {
     setEditStockSku(product.sku || '');
     const baseline = product.maxStock && product.maxStock > 0
       ? product.maxStock
-      : Math.max(product.currentStock, 20);
+      : (product.currentStock > 0 ? product.currentStock : 1);
     setEditStockMaxCapacity(baseline.toString());
     setEditStockModalVisible(true);
   }

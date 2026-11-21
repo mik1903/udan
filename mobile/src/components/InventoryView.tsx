@@ -203,7 +203,7 @@ export function InventoryView({
               : item.name.slice(0, 2).toUpperCase();
 
           // Baseline capacity for progress bar (uses maxStock high-water mark)
-          const baselineStock = Math.max(item.maxStock || 0, item.currentStock, 20);
+          const baselineStock = Math.max(item.maxStock || 0, item.currentStock, 1);
           const percent = item.currentStock <= 0
             ? 0
             : Math.min(100, Math.max(4, Math.round((item.currentStock / baselineStock) * 100)));

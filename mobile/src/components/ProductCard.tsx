@@ -40,7 +40,7 @@ export function ProductCard({
       : product.name.slice(0, 2).toUpperCase();
 
   // Stock percentage for progress bar using maximum recorded baseline
-  const baselineStock = Math.max(product.maxStock || 0, product.currentStock, 20);
+  const baselineStock = Math.max(product.maxStock || 0, product.currentStock, 1);
   const stockPercent = Math.min(100, Math.max(isOut ? 0 : 4, Math.round((availableStock / baselineStock) * 100)));
 
   return (
