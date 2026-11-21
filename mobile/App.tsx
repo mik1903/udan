@@ -117,7 +117,7 @@ async function saveMaxStockMap(map: Record<string, number>) {
 export default function App() {
   // Navigation: HOME | POS | REPORTS | PROFILE | SETTINGS
   const [activeTab, setActiveTab] = useState<'HOME' | 'POS' | 'REPORTS' | 'PROFILE' | 'SETTINGS'>('HOME');
-  const [profileSubTab, setProfileSubTab] = useState<'SETTINGS' | 'STORE'>('SETTINGS');
+  const [profileSubTab, setProfileSubTab] = useState<'SETTINGS' | 'STORE'>('STORE');
 
   // Auth & Org State
   const [isCheckingSession, setIsCheckingSession] = useState<boolean>(true);
@@ -1913,7 +1913,7 @@ export default function App() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.bellBtn, ((activeTab === 'PROFILE' || activeTab === 'SETTINGS') && profileSubTab === 'SETTINGS') && { backgroundColor: '#F3F4F6', borderColor: '#111827' }]}
+            style={[styles.bellBtn, (activeTab === 'PROFILE' && profileSubTab === 'SETTINGS') && { backgroundColor: '#F3F4F6', borderColor: '#111827' }]}
             onPress={() => {
               if (activeTab === 'PROFILE' && profileSubTab === 'SETTINGS') {
                 setActiveTab('POS');
@@ -1924,7 +1924,7 @@ export default function App() {
             }}
             activeOpacity={0.8}
           >
-            <SettingsIcon size={17} color={((activeTab === 'PROFILE' || activeTab === 'SETTINGS') && profileSubTab === 'SETTINGS') ? Colors.black : Colors.textPrimary} strokeWidth={((activeTab === 'PROFILE' || activeTab === 'SETTINGS') && profileSubTab === 'SETTINGS') ? 2.4 : 2} />
+            <SettingsIcon size={17} color={(activeTab === 'PROFILE' && profileSubTab === 'SETTINGS') ? Colors.black : Colors.textPrimary} strokeWidth={(activeTab === 'PROFILE' && profileSubTab === 'SETTINGS') ? 2.4 : 2} />
           </TouchableOpacity>
         </View>
       </View>
@@ -3152,22 +3152,22 @@ export default function App() {
           </Text>
         </TouchableOpacity>
 
-        {/* 4. Settings */}
+        {/* 4. Profile */}
         <TouchableOpacity
           style={styles.navItem}
           onPress={() => {
-            setProfileSubTab('SETTINGS');
+            setProfileSubTab('STORE');
             setActiveTab('PROFILE');
           }}
           activeOpacity={0.75}
         >
-          <SettingsIcon
+          <UserIcon
             size={22}
-            color={(activeTab === 'PROFILE' || activeTab === 'SETTINGS') ? Colors.black : Colors.muted}
-            strokeWidth={(activeTab === 'PROFILE' || activeTab === 'SETTINGS') ? 2.5 : 1.8}
+            color={(activeTab === 'PROFILE' && profileSubTab === 'STORE') ? Colors.black : Colors.muted}
+            strokeWidth={(activeTab === 'PROFILE' && profileSubTab === 'STORE') ? 2.5 : 1.8}
           />
-          <Text style={[styles.navLabel, (activeTab === 'PROFILE' || activeTab === 'SETTINGS') && styles.navLabelActive]}>
-            Settings
+          <Text style={[styles.navLabel, (activeTab === 'PROFILE' && profileSubTab === 'STORE') && styles.navLabelActive]}>
+            Profile
           </Text>
         </TouchableOpacity>
       </View>
