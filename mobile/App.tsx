@@ -2170,8 +2170,8 @@ export default function App() {
               </>
             )}
 
-            {/* Docked Thumb-Zone Cart Bottom Bar in Obsidian Gold */}
-            {(posMode === 'CATALOG' || totalItemCount > 0) && (
+            {/* Docked Thumb-Zone Cart Bottom Bar in Obsidian Gold (only in Catalog mode) */}
+            {posMode === 'CATALOG' && (
               <CartBottomBar
                 itemCount={totalItemCount}
                 totalAmount={grandTotal}
