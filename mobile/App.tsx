@@ -1974,8 +1974,12 @@ export default function App() {
                   onPress={() => setPosMode('CATALOG')}
                   activeOpacity={0.8}
                 >
-                  <ShoppingBagIcon size={14} color={posMode === 'CATALOG' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
-                  <Text style={[styles.posModeText, posMode === 'CATALOG' && styles.posModeTextActive]}>
+                  <ShoppingBagIcon size={13} color={posMode === 'CATALOG' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
+                  <Text
+                    style={[styles.posModeText, posMode === 'CATALOG' && styles.posModeTextActive]}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                  >
                     Catalog
                   </Text>
                 </TouchableOpacity>
@@ -1986,9 +1990,13 @@ export default function App() {
                     onPress={() => setPosMode('NUMPAD')}
                     activeOpacity={0.8}
                   >
-                    <ZapIcon size={14} color={posMode === 'NUMPAD' ? '#D97706' : '#64748B'} strokeWidth={2.2} />
-                    <Text style={[styles.posModeText, posMode === 'NUMPAD' && styles.posModeTextActive]}>
-                      Quick Numpad
+                    <ZapIcon size={13} color={posMode === 'NUMPAD' ? '#D97706' : '#64748B'} strokeWidth={2.2} />
+                    <Text
+                      style={[styles.posModeText, posMode === 'NUMPAD' && styles.posModeTextActive]}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                    >
+                      Calculator
                     </Text>
                   </TouchableOpacity>
                 )}
@@ -1999,9 +2007,13 @@ export default function App() {
                     onPress={() => setContinuousScannerVisible(true)}
                     activeOpacity={0.8}
                   >
-                    <BarcodeIcon size={14} color="#10B981" strokeWidth={2.2} />
-                    <Text style={[styles.posModeText, styles.posModeTextScanner]}>
-                      Beep Scan
+                    <BarcodeIcon size={13} color="#10B981" strokeWidth={2.2} />
+                    <Text
+                      style={[styles.posModeText, styles.posModeTextScanner]}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                    >
+                      Scanner
                     </Text>
                   </TouchableOpacity>
                 )}
@@ -2014,7 +2026,7 @@ export default function App() {
                   activeOpacity={0.7}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <SettingsIcon size={14} color="#64748B" />
+                  <SettingsIcon size={13} color="#64748B" />
                 </TouchableOpacity>
               </View>
             )}
@@ -4485,23 +4497,27 @@ const styles = StyleSheet.create({
   },
   posModeSelector: {
     flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#F1F5F9',
     padding: 3,
-    marginHorizontal: 14,
+    marginHorizontal: 12,
     marginTop: 8,
     marginBottom: 6,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    gap: 4,
   },
   posModeBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 7,
+    height: 32,
+    paddingHorizontal: 6,
     borderRadius: 9,
-    gap: 6,
+    gap: 4,
+    overflow: 'hidden',
   },
   posModeBtnActive: {
     backgroundColor: '#FFFFFF',
@@ -4514,12 +4530,13 @@ const styles = StyleSheet.create({
   posModeBtnScanner: {
     backgroundColor: 'rgba(16, 185, 129, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
+    borderColor: 'rgba(16, 185, 129, 0.25)',
   },
   posModeText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     color: '#64748B',
+    letterSpacing: -0.2,
   },
   posModeTextActive: {
     color: '#0F172A',
@@ -5834,7 +5851,8 @@ const styles = StyleSheet.create({
     color: '#065F46',
   },
   posModeSettingsBtn: {
-    width: 32,
+    width: 28,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,
