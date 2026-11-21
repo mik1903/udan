@@ -1,7 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Platform } from 'react-native';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
+
+// Safe dynamic require for expo-print and expo-sharing
+let Print: any = null;
+let Sharing: any = null;
+try {
+  Print = require('expo-print');
+  Sharing = require('expo-sharing');
+} catch (e) {
+  // Native print/sharing modules not linked
+}
+
 import { Order, Product } from '../types';
 import { WhatsAppService } from './whatsappService';
 
@@ -665,6 +674,9 @@ ${report.closingNotes ? `\n📝 *Cashier Notes:* ${report.closingNotes}\n` : ''}
    * Generates a PDF file on the device filesystem.
    */
   async exportZReportPdf(report: ZReportSummary, organization?: any): Promise<string> {
+    if (!Print?.printToFileAsync) {
+      throw new Error('PDF Export is not available in simulator environment.');
+    }
     const html = this.generateZReportHtml(report, organization);
     const { uri } = await Print.printToFileAsync({
       html,
@@ -678,6 +690,9 @@ ${report.closingNotes ? `\n📝 *Cashier Notes:* ${report.closingNotes}\n` : ''}
    */
   async shareZReportPdf(report: ZReportSummary, organization?: any): Promise<boolean> {
     try {
+      if (!Sharing?.isAvailableAsync) {
+        throw new Error('Sharing is not available in simulator environment.');
+      }
       const pdfUri = await this.exportZReportPdf(report, organization);
       const isAvailable = await Sharing.isAvailableAsync();
       if (isAvailable) {

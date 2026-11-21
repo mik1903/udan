@@ -1,14 +1,24 @@
-import { Audio } from 'expo-av';
 import { Vibration } from 'react-native';
 
+// Safe dynamic require for expo-av to prevent crash when native module is missing (e.g. simulator)
+let Audio: any = null;
+try {
+  const expoAv = require('expo-av');
+  if (expoAv && expoAv.Audio) {
+    Audio = expoAv.Audio;
+  }
+} catch (e) {
+  // ExponentAV native module not linked
+}
+
 class ScannerAudioService {
-  private beepSound: Audio.Sound | null = null;
-  private errorSound: Audio.Sound | null = null;
+  private beepSound: any = null;
+  private errorSound: any = null;
   private isMuted: boolean = false;
   private isLoaded: boolean = false;
 
   async init() {
-    if (this.isLoaded) return;
+    if (this.isLoaded || !Audio) return;
     try {
       await Audio.setAudioModeAsync({
         playsInSilentModeIOS: true,

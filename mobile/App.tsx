@@ -1,3 +1,4 @@
+import 'react-native-url-polyfill/auto';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   SafeAreaView,
@@ -141,6 +142,7 @@ export default function App() {
   const [upiAccounts, setUpiAccounts] = useState<UpiAccount[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [paymentLogs, setPaymentLogs] = useState<PaymentLog[]>([]);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   // Dynamically derived list of all categories in the store catalog
   const existingCategories = useMemo(() => {
@@ -625,6 +627,28 @@ export default function App() {
       loadPaymentLogs(targetOrgId),
       loadTeamMembers(targetOrgId),
     ]);
+  }
+
+  async function handleUserPullToRefresh() {
+    setIsRefreshing(true);
+    try {
+      await refreshAllData();
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Catalog Refreshed',
+        message: 'Loaded latest stock and valuation.',
+      });
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Sync Warning',
+        message: err?.message || 'Could not refresh data.',
+      });
+    } finally {
+      setIsRefreshing(false);
+    }
   }
 
   async function loadProducts(orgId?: string) {
@@ -1960,6 +1984,15 @@ export default function App() {
         <View style={styles.headerRightActions}>
           <TouchableOpacity
             style={styles.bellBtn}
+            onPress={handleUserPullToRefresh}
+            disabled={isRefreshing}
+            activeOpacity={0.8}
+          >
+            <RefreshIcon size={16} color={Colors.textPrimary} strokeWidth={2.2} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.bellBtn}
             onPress={() => setNotificationModalVisible(true)}
             activeOpacity={0.8}
           >
@@ -1992,6 +2025,8 @@ export default function App() {
             products={products}
             holdOrdersCount={holdOrdersCount}
             isAdmin={activeUserRole === 'OWNER'}
+            refreshing={isRefreshing}
+            onRefresh={handleUserPullToRefresh}
             onOpenNewProduct={() => setNewProductModalVisible(true)}
             onOpenRestock={(product) => {
               setSelectedProductToRestock(product);

@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  RefreshControl,
 } from 'react-native';
 import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Product } from '../types';
@@ -17,6 +18,7 @@ import {
   EyeIcon,
   SettingsIcon,
   ClockIcon,
+  RefreshIcon,
 } from './Icons';
 import { Colors } from '../theme/colors';
 
@@ -24,6 +26,8 @@ interface InventoryViewProps {
   products: Product[];
   holdOrdersCount?: number;
   isAdmin?: boolean;
+  refreshing?: boolean;
+  onRefresh?: () => Promise<void> | void;
   onOpenNewProduct: () => void;
   onOpenRestock: (product: Product) => void;
   onOpenEditStock: (product: Product) => void;
@@ -37,6 +41,8 @@ export function InventoryView({
   products,
   holdOrdersCount = 0,
   isAdmin = true,
+  refreshing = false,
+  onRefresh,
   onOpenNewProduct,
   onOpenRestock,
   onOpenEditStock,
@@ -82,11 +88,34 @@ export function InventoryView({
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={!!refreshing}
+              onRefresh={onRefresh}
+              tintColor={Colors.black}
+              colors={[Colors.black]}
+            />
+          ) : undefined
+        }
         ListHeaderComponent={
           <View style={styles.headerComponentContainer}>
-            {/* Screen Title */}
+            {/* Screen Title & Quick Refresh Button */}
             <View style={styles.titleRow}>
               <Text style={styles.screenTitle}>Inventory</Text>
+              {onRefresh && (
+                <TouchableOpacity
+                  style={styles.refreshPill}
+                  onPress={onRefresh}
+                  disabled={refreshing}
+                  activeOpacity={0.7}
+                >
+                  <RefreshIcon size={14} color="#374151" strokeWidth={2.2} />
+                  <Text style={styles.refreshPillText}>
+                    {refreshing ? 'Syncing...' : 'Refresh'}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
 
             {/* Segmented Filter Pills */}
@@ -325,8 +354,27 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 12,
     paddingTop: 4,
+  },
+  refreshPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  refreshPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#374151',
   },
   screenTitle: {
     fontSize: 32,

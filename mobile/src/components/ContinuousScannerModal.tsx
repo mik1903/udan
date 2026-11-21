@@ -13,7 +13,22 @@ import {
   Platform,
   StatusBar,
 } from 'react-native';
-import { CameraView, useCameraPermissions, BarcodeScanningResult } from 'expo-camera';
+// Safe dynamic require for expo-camera so the app does not crash if native module is absent (e.g. simulator)
+let CameraView: any = null;
+let useCameraPermissions: () => [any, () => Promise<any>] = () => [{ granted: true }, async () => ({ granted: true })];
+type BarcodeScanningResult = { data: string; type: string };
+
+try {
+  const expoCam = require('expo-camera');
+  if (expoCam && expoCam.CameraView) {
+    CameraView = expoCam.CameraView;
+    if (expoCam.useCameraPermissions) {
+      useCameraPermissions = expoCam.useCameraPermissions;
+    }
+  }
+} catch (e) {
+  // Native ExpoCamera module not linked
+}
 import { Product, CartItem } from '../types';
 import { scannerAudio } from '../services/scannerAudioService';
 import {
@@ -321,25 +336,33 @@ export function ContinuousScannerModal({
           </View>
         ) : (
           <View style={styles.cameraContainer}>
-            <CameraView
-              style={StyleSheet.absoluteFillObject}
-              facing={cameraFacing}
-              enableTorch={torchEnabled}
-              barcodeScannerSettings={{
-                barcodeTypes: [
-                  'ean13',
-                  'ean8',
-                  'upc_a',
-                  'upc_e',
-                  'code128',
-                  'code39',
-                  'qr',
-                  'codabar',
-                  'itf14',
-                ],
-              }}
-              onBarcodeScanned={handleBarcodeScanned}
-            />
+            {CameraView ? (
+              <CameraView
+                style={StyleSheet.absoluteFillObject}
+                facing={cameraFacing}
+                enableTorch={torchEnabled}
+                barcodeScannerSettings={{
+                  barcodeTypes: [
+                    'ean13',
+                    'ean8',
+                    'upc_a',
+                    'upc_e',
+                    'code128',
+                    'code39',
+                    'qr',
+                    'codabar',
+                    'itf14',
+                  ],
+                }}
+                onBarcodeScanned={handleBarcodeScanned}
+              />
+            ) : (
+              <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#111827', justifyContent: 'center', alignItems: 'center' }]}>
+                <BarcodeIcon size={48} color="#9CA3AF" />
+                <Text style={{ color: '#FFFFFF', marginTop: 12, fontWeight: '700' }}>Camera unavailable on Simulator</Text>
+                <Text style={{ color: '#9CA3AF', fontSize: 12, marginTop: 4 }}>Type barcode in the input below</Text>
+              </View>
+            )}
 
             {/* Dark Mask Vignette Around Target Area */}
             <View style={styles.maskContainer} pointerEvents="none">
