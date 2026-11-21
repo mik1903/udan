@@ -2023,14 +2023,14 @@ export default function App() {
                 >
                   <ShoppingBagIcon
                     size={13}
-                    color={posMode === 'CATALOG' ? '#0F172A' : (isDarkMode ? '#94A3B8' : '#64748B')}
+                    color={posMode === 'CATALOG' ? (isDarkMode ? '#000000' : '#000000') : (isDarkMode ? '#94A3B8' : '#64748B')}
                     strokeWidth={2.2}
                   />
                   <Text
                     style={[
                       styles.posModeText,
                       isDarkMode && { color: '#94A3B8' },
-                      posMode === 'CATALOG' && (isDarkMode ? { color: '#0F172A' } : styles.posModeTextActive),
+                      posMode === 'CATALOG' && (isDarkMode ? { color: '#000000' } : styles.posModeTextActive),
                     ]}
                     numberOfLines={1}
                     ellipsizeMode="tail"
@@ -2050,14 +2050,14 @@ export default function App() {
                   >
                     <ZapIcon
                       size={13}
-                      color={posMode === 'NUMPAD' ? '#0F172A' : (isDarkMode ? '#94A3B8' : '#64748B')}
+                      color={posMode === 'NUMPAD' ? (isDarkMode ? '#000000' : '#000000') : (isDarkMode ? '#94A3B8' : '#64748B')}
                       strokeWidth={2.2}
                     />
                     <Text
                       style={[
                         styles.posModeText,
                         isDarkMode && { color: '#94A3B8' },
-                        posMode === 'NUMPAD' && (isDarkMode ? { color: '#0F172A' } : styles.posModeTextActive),
+                        posMode === 'NUMPAD' && (isDarkMode ? { color: '#000000' } : styles.posModeTextActive),
                       ]}
                       numberOfLines={1}
                       ellipsizeMode="tail"
@@ -2193,7 +2193,7 @@ export default function App() {
                           size={13}
                           color={
                             catalogLayout === 'grid'
-                              ? (isDarkMode ? '#0F1115' : '#0F172A')
+                              ? (isDarkMode ? '#000000' : '#000000')
                               : (isDarkMode ? '#64748B' : '#94A3B8')
                           }
                           strokeWidth={catalogLayout === 'grid' ? 2.6 : 2}
@@ -2212,7 +2212,7 @@ export default function App() {
                           size={13}
                           color={
                             catalogLayout === 'list'
-                              ? (isDarkMode ? '#0F1115' : '#0F172A')
+                              ? (isDarkMode ? '#000000' : '#000000')
                               : (isDarkMode ? '#64748B' : '#94A3B8')
                           }
                           strokeWidth={catalogLayout === 'list' ? 2.6 : 2}
@@ -2867,7 +2867,7 @@ export default function App() {
                   <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Appearance & Theme</Text>
                 </View>
                 <View style={{ backgroundColor: isDarkMode ? '#20232B' : '#F1F5F9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: isDarkMode ? '#2E3544' : '#E5E7EB' }}>
-                  <Text style={{ fontSize: 10, fontWeight: '800', color: isDarkMode ? '#34D399' : '#0F172A' }}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: isDarkMode ? '#34D399' : '#000000' }}>
                     {isDarkMode ? '🌙 DARK ACTIVE' : '☀️ LIGHT ACTIVE'}
                   </Text>
                 </View>
@@ -3027,7 +3027,7 @@ export default function App() {
                     onPress={() => updateCatalogLayout('grid')}
                     activeOpacity={0.8}
                   >
-                    <GridIcon size={12} color={catalogLayout === 'grid' ? (isDarkMode ? '#0F1115' : '#0F172A') : (isDarkMode ? '#94A3B8' : '#64748B')} />
+                    <GridIcon size={12} color={catalogLayout === 'grid' ? (isDarkMode ? '#000000' : '#000000') : (isDarkMode ? '#94A3B8' : '#64748B')} />
                     <Text style={[
                       styles.paperWidthPillText,
                       isDarkMode && { color: '#94A3B8' },
@@ -3045,7 +3045,7 @@ export default function App() {
                     onPress={() => updateCatalogLayout('list')}
                     activeOpacity={0.8}
                   >
-                    <ListIcon size={12} color={catalogLayout === 'list' ? (isDarkMode ? '#0F1115' : '#0F172A') : (isDarkMode ? '#94A3B8' : '#64748B')} />
+                    <ListIcon size={12} color={catalogLayout === 'list' ? (isDarkMode ? '#000000' : '#000000') : (isDarkMode ? '#94A3B8' : '#64748B')} />
                     <Text style={[
                       styles.paperWidthPillText,
                       isDarkMode && { color: '#94A3B8' },
@@ -3167,7 +3167,7 @@ export default function App() {
                   activeOpacity={0.8}
                 >
                   <BluetoothIcon size={14} color="#3B82F6" />
-                  <Text style={[{ fontSize: 12, fontWeight: '700', color: '#0F172A' }, isDarkMode && { color: '#FFFFFF' }]}>
+                  <Text style={[{ fontSize: 12, fontWeight: '700', color: '#000000' }, isDarkMode && { color: '#FFFFFF' }]}>
                     Pair Bluetooth Printer & Test Slip
                   </Text>
                 </TouchableOpacity>
@@ -4802,7 +4802,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   posModeTextActive: {
-    color: '#0F172A',
+    color: '#000000',
     fontWeight: '700',
   },
   posModeTextScanner: {
@@ -5786,8 +5786,8 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
   },
   chipItemActive: {
-    backgroundColor: '#0F172A',
-    borderColor: '#0F172A',
+    backgroundColor: '#000000',
+    borderColor: '#000000',
   },
   chipItemNew: {
     backgroundColor: '#EFF6FF',

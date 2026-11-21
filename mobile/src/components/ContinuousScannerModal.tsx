@@ -913,7 +913,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   unregInput: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#000000',
     color: '#FFFFFF',
     fontSize: 13,
     borderRadius: 8,
@@ -937,7 +937,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   bottomDrawer: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#000000',
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
     paddingHorizontal: 16,
@@ -1021,7 +1021,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#000000',
     borderRadius: 6,
     paddingHorizontal: 4,
     paddingVertical: 2,

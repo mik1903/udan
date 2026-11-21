@@ -235,7 +235,7 @@ export function ThermalReceiptModal({
               <Switch
                 value={autoPrintEnabled}
                 onValueChange={onSetAutoPrint}
-                trackColor={{ false: '#E2E8F0', true: '#0F172A' }}
+                trackColor={{ false: '#E2E8F0', true: '#000000' }}
                 thumbColor="#FFFFFF"
               />
             </View>
@@ -321,14 +321,14 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#000000',
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
   },
   subTitle: {
     fontSize: 11,
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   widthTabTextActive: {
-    color: '#0F172A',
+    color: '#000000',
     fontWeight: '800',
   },
   deviceStatusBar: {
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   deviceName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   deviceMeta: {
     fontSize: 10,
@@ -515,7 +515,7 @@ const styles = StyleSheet.create({
   autoPrintTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   autoPrintSub: {
     fontSize: 11,
@@ -533,11 +533,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#000000',
     borderRadius: 14,
     height: 50,
     gap: 8,
-    shadowColor: '#0F172A',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
     shadowRadius: 5,

@@ -118,7 +118,7 @@ export function QuickNumpadView({
   return (
     <View style={[styles.container, isDarkMode && { backgroundColor: '#0B0D13' }]}>
       {/* Till Display Screen */}
-      <View style={[styles.displayCard, isDarkMode && { backgroundColor: '#16181F', borderWidth: 1, borderColor: '#2A2E39' }]}>
+      <View style={[styles.displayCard, isDarkMode && { backgroundColor: '#000000', borderWidth: 1, borderColor: '#2A2E39' }]}>
         <View style={styles.displayTopRow}>
           <View style={styles.badgeRow}>
             <View style={styles.quickBadge}>
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   displayCard: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#000000',
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
   keyText: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   operatorKeyBtn: {
     flex: 1,

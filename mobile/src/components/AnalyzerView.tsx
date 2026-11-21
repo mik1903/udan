@@ -570,7 +570,7 @@ export function AnalyzerView({
                             onPress={() => onOpenThermalPrint?.(o)}
                             activeOpacity={0.75}
                           >
-                            <PrinterIcon size={14} color="#0F172A" />
+                            <PrinterIcon size={14} color="#000000" />
                             <Text style={styles.txPrintBtnText}>Print Slip</Text>
                           </TouchableOpacity>
                         )}
@@ -617,7 +617,7 @@ export function AnalyzerView({
               onPress={onOpenZReport}
               activeOpacity={0.8}
             >
-              <ReceiptIcon size={14} color={isDarkMode ? '#FFFFFF' : '#0F172A'} />
+              <ReceiptIcon size={14} color={isDarkMode ? '#FFFFFF' : '#000000'} />
               <Text style={[styles.zReportHeaderBtnText, isDarkMode && { color: '#FFFFFF' }]}>Z-Report</Text>
             </TouchableOpacity>
           )}
@@ -627,7 +627,7 @@ export function AnalyzerView({
               onPress={onOpenCustomerDirectory}
               activeOpacity={0.8}
             >
-              <UsersIcon size={14} color={isDarkMode ? '#FFFFFF' : '#0F172A'} />
+              <UsersIcon size={14} color={isDarkMode ? '#FFFFFF' : '#000000'} />
               <Text style={[styles.customerDirectoryPillText, isDarkMode && { color: '#FFFFFF' }]}>Customers</Text>
             </TouchableOpacity>
           )}
@@ -1234,7 +1234,7 @@ const styles = StyleSheet.create({
   customerDirectoryPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   zReportHeaderBtn: {
     flexDirection: 'row',
@@ -1250,7 +1250,7 @@ const styles = StyleSheet.create({
   zReportHeaderBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   zReportBanner: {
     flexDirection: 'row',
@@ -2168,7 +2168,7 @@ const styles = StyleSheet.create({
   txPrintBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   txDeleteBtn: {
     flexDirection: 'row',

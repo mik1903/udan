@@ -387,7 +387,7 @@ ${report.closingNotes ? `\n📝 *Cashier Notes:* ${report.closingNotes}\n` : ''}
         <style>
           body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            color: #0f172a;
+            color: #000000;
             margin: 0;
             padding: 24px;
             background-color: #ffffff;
@@ -395,7 +395,7 @@ ${report.closingNotes ? `\n📝 *Cashier Notes:* ${report.closingNotes}\n` : ''}
           }
           .header {
             text-align: center;
-            border-bottom: 2px solid #0f172a;
+            border-bottom: 2px solid #000000;
             padding-bottom: 16px;
             margin-bottom: 20px;
           }
@@ -404,7 +404,7 @@ ${report.closingNotes ? `\n📝 *Cashier Notes:* ${report.closingNotes}\n` : ''}
             font-weight: 800;
             letter-spacing: 0.5px;
             margin: 0 0 4px 0;
-            color: #0f172a;
+            color: #000000;
           }
           .subtitle {
             font-size: 13px;
@@ -413,7 +413,7 @@ ${report.closingNotes ? `\n📝 *Cashier Notes:* ${report.closingNotes}\n` : ''}
           }
           .badge {
             display: inline-block;
-            background: #0f172a;
+            background: #000000;
             color: #ffffff;
             padding: 4px 12px;
             border-radius: 4px;
@@ -467,7 +467,7 @@ ${report.closingNotes ? `\n📝 *Cashier Notes:* ${report.closingNotes}\n` : ''}
           .kpi-num {
             font-size: 20px;
             font-weight: 900;
-            color: #0f172a;
+            color: #000000;
             margin-top: 4px;
           }
           .kpi-sub {
@@ -483,7 +483,7 @@ ${report.closingNotes ? `\n📝 *Cashier Notes:* ${report.closingNotes}\n` : ''}
             padding-bottom: 6px;
             margin-top: 20px;
             margin-bottom: 10px;
-            color: #0f172a;
+            color: #000000;
             text-transform: uppercase;
             letter-spacing: 0.5px;
           }

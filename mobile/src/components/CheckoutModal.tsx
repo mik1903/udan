@@ -539,7 +539,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
     paddingVertical: 0,
   },
   splitDisabledText: {

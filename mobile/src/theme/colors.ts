@@ -12,10 +12,10 @@ export const LightColors = {
   border: '#E5E7EB',          // Delicate hairline card divider
   borderLight: '#F3F4F6',     // Ultra-light borders
 
-  // Primary Theme: Deep Obsidian Black & White (Milo Style)
-  black: '#0F1115',           // Bold primary buttons, active pills, deep contrast
+  // Primary Theme: Pure Black & White
+  black: '#000000',           // Bold primary buttons, active pills, deep contrast
   white: '#FFFFFF',           // Pure white
-  primary: '#0F1115',         // Primary action color
+  primary: '#000000',         // Primary action color
   primaryText: '#FFFFFF',     // Text on primary buttons
 
   // Signature Milo Virtual Card (Dark Luxe Card)

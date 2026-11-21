@@ -154,7 +154,7 @@ export function MultiCartTabsBar({
           activeOpacity={0.8}
         >
           <View style={[styles.newTabIconWrapper, isDarkMode && { backgroundColor: '#2E3544' }]}>
-            <PlusIcon size={12} color={isDarkMode ? '#FFFFFF' : '#0F172A'} strokeWidth={3} />
+            <PlusIcon size={12} color={isDarkMode ? '#FFFFFF' : '#000000'} strokeWidth={3} />
           </View>
           <Text style={[styles.newTabText, isDarkMode && { color: '#FFFFFF' }]}>New Customer</Text>
         </TouchableOpacity>
@@ -222,8 +222,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   tabPillActive: {
-    backgroundColor: '#0F172A',
-    borderColor: '#0F172A',
+    backgroundColor: '#000000',
+    borderColor: '#000000',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,

@@ -137,7 +137,7 @@ export function DynamicQrSheet({
                 onPress={() => onOpenThermalPrint(order)}
                 activeOpacity={0.85}
               >
-                <PrinterIcon size={14} color="#0F172A" />
+                <PrinterIcon size={14} color="#000000" />
                 <Text style={styles.thermalPrintBtnText}>Print Slip</Text>
               </TouchableOpacity>
             )}
@@ -388,6 +388,6 @@ const styles = StyleSheet.create({
   thermalPrintBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
 });

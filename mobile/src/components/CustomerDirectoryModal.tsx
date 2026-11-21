@@ -121,7 +121,7 @@ _We look forward to serving you!_`;
               {copiedNotice ? (
                 <CheckCircleIcon size={14} color="#059669" />
               ) : (
-                <ShareIcon size={14} color="#0F172A" />
+                <ShareIcon size={14} color="#000000" />
               )}
               <Text style={[styles.broadcastBtnText, copiedNotice && styles.broadcastBtnTextCopied]}>
                 {copiedNotice ? 'Copied List!' : 'Export List'}
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
   },
   subTitle: {
     fontSize: 11,
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
   statNum: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
   },
   statLabel: {
     fontSize: 10,
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   broadcastBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   broadcastBtnTextCopied: {
     color: '#059669',
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#0F172A',
+    color: '#000000',
     paddingVertical: 0,
   },
   listContainer: {
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
   avatarText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
   },
   customerDetails: {
     flex: 1,
@@ -363,7 +363,7 @@ const styles = StyleSheet.create({
   customerName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   customerPhone: {
     fontSize: 11,
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
     marginBottom: 6,
     textAlign: 'center',
   },

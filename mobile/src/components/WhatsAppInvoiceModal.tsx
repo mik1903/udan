@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
   },
   subTitle: {
     fontSize: 11,
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   billOrderNumber: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   billItemsCount: {
     fontSize: 11,
@@ -399,13 +399,13 @@ const styles = StyleSheet.create({
   countryCodeText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   phoneInput: {
     flex: 1,
     fontSize: 16,
     fontWeight: '600',
-    color: '#0F172A',
+    color: '#000000',
     paddingVertical: 0,
   },
   validCheckCircle: {
@@ -431,7 +431,7 @@ const styles = StyleSheet.create({
   nameInput: {
     flex: 1,
     fontSize: 14,
-    color: '#0F172A',
+    color: '#000000',
     paddingVertical: 0,
   },
   recentSection: {

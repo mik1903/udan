@@ -204,7 +204,7 @@ export function DayEndClosingModal({
         <View style={[styles.headerBar, { backgroundColor: headerBg, borderBottomColor: borderColor }]}>
           <View style={styles.headerLeft}>
             <View style={[styles.headerIconCircle, { backgroundColor: subBg }]}>
-              <ReceiptIcon size={20} color={isDarkMode ? '#FFFFFF' : '#0F172A'} />
+              <ReceiptIcon size={20} color={isDarkMode ? '#FFFFFF' : '#000000'} />
             </View>
             <View>
               <Text style={[styles.headerTitle, { color: textPrimary }]}>DAY-END CLOSING HISAB</Text>
@@ -214,7 +214,7 @@ export function DayEndClosingModal({
             </View>
           </View>
           <TouchableOpacity style={[styles.closeBtn, { backgroundColor: subBg }]} onPress={onClose} activeOpacity={0.7}>
-            <CloseIcon size={20} color={isDarkMode ? '#FFFFFF' : '#0F172A'} />
+            <CloseIcon size={20} color={isDarkMode ? '#FFFFFF' : '#000000'} />
           </TouchableOpacity>
         </View>
 
@@ -228,7 +228,7 @@ export function DayEndClosingModal({
             }}
             activeOpacity={0.8}
           >
-            <ClockIcon size={14} color={activeTab === 'CLOSING' ? (isDarkMode ? '#0F1115' : '#0F172A') : textSecondary} strokeWidth={2.2} />
+            <ClockIcon size={14} color={activeTab === 'CLOSING' ? (isDarkMode ? '#000000' : '#000000') : textSecondary} strokeWidth={2.2} />
             <Text style={[styles.tabBtnText, { color: textSecondary }, activeTab === 'CLOSING' && styles.tabBtnTextActive, isDarkMode && activeTab === 'CLOSING' && { color: '#0F1115' }]}>
               Today's Hisab ({report.dateDisplay})
             </Text>
@@ -239,7 +239,7 @@ export function DayEndClosingModal({
             onPress={() => setActiveTab('HISTORY')}
             activeOpacity={0.8}
           >
-            <ReceiptIcon size={14} color={activeTab === 'HISTORY' ? (isDarkMode ? '#0F1115' : '#0F172A') : textSecondary} strokeWidth={2.2} />
+            <ReceiptIcon size={14} color={activeTab === 'HISTORY' ? (isDarkMode ? '#000000' : '#000000') : textSecondary} strokeWidth={2.2} />
             <Text style={[styles.tabBtnText, { color: textSecondary }, activeTab === 'HISTORY' && styles.tabBtnTextActive, isDarkMode && activeTab === 'HISTORY' && { color: '#0F1115' }]}>
               Past Closures ({historyReports.length})
             </Text>

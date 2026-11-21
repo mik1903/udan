@@ -160,7 +160,7 @@ export function InvoicesView({
         {/* Top Header Row */}
         <View style={styles.cardHeaderRow}>
           <View style={styles.invoiceIdWrapper}>
-            <FileTextIcon size={14} color={isDarkMode ? '#FFFFFF' : '#0F172A'} strokeWidth={2.2} />
+            <FileTextIcon size={14} color={isDarkMode ? '#FFFFFF' : '#000000'} strokeWidth={2.2} />
             <Text style={[styles.invoiceIdText, isDarkMode && { color: '#FFFFFF' }]}>#{item.orderNumber}</Text>
           </View>
 
@@ -270,7 +270,7 @@ export function InvoicesView({
             }}
             activeOpacity={0.8}
           >
-            <PrinterIcon size={13} color={isDarkMode ? '#FFFFFF' : '#0F172A'} strokeWidth={2.2} />
+            <PrinterIcon size={13} color={isDarkMode ? '#FFFFFF' : '#000000'} strokeWidth={2.2} />
             <Text style={[styles.actionBtnPrintText, isDarkMode && { color: '#FFFFFF' }]}>Print</Text>
           </TouchableOpacity>
 
@@ -475,7 +475,7 @@ export function InvoicesView({
         showsVerticalScrollIndicator={false}
         refreshControl={
           onRefresh ? (
-            <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={isDarkMode ? '#FFFFFF' : '#0F172A'} />
+            <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={isDarkMode ? '#FFFFFF' : '#000000'} />
           ) : undefined
         }
         ListEmptyComponent={
@@ -508,7 +508,7 @@ export function InvoicesView({
                 onPress={() => setSelectedOrder(null)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <CloseIcon size={18} color={isDarkMode ? '#FFFFFF' : '#0F172A'} />
+                <CloseIcon size={18} color={isDarkMode ? '#FFFFFF' : '#000000'} />
               </TouchableOpacity>
             </View>
 
@@ -602,7 +602,7 @@ export function InvoicesView({
                 }}
                 activeOpacity={0.8}
               >
-                <PrinterIcon size={16} color={isDarkMode ? '#FFFFFF' : '#0F172A'} strokeWidth={2.4} />
+                <PrinterIcon size={16} color={isDarkMode ? '#FFFFFF' : '#000000'} strokeWidth={2.4} />
                 <Text style={[styles.modalActionPrintText, isDarkMode && { color: '#FFFFFF' }]}>Print Thermal</Text>
               </TouchableOpacity>
             </View>
@@ -635,7 +635,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
     letterSpacing: -0.5,
   },
   headerSub: {
@@ -644,7 +644,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   totalBadge: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#000000',
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 10,
@@ -683,7 +683,7 @@ const styles = StyleSheet.create({
   kpiValue: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
     marginTop: 2,
   },
   kpiSub: {
@@ -706,7 +706,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 12.5,
-    color: '#0F172A',
+    color: '#000000',
     paddingVertical: 0,
   },
   filterScroll: {
@@ -723,8 +723,8 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   filterPillActive: {
-    backgroundColor: '#0F172A',
-    borderColor: '#0F172A',
+    backgroundColor: '#000000',
+    borderColor: '#000000',
   },
   filterPillText: {
     fontSize: 11.5,
@@ -766,7 +766,7 @@ const styles = StyleSheet.create({
   invoiceIdText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
     letterSpacing: -0.2,
   },
   statusAndTimeRow: {
@@ -840,12 +840,12 @@ const styles = StyleSheet.create({
   currencySymbol: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   totalAmountText: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
     letterSpacing: -0.5,
   },
   paymentModePill: {
@@ -939,7 +939,7 @@ const styles = StyleSheet.create({
   actionBtnPrintText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   actionBtnDetails: {
     flex: 1,
@@ -972,7 +972,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
     marginBottom: 6,
   },
   emptySub: {
@@ -1008,7 +1008,7 @@ const styles = StyleSheet.create({
   modalInvoiceTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
   },
   modalInvoiceDate: {
     fontSize: 12,
@@ -1051,7 +1051,7 @@ const styles = StyleSheet.create({
   modalTotalAmount: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
   },
   modalSectionHeading: {
     fontSize: 13,
@@ -1084,7 +1084,7 @@ const styles = StyleSheet.create({
   tableItemName: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   tableItemUnit: {
     fontSize: 10.5,
@@ -1101,7 +1101,7 @@ const styles = StyleSheet.create({
   tableLineTotal: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
     width: 65,
     textAlign: 'right',
   },
@@ -1124,7 +1124,7 @@ const styles = StyleSheet.create({
   summaryVal: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#0F172A',
+    color: '#000000',
   },
   summaryTotalLine: {
     borderTopWidth: 1,
@@ -1135,12 +1135,12 @@ const styles = StyleSheet.create({
   summaryTotalLabel: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
   },
   summaryTotalVal: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
   },
   paymentDetailsBox: {
     backgroundColor: '#FFFFFF',
@@ -1159,7 +1159,7 @@ const styles = StyleSheet.create({
   paymentDetailsVal: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   paymentNoteVal: {
     fontSize: 11.5,
@@ -1204,6 +1204,6 @@ const styles = StyleSheet.create({
   modalActionPrintText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
 });

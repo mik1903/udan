@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
   },
   modalSubtitle: {
     fontSize: 12,
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   cartCardActive: {
-    borderColor: '#0F172A',
+    borderColor: '#000000',
     backgroundColor: '#FFFFFF',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
   cardName: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#000000',
   },
   cardNote: {
     fontSize: 12,
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     fontSize: 14,
     fontWeight: '600',
-    color: '#0F172A',
+    color: '#000000',
   },
   noteInput: {
     backgroundColor: '#FFFFFF',
@@ -449,7 +449,7 @@ const styles = StyleSheet.create({
   itemPrice: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#0F172A',
+    color: '#000000',
   },
   cardFooter: {
     flexDirection: 'row',
@@ -465,7 +465,7 @@ const styles = StyleSheet.create({
   footerTotal: {
     fontSize: 17,
     fontWeight: '900',
-    color: '#0F172A',
+    color: '#000000',
   },
   resumeBtn: {
     paddingHorizontal: 14,
@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#000000',
   },
   checkoutBtnText: {
     fontSize: 12.5,
@@ -505,7 +505,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#000000',
     paddingVertical: 13,
     borderRadius: 12,
   },
