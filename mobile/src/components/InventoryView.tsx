@@ -35,6 +35,7 @@ interface InventoryViewProps {
   onGoToPos?: () => void;
   onGoToReports?: () => void;
   onGoToProfile?: () => void;
+  isDarkMode?: boolean;
 }
 
 export function InventoryView({
@@ -50,6 +51,7 @@ export function InventoryView({
   onGoToPos,
   onGoToReports,
   onGoToProfile,
+  isDarkMode = false,
 }: InventoryViewProps) {
   const [selectedCat, setSelectedCat] = useState('Overview');
   const listRef = React.useRef<FlatList>(null);
@@ -81,7 +83,7 @@ export function InventoryView({
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isDarkMode && { backgroundColor: '#0B0D13' }]}>
       <FlatList
         ref={listRef}
         data={sorted}
@@ -102,7 +104,7 @@ export function InventoryView({
           <View style={styles.headerComponentContainer}>
             {/* Screen Title */}
             <View style={styles.titleRow}>
-              <Text style={styles.screenTitle}>Inventory</Text>
+              <Text style={[styles.screenTitle, isDarkMode && { color: '#FFFFFF' }]}>Inventory</Text>
             </View>
 
             {/* Segmented Filter Pills */}
@@ -117,11 +119,21 @@ export function InventoryView({
                 return (
                   <TouchableOpacity
                     key={cat}
-                    style={[styles.catPill, isActive && styles.catPillActive]}
+                    style={[
+                      styles.catPill,
+                      isActive && styles.catPillActive,
+                      isDarkMode && (isActive
+                        ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
+                        : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
+                    ]}
                     onPress={() => setSelectedCat(cat)}
                     activeOpacity={0.8}
                   >
-                    <Text style={[styles.catPillText, isActive && styles.catPillTextActive]}>
+                    <Text style={[
+                      styles.catPillText,
+                      isActive && styles.catPillTextActive,
+                      isDarkMode && (isActive ? { color: '#0F1115' } : { color: '#FFFFFF' }),
+                    ]}>
                       {cat}
                     </Text>
                   </TouchableOpacity>
@@ -130,7 +142,7 @@ export function InventoryView({
             </ScrollView>
 
             {/* Signature Hero Udan Live Stock Valuation Card */}
-            <View style={styles.heroCard}>
+            <View style={[styles.heroCard, isDarkMode && { backgroundColor: '#12141A', borderColor: '#2A2E39' }]}>
               <View style={styles.heroTopRow}>
                 <View style={styles.cardLogoPill}>
                   <Text style={styles.cardLogoText}>UDAN</Text>
@@ -177,15 +189,15 @@ export function InventoryView({
 
             {/* Section Header: Stock Items */}
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionHeading}>Stock Items</Text>
+              <Text style={[styles.sectionHeading, isDarkMode && { color: '#FFFFFF' }]}>Stock Items</Text>
               {isAdmin && (
                 <TouchableOpacity
-                  style={styles.newProdInlineBtn}
+                  style={[styles.newProdInlineBtn, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}
                   onPress={onOpenNewProduct}
                   activeOpacity={0.8}
                 >
-                  <PlusIcon size={12} color={Colors.textPrimary} strokeWidth={2.6} />
-                  <Text style={styles.newProdInlineText}>Add Product</Text>
+                  <PlusIcon size={12} color={isDarkMode ? '#FFFFFF' : Colors.textPrimary} strokeWidth={2.6} />
+                  <Text style={[styles.newProdInlineText, isDarkMode && { color: '#FFFFFF' }]}>Add Product</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -209,16 +221,16 @@ export function InventoryView({
             : Math.min(100, Math.max(4, Math.round((item.currentStock / baselineStock) * 100)));
 
           return (
-            <View style={styles.prodCard}>
+            <View style={[styles.prodCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
               <View style={styles.prodTopRow}>
                 {/* Monogram squircle avatar */}
-                <View style={styles.monogram}>
-                  <Text style={styles.monogramText}>{monogram}</Text>
+                <View style={[styles.monogram, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
+                  <Text style={[styles.monogramText, isDarkMode && { color: '#FFFFFF' }]}>{monogram}</Text>
                 </View>
 
                 <View style={styles.prodDetails}>
-                  <Text style={styles.prodName}>{item.name}</Text>
-                  <Text style={styles.prodMeta}>
+                  <Text style={[styles.prodName, isDarkMode && { color: '#FFFFFF' }]}>{item.name}</Text>
+                  <Text style={[styles.prodMeta, isDarkMode && { color: '#94A3B8' }]}>
                     {item.sku ? item.sku : item.category || 'General Product'}
                   </Text>
                 </View>
@@ -228,12 +240,22 @@ export function InventoryView({
                   style={[
                     styles.stockTag,
                     isOut ? styles.stockTagOut : isLow ? styles.stockTagLow : styles.stockTagOk,
+                    isDarkMode && (
+                      isOut ? { backgroundColor: 'rgba(239, 68, 68, 0.2)' }
+                      : isLow ? { backgroundColor: 'rgba(245, 158, 11, 0.2)' }
+                      : { backgroundColor: 'rgba(16, 185, 129, 0.2)' }
+                    ),
                   ]}
                 >
                   <Text
                     style={[
                       styles.stockTagText,
                       isOut ? styles.textOut : isLow ? styles.textLow : styles.textOk,
+                      isDarkMode && (
+                        isOut ? { color: '#F87171' }
+                        : isLow ? { color: '#FBBF24' }
+                        : { color: '#34D399' }
+                      ),
                     ]}
                   >
                     {isOut ? 'Out' : `${item.currentStock} left`}
@@ -242,7 +264,7 @@ export function InventoryView({
               </View>
 
               {/* Progress Line Track */}
-              <View style={styles.meterTrack}>
+              <View style={[styles.meterTrack, isDarkMode && { backgroundColor: '#2E3544' }]}>
                 <View
                   style={[
                     styles.meterFill,
@@ -258,36 +280,36 @@ export function InventoryView({
 
               <View style={styles.prodFooter}>
                 <View style={styles.priceCol}>
-                  <Text style={styles.priceMainText}>₹{item.sellingPrice.toFixed(0)}</Text>
-                  <Text style={styles.costSubText}>Cost ₹{item.costPrice.toFixed(0)}</Text>
+                  <Text style={[styles.priceMainText, isDarkMode && { color: '#FFFFFF' }]}>₹{item.sellingPrice.toFixed(0)}</Text>
+                  <Text style={[styles.costSubText, isDarkMode && { color: '#94A3B8' }]}>Cost ₹{item.costPrice.toFixed(0)}</Text>
                 </View>
 
                 {isAdmin ? (
                   <View style={styles.cardBtnGroup}>
                     <TouchableOpacity
-                      style={styles.editStockBtn}
+                      style={[styles.editStockBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
                       onPress={() => onOpenEditStock(item)}
                       activeOpacity={0.8}
                     >
-                      <EditIcon size={12} color={Colors.textPrimary} />
-                      <Text style={styles.editStockBtnText}>Edit</Text>
+                      <EditIcon size={12} color={isDarkMode ? '#FFFFFF' : Colors.textPrimary} />
+                      <Text style={[styles.editStockBtnText, isDarkMode && { color: '#FFFFFF' }]}>Edit</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                      style={styles.restockBtn}
+                      style={[styles.restockBtn, isDarkMode && { backgroundColor: '#FFFFFF' }]}
                       onPress={() => onOpenRestock(item)}
                       activeOpacity={0.8}
                     >
-                      <Text style={styles.restockBtnText}>+ Restock</Text>
+                      <Text style={[styles.restockBtnText, isDarkMode && { color: '#0F1115' }]}>+ Restock</Text>
                     </TouchableOpacity>
 
                     {onDeleteProduct && (
                       <TouchableOpacity
-                        style={styles.deleteProdBtn}
+                        style={[styles.deleteProdBtn, isDarkMode && { backgroundColor: 'rgba(239, 68, 68, 0.2)' }]}
                         onPress={() => onDeleteProduct(item)}
                         activeOpacity={0.8}
                       >
-                        <TrashIcon size={13} color={Colors.red} />
+                        <TrashIcon size={13} color="#EF4444" />
                       </TouchableOpacity>
                     )}
                   </View>

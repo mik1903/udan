@@ -11,6 +11,7 @@ interface ProductCardProps {
   onRemoveFromCart: (productId: string) => void;
   onUpdateQuantity?: (product: Product, quantity: number) => void;
   onOpenManualQuantity?: (product: Product) => void;
+  isDarkMode?: boolean;
 }
 
 export function ProductCard({
@@ -19,6 +20,7 @@ export function ProductCard({
   onAddToCart,
   onRemoveFromCart,
   onUpdateQuantity,
+  isDarkMode = false,
 }: ProductCardProps) {
   const [localText, setLocalText] = useState<string | null>(null);
 
@@ -49,24 +51,38 @@ export function ProductCard({
         styles.card,
         inCart && styles.cardInCart,
         isOut && styles.cardOut,
+        isDarkMode && {
+          backgroundColor: '#16181F',
+          borderColor: inCart ? '#FFFFFF' : '#2A2E39',
+        },
       ]}
     >
       {/* Top Section: Monogram Avatar + Category + Stock Pill */}
       <View style={styles.topRow}>
-        <View style={styles.monogramBox}>
-          <Text style={styles.monogramText}>{monogram}</Text>
+        <View style={[styles.monogramBox, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
+          <Text style={[styles.monogramText, isDarkMode && { color: '#FFFFFF' }]}>{monogram}</Text>
         </View>
 
         <View
           style={[
             styles.stockPill,
             isOut ? styles.pillOut : isLow ? styles.pillLow : styles.pillOk,
+            isDarkMode && (
+              isOut ? { backgroundColor: 'rgba(239, 68, 68, 0.2)' }
+              : isLow ? { backgroundColor: 'rgba(245, 158, 11, 0.2)' }
+              : { backgroundColor: 'rgba(16, 185, 129, 0.2)' }
+            ),
           ]}
         >
           <Text
             style={[
               styles.stockPillText,
               isOut ? styles.textOut : isLow ? styles.textLow : styles.textOk,
+              isDarkMode && (
+                isOut ? { color: '#F87171' }
+                : isLow ? { color: '#FBBF24' }
+                : { color: '#34D399' }
+              ),
             ]}
           >
             {isOut ? 'Out' : `${availableStock} left`}
@@ -76,16 +92,16 @@ export function ProductCard({
 
       {/* Main Info */}
       <View style={styles.infoArea}>
-        <Text style={styles.productName} numberOfLines={2}>
+        <Text style={[styles.productName, isDarkMode && { color: '#FFFFFF' }]} numberOfLines={2}>
           {product.name}
         </Text>
-        <Text style={styles.skuText} numberOfLines={1}>
+        <Text style={[styles.skuText, isDarkMode && { color: '#94A3B8' }]} numberOfLines={1}>
           {product.sku || 'SKU-001'} • {product.category || 'General'}
         </Text>
       </View>
 
       {/* Dynamic Stock Level Progress Line */}
-      <View style={styles.progressBarTrack}>
+      <View style={[styles.progressBarTrack, isDarkMode && { backgroundColor: '#2E3544' }]}>
         <View
           style={[
             styles.progressBarFill,
@@ -102,31 +118,31 @@ export function ProductCard({
       {/* Footer: Price & Cart Action */}
       <View style={styles.footerRow}>
         <View style={styles.priceGroup}>
-          <Text style={styles.priceAmount}>
-            <Text style={styles.currencySymbol}>₹</Text>
+          <Text style={[styles.priceAmount, isDarkMode && { color: '#FFFFFF' }]}>
+            <Text style={[styles.currencySymbol, isDarkMode && { color: '#FFFFFF' }]}>₹</Text>
             {product.sellingPrice.toFixed(0)}
           </Text>
           {product.taxRate > 0 ? (
-            <Text style={styles.taxText}>+{product.taxRate}% GST</Text>
+            <Text style={[styles.taxText, isDarkMode && { color: '#94A3B8' }]}>+{product.taxRate}% GST</Text>
           ) : null}
         </View>
 
         {isOut ? (
-          <View style={styles.soldOutBadge}>
-            <Text style={styles.soldOutText}>Out</Text>
+          <View style={[styles.soldOutBadge, isDarkMode && { backgroundColor: '#20232B' }]}>
+            <Text style={[styles.soldOutText, isDarkMode && { color: '#94A3B8' }]}>Out</Text>
           </View>
         ) : inCart ? (
           /* Stepper with direct editable quantity input */
-          <View style={styles.activeStepper}>
+          <View style={[styles.activeStepper, isDarkMode && { backgroundColor: '#20232B', borderColor: '#FFFFFF' }]}>
             <TouchableOpacity
               style={styles.stepBtn}
               onPress={() => onRemoveFromCart(product.id)}
             >
-              <MinusIcon size={12} color={Colors.black} />
+              <MinusIcon size={12} color={isDarkMode ? '#FFFFFF' : Colors.black} />
             </TouchableOpacity>
 
             <TextInput
-              style={styles.stepQtyInput}
+              style={[styles.stepQtyInput, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544', color: '#FFFFFF' }]}
               value={localText !== null ? localText : String(quantityInCart)}
               onChangeText={(text) => {
                 const numeric = text.replace(/[^0-9]/g, '');
@@ -158,17 +174,17 @@ export function ProductCard({
               style={styles.stepBtn}
               onPress={() => onAddToCart(product)}
             >
-              <PlusIcon size={12} color={Colors.black} />
+              <PlusIcon size={12} color={isDarkMode ? '#FFFFFF' : Colors.black} />
             </TouchableOpacity>
           </View>
         ) : (
           /* Clean circular Add Button - tapping directly starts stepper */
           <TouchableOpacity
-            style={styles.addBtn}
+            style={[styles.addBtn, isDarkMode && { backgroundColor: '#FFFFFF', shadowColor: '#FFFFFF' }]}
             onPress={() => onAddToCart(product)}
             activeOpacity={0.8}
           >
-            <PlusIcon size={14} color="#FFFFFF" strokeWidth={2.8} />
+            <PlusIcon size={14} color={isDarkMode ? '#0F1115' : '#FFFFFF'} strokeWidth={2.8} />
           </TouchableOpacity>
         )}
       </View>

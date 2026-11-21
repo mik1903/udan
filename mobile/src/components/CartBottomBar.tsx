@@ -11,6 +11,7 @@ interface CartBottomBarProps {
   onQuickCheckout: () => void;
   onClearCart?: () => void;
   onParkCart?: () => void;
+  isDarkMode?: boolean;
 }
 
 export function CartBottomBar({
@@ -21,13 +22,14 @@ export function CartBottomBar({
   onQuickCheckout,
   onClearCart,
   onParkCart,
+  isDarkMode = false,
 }: CartBottomBarProps) {
   if (itemCount === 0) {
     return (
-      <View style={styles.emptyBarContainer}>
+      <View style={[styles.emptyBarContainer, isDarkMode && { backgroundColor: '#12141A', borderTopColor: '#20232B' }]}>
         <View style={styles.emptyBarContent}>
-          <CartIcon size={15} color={Colors.muted} />
-          <Text style={styles.emptyBarText}>
+          <CartIcon size={15} color={isDarkMode ? '#64748B' : Colors.muted} />
+          <Text style={[styles.emptyBarText, isDarkMode && { color: '#94A3B8' }]}>
             Cart empty • Tap items to add to customer bill
           </Text>
         </View>
@@ -36,51 +38,51 @@ export function CartBottomBar({
   }
 
   return (
-    <View style={styles.barContainer}>
+    <View style={[styles.barContainer, isDarkMode && { backgroundColor: '#12141A', borderTopColor: '#20232B' }]}>
       <TouchableOpacity
         style={styles.summarySection}
         onPress={onOpenCartSheet}
         activeOpacity={0.85}
       >
-        <View style={styles.cartBadgeContainer}>
-          <CartIcon size={18} color={Colors.black} />
-          <View style={styles.badgePill}>
-            <Text style={styles.badgeText}>{itemCount}</Text>
+        <View style={[styles.cartBadgeContainer, isDarkMode && { backgroundColor: '#1E212B', borderColor: '#2E3544' }]}>
+          <CartIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+          <View style={[styles.badgePill, isDarkMode && { backgroundColor: '#FFFFFF', borderColor: '#12141A' }]}>
+            <Text style={[styles.badgeText, isDarkMode && { color: '#0F1115' }]}>{itemCount}</Text>
           </View>
         </View>
 
         <View style={styles.priceInfo}>
-          <Text style={styles.itemCountLabel} numberOfLines={1}>
+          <Text style={[styles.itemCountLabel, isDarkMode && { color: '#94A3B8' }]} numberOfLines={1}>
             {itemCount} {itemCount === 1 ? 'item' : 'items'} in bill
           </Text>
-          <Text style={styles.totalDisplay} numberOfLines={1}>₹{totalAmount.toFixed(2)}</Text>
+          <Text style={[styles.totalDisplay, isDarkMode && { color: '#FFFFFF' }]} numberOfLines={1}>₹{totalAmount.toFixed(2)}</Text>
         </View>
 
-        <View style={styles.chevronPill}>
-          <ChevronUpIcon size={14} color={Colors.black} />
+        <View style={[styles.chevronPill, isDarkMode && { backgroundColor: '#1E212B' }]}>
+          <ChevronUpIcon size={14} color={isDarkMode ? '#FFFFFF' : Colors.black} />
         </View>
       </TouchableOpacity>
 
       <View style={styles.rightActionsGroup}>
         {onClearCart && (
           <TouchableOpacity
-            style={styles.clearCartBtn}
+            style={[styles.clearCartBtn, isDarkMode && { backgroundColor: 'rgba(239, 68, 68, 0.15)', borderColor: 'rgba(239, 68, 68, 0.3)' }]}
             onPress={onClearCart}
             activeOpacity={0.75}
             accessibilityLabel="Clear cart"
             hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
           >
-            <TrashIcon size={16} color="#DC2626" strokeWidth={2.2} />
+            <TrashIcon size={16} color="#EF4444" strokeWidth={2.2} />
           </TouchableOpacity>
         )}
 
         <TouchableOpacity
-          style={styles.checkoutBtn}
+          style={[styles.checkoutBtn, isDarkMode && { backgroundColor: '#FFFFFF' }]}
           onPress={onQuickCheckout}
           activeOpacity={0.85}
         >
-          <Text style={styles.checkoutBtnText}>CHECKOUT</Text>
-          <ArrowRightIcon size={13} color="#FFFFFF" strokeWidth={2.8} />
+          <Text style={[styles.checkoutBtnText, isDarkMode && { color: '#0F1115' }]}>CHECKOUT</Text>
+          <ArrowRightIcon size={13} color={isDarkMode ? '#0F1115' : '#FFFFFF'} strokeWidth={2.8} />
         </TouchableOpacity>
       </View>
     </View>

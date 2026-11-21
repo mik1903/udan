@@ -159,6 +159,7 @@ interface AnalyzerViewProps {
   onOpenCustomerDirectory?: () => void;
   onOpenThermalPrint?: (order: Order) => void;
   onOpenZReport?: () => void;
+  isDarkMode?: boolean;
 }
 
 type Period = 'today' | 'week' | 'month' | 'all';
@@ -178,6 +179,7 @@ export function AnalyzerView({
   onOpenCustomerDirectory,
   onOpenThermalPrint,
   onOpenZReport,
+  isDarkMode = false,
 }: AnalyzerViewProps) {
   const [period, setPeriod] = useState<Period>('today');
   const [activeSection, setActiveSection] = useState<'overview' | 'sales' | 'stock' | 'queue'>('overview');
@@ -380,20 +382,20 @@ export function AnalyzerView({
   };
 
   const renderRecentTransactions = () => (
-    <View style={styles.sectionCard}>
+    <View style={[styles.sectionCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
       <View style={styles.cardTitleRow}>
-        <Text style={styles.cardTitle}>Recent Transactions</Text>
-        <Text style={styles.cardTitleSub}>
+        <Text style={[styles.cardTitle, isDarkMode && { color: '#FFFFFF' }]}>Recent Transactions</Text>
+        <Text style={[styles.cardTitleSub, isDarkMode && { color: '#94A3B8' }]}>
           {paidOrders.length} {paidOrders.length === 1 ? 'order' : 'orders'}
         </Text>
       </View>
       {paidOrders.length === 0 ? (
-        <Text style={styles.emptyText}>No paid orders for this period.</Text>
+        <Text style={[styles.emptyText, isDarkMode && { color: '#94A3B8' }]}>No paid orders for this period.</Text>
       ) : (
         paidOrders.slice(0, 15).map((o) => {
           const isExpanded = expandedOrderId === o.id;
           return (
-            <View key={o.id} style={styles.txCard}>
+            <View key={o.id} style={[styles.txCard, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
               <TouchableOpacity
                 style={styles.txRow}
                 onPress={() => toggleOrderExpand(o.id)}
@@ -401,7 +403,7 @@ export function AnalyzerView({
               >
                 <View style={styles.txLeft}>
                   <View style={styles.txHeaderBadgeRow}>
-                    <Text style={styles.txNumber}>#{o.orderNumber}</Text>
+                    <Text style={[styles.txNumber, isDarkMode && { color: '#FFFFFF' }]}>#{o.orderNumber}</Text>
                     <View
                       style={[
                         styles.txModePill,
@@ -426,7 +428,7 @@ export function AnalyzerView({
                       </Text>
                     </View>
                   </View>
-                  <Text style={styles.txTime}>
+                  <Text style={[styles.txTime, isDarkMode && { color: '#94A3B8' }]}>
                     {new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     {' · '}{new Date(o.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                     {o.items?.length ? ` · ${o.items.length} ${o.items.length === 1 ? 'item' : 'items'}` : ''}
@@ -434,12 +436,12 @@ export function AnalyzerView({
                 </View>
 
                 <View style={styles.txRight}>
-                  <Text style={styles.txAmount}>₹{o.totalAmount.toFixed(2)}</Text>
+                  <Text style={[styles.txAmount, isDarkMode && { color: '#FFFFFF' }]}>₹{o.totalAmount.toFixed(2)}</Text>
                   <View style={styles.chevronWrapper}>
                     {isExpanded ? (
-                      <ChevronUpIcon size={16} color={Colors.textSecondary} strokeWidth={2.4} />
+                      <ChevronUpIcon size={16} color={isDarkMode ? '#FFFFFF' : Colors.textSecondary} strokeWidth={2.4} />
                     ) : (
-                      <ChevronDownIcon size={16} color={Colors.textSecondary} strokeWidth={2.4} />
+                      <ChevronDownIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.textSecondary} strokeWidth={2.4} />
                     )}
                   </View>
                 </View>
@@ -601,32 +603,32 @@ export function AnalyzerView({
   );
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, isDarkMode && { backgroundColor: '#0B0D13' }]}>
       {/* ── Top Header ─────────────────────────────────────────────── */}
-      <View style={styles.header}>
+      <View style={[styles.header, isDarkMode && { backgroundColor: '#12141A', borderBottomColor: '#20232B' }]}>
         <View>
-          <Text style={styles.heading}>Analyser</Text>
-          <Text style={styles.subheading}>Business intelligence & insights</Text>
+          <Text style={[styles.heading, isDarkMode && { color: '#FFFFFF' }]}>Analyser</Text>
+          <Text style={[styles.subheading, isDarkMode && { color: '#94A3B8' }]}>Business intelligence & insights</Text>
         </View>
         <View style={styles.headerRight}>
           {Boolean(onOpenZReport) && (
             <TouchableOpacity
-              style={styles.zReportHeaderBtn}
+              style={[styles.zReportHeaderBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
               onPress={onOpenZReport}
               activeOpacity={0.8}
             >
-              <ReceiptIcon size={14} color="#0F172A" />
-              <Text style={styles.zReportHeaderBtnText}>Z-Report</Text>
+              <ReceiptIcon size={14} color={isDarkMode ? '#FFFFFF' : '#0F172A'} />
+              <Text style={[styles.zReportHeaderBtnText, isDarkMode && { color: '#FFFFFF' }]}>Z-Report</Text>
             </TouchableOpacity>
           )}
           {Boolean(onOpenCustomerDirectory) && (
             <TouchableOpacity
-              style={styles.customerDirectoryPill}
+              style={[styles.customerDirectoryPill, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
               onPress={onOpenCustomerDirectory}
               activeOpacity={0.8}
             >
-              <UsersIcon size={14} color="#0F172A" />
-              <Text style={styles.customerDirectoryPillText}>Customers</Text>
+              <UsersIcon size={14} color={isDarkMode ? '#FFFFFF' : '#0F172A'} />
+              <Text style={[styles.customerDirectoryPillText, isDarkMode && { color: '#FFFFFF' }]}>Customers</Text>
             </TouchableOpacity>
           )}
           {holdOrders.length > 0 && (
@@ -639,15 +641,25 @@ export function AnalyzerView({
       </View>
 
       {/* ── Period Selector ─────────────────────────────────────────── */}
-      <View style={styles.periodRow}>
+      <View style={[styles.periodRow, isDarkMode && { backgroundColor: '#12141A' }]}>
         {PERIODS.map((p) => (
           <TouchableOpacity
             key={p}
-            style={[styles.periodPill, period === p && styles.periodPillActive]}
+            style={[
+              styles.periodPill,
+              period === p && styles.periodPillActive,
+              isDarkMode && (period === p
+                ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
+                : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
+            ]}
             onPress={() => setPeriod(p)}
             activeOpacity={0.75}
           >
-            <Text style={[styles.periodPillText, period === p && styles.periodPillTextActive]}>
+            <Text style={[
+              styles.periodPillText,
+              period === p && styles.periodPillTextActive,
+              isDarkMode && (period === p ? { color: '#0F1115' } : { color: '#94A3B8' }),
+            ]}>
               {periodLabel[p]}
             </Text>
           </TouchableOpacity>
@@ -655,15 +667,23 @@ export function AnalyzerView({
       </View>
 
       {/* ── Section Tabs ────────────────────────────────────────────── */}
-      <View style={styles.sectionTabRow}>
+      <View style={[styles.sectionTabRow, isDarkMode && { backgroundColor: '#12141A', borderBottomColor: '#20232B' }]}>
         {(['overview', 'sales', 'stock', 'queue'] as const).map((sec) => (
           <TouchableOpacity
             key={sec}
-            style={[styles.sectionTab, activeSection === sec && styles.sectionTabActive]}
+            style={[
+              styles.sectionTab,
+              activeSection === sec && styles.sectionTabActive,
+              isDarkMode && activeSection === sec && { borderBottomColor: '#FFFFFF' },
+            ]}
             onPress={() => setActiveSection(sec)}
             activeOpacity={0.75}
           >
-            <Text style={[styles.sectionTabText, activeSection === sec && styles.sectionTabTextActive]}>
+            <Text style={[
+              styles.sectionTabText,
+              activeSection === sec && styles.sectionTabTextActive,
+              isDarkMode && { color: activeSection === sec ? '#FFFFFF' : '#64748B' },
+            ]}>
               {sec === 'overview' ? 'Overview' : sec === 'sales' ? 'Sales' : sec === 'stock' ? 'Stock' : `Queue${holdOrders.length > 0 ? ` (${holdOrders.length})` : ''}`}
             </Text>
           </TouchableOpacity>
@@ -679,8 +699,8 @@ export function AnalyzerView({
             <RefreshControl
               refreshing={Boolean(refreshing)}
               onRefresh={onRefresh}
-              tintColor={Colors.black}
-              colors={[Colors.black]}
+              tintColor={isDarkMode ? '#FFFFFF' : Colors.black}
+              colors={[isDarkMode ? '#FFFFFF' : Colors.black]}
             />
           ) : undefined
         }
@@ -691,29 +711,29 @@ export function AnalyzerView({
             {/* Day-End Closing Hisab (Z-Report) Banner */}
             {Boolean(onOpenZReport) && (
               <TouchableOpacity
-                style={styles.zReportBanner}
+                style={[styles.zReportBanner, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}
                 onPress={onOpenZReport}
                 activeOpacity={0.85}
               >
                 <View style={styles.zReportBannerLeft}>
-                  <View style={styles.zReportBannerIcon}>
-                    <ReceiptIcon size={20} color={Colors.black} />
+                  <View style={[styles.zReportBannerIcon, isDarkMode && { backgroundColor: '#20232B' }]}>
+                    <ReceiptIcon size={20} color={isDarkMode ? '#FFFFFF' : Colors.black} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={styles.zReportBannerTitle}>Day-End Closing Hisab (Z-Report)</Text>
-                      <View style={styles.eodBadge}>
-                        <Text style={styles.eodBadgeText}>DAILY HISAB</Text>
+                      <Text style={[styles.zReportBannerTitle, isDarkMode && { color: '#FFFFFF' }]}>Day-End Closing Hisab (Z-Report)</Text>
+                      <View style={[styles.eodBadge, isDarkMode && { backgroundColor: '#20232B' }]}>
+                        <Text style={[styles.eodBadgeText, isDarkMode && { color: '#34D399' }]}>DAILY HISAB</Text>
                       </View>
                     </View>
-                    <Text style={styles.zReportBannerSub}>
+                    <Text style={[styles.zReportBannerSub, isDarkMode && { color: '#94A3B8' }]}>
                       Reconcile Cash & UPI, count drawer cash & send PDF to Owner's WhatsApp
                     </Text>
                   </View>
                 </View>
-                <View style={styles.zReportBannerBtn}>
-                  <Text style={styles.zReportBannerBtnText}>Close Till</Text>
-                  <ChevronRightIcon size={14} color="#FFFFFF" />
+                <View style={[styles.zReportBannerBtn, isDarkMode && { backgroundColor: '#FFFFFF' }]}>
+                  <Text style={[styles.zReportBannerBtnText, isDarkMode && { color: '#0F1115' }]}>Close Till</Text>
+                  <ChevronRightIcon size={14} color={isDarkMode ? '#0F1115' : '#FFFFFF'} />
                 </View>
               </TouchableOpacity>
             )}
@@ -721,7 +741,7 @@ export function AnalyzerView({
             {/* KPI Grid */}
             <View style={styles.kpiGrid}>
               {/* Revenue */}
-              <View style={[styles.kpiCard, styles.kpiCardPrimary]}>
+              <View style={[styles.kpiCard, styles.kpiCardPrimary, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
                 <Text style={styles.kpiLabelLight}>Total Revenue</Text>
                 <Text style={styles.kpiValueLight}>{fmt(totalRevenue)}</Text>
                 {revenueGrowth !== null && (
@@ -742,60 +762,60 @@ export function AnalyzerView({
               </View>
 
               {/* Profit */}
-              <View style={styles.kpiCard}>
-                <View style={[styles.kpiIconBox, { backgroundColor: Colors.greenBg }]}>
+              <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+                <View style={[styles.kpiIconBox, { backgroundColor: isDarkMode ? '#20232B' : Colors.greenBg }]}>
                   <CoinIcon size={14} color={Colors.green} />
                 </View>
-                <Text style={styles.kpiLabel}>Gross Profit</Text>
-                <Text style={styles.kpiValue}>{fmt(grossProfit)}</Text>
-                <Text style={styles.kpiSub}>{profitMargin.toFixed(1)}% margin</Text>
+                <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>Gross Profit</Text>
+                <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>{fmt(grossProfit)}</Text>
+                <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>{profitMargin.toFixed(1)}% margin</Text>
               </View>
 
               {/* Orders */}
-              <View style={styles.kpiCard}>
-                <View style={[styles.kpiIconBox, { backgroundColor: '#EDE9FE' }]}>
+              <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+                <View style={[styles.kpiIconBox, { backgroundColor: isDarkMode ? '#20232B' : '#EDE9FE' }]}>
                   <ReceiptSmallIcon size={14} color={Colors.neonPurple} />
                 </View>
-                <Text style={styles.kpiLabel}>Orders</Text>
-                <Text style={styles.kpiValue}>{paidOrders.length}</Text>
-                <Text style={styles.kpiSub}>{filteredOrders.length} total</Text>
+                <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>Orders</Text>
+                <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>{paidOrders.length}</Text>
+                <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>{filteredOrders.length} total</Text>
               </View>
 
               {/* Avg Order */}
-              <View style={styles.kpiCard}>
-                <View style={[styles.kpiIconBox, { backgroundColor: '#F1F3F5' }]}>
-                  <BoxSmallIcon size={14} color={Colors.black} />
+              <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+                <View style={[styles.kpiIconBox, { backgroundColor: isDarkMode ? '#20232B' : '#F1F3F5' }]}>
+                  <BoxSmallIcon size={14} color={isDarkMode ? '#FFFFFF' : Colors.black} />
                 </View>
-                <Text style={styles.kpiLabel}>Avg. Bill</Text>
-                <Text style={styles.kpiValue}>
+                <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>Avg. Bill</Text>
+                <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>
                   {fmt(paidOrders.length > 0 ? totalRevenue / paidOrders.length : 0)}
                 </Text>
-                <Text style={styles.kpiSub}>per transaction</Text>
+                <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>per transaction</Text>
               </View>
             </View>
 
             {/* Payment Mode Split */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.cardTitle}>Payment Split</Text>
+            <View style={[styles.sectionCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <Text style={[styles.cardTitle, isDarkMode && { color: '#FFFFFF' }]}>Payment Split</Text>
               <View style={styles.paymentSplitRow}>
                 <View style={styles.paymentSplitItem}>
-                  <View style={[styles.payDot, { backgroundColor: Colors.black }]} />
+                  <View style={[styles.payDot, { backgroundColor: isDarkMode ? '#FFFFFF' : Colors.black }]} />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.payLabel}>UPI Payments</Text>
-                    <Text style={styles.payAmount}>{fmt(upiSales)}</Text>
+                    <Text style={[styles.payLabel, isDarkMode && { color: '#FFFFFF' }]}>UPI Payments</Text>
+                    <Text style={[styles.payAmount, isDarkMode && { color: '#94A3B8' }]}>{fmt(upiSales)}</Text>
                   </View>
-                  <Text style={styles.payPct}>
+                  <Text style={[styles.payPct, isDarkMode && { color: '#94A3B8' }]}>
                     {totalRevenue > 0 ? Math.round((upiSales / totalRevenue) * 100) : 0}%
                   </Text>
                 </View>
                 {/* UPI bar */}
-                <View style={styles.splitBarTrack}>
+                <View style={[styles.splitBarTrack, isDarkMode && { backgroundColor: '#20232B' }]}>
                   <View
                     style={[
                       styles.splitBarFill,
                       {
                         width: `${totalRevenue > 0 ? (upiSales / totalRevenue) * 100 : 0}%`,
-                        backgroundColor: Colors.black,
+                        backgroundColor: isDarkMode ? '#FFFFFF' : Colors.black,
                       },
                     ]}
                   />
@@ -803,14 +823,14 @@ export function AnalyzerView({
                 <View style={styles.paymentSplitItem}>
                   <View style={[styles.payDot, { backgroundColor: Colors.amber }]} />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.payLabel}>Cash Payments</Text>
-                    <Text style={styles.payAmount}>{fmt(cashSales)}</Text>
+                    <Text style={[styles.payLabel, isDarkMode && { color: '#FFFFFF' }]}>Cash Payments</Text>
+                    <Text style={[styles.payAmount, isDarkMode && { color: '#94A3B8' }]}>{fmt(cashSales)}</Text>
                   </View>
-                  <Text style={styles.payPct}>
+                  <Text style={[styles.payPct, isDarkMode && { color: '#94A3B8' }]}>
                     {totalRevenue > 0 ? Math.round((cashSales / totalRevenue) * 100) : 0}%
                   </Text>
                 </View>
-                <View style={styles.splitBarTrack}>
+                <View style={[styles.splitBarTrack, isDarkMode && { backgroundColor: '#20232B' }]}>
                   <View
                     style={[
                       styles.splitBarFill,
@@ -825,8 +845,8 @@ export function AnalyzerView({
             </View>
 
             {/* Stock Health Snapshot */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.cardTitle}>Stock Health</Text>
+            <View style={[styles.sectionCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <Text style={[styles.cardTitle, isDarkMode && { color: '#FFFFFF' }]}>Stock Health</Text>
               <View style={styles.stockHealthRow}>
                 <View style={[styles.stockHealthPill, { backgroundColor: Colors.greenBg }]}>
                   <Text style={[styles.stockHealthCount, { color: Colors.green }]}>{healthyStock.length}</Text>

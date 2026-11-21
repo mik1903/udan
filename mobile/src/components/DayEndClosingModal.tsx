@@ -40,6 +40,7 @@ interface DayEndClosingModalProps {
   organization?: any | null;
   userProfile?: any | null;
   onRegisterClosed?: (report: ZReportSummary) => void;
+  isDarkMode?: boolean;
 }
 
 export function DayEndClosingModal({
@@ -50,8 +51,18 @@ export function DayEndClosingModal({
   organization,
   userProfile,
   onRegisterClosed,
+  isDarkMode = false,
 }: DayEndClosingModalProps) {
   const [activeTab, setActiveTab] = useState<'CLOSING' | 'HISTORY'>('CLOSING');
+
+  const bg = isDarkMode ? '#0B0D13' : '#F8F9FA';
+  const headerBg = isDarkMode ? '#12141A' : '#FFFFFF';
+  const cardBg = isDarkMode ? '#16181F' : '#FFFFFF';
+  const borderColor = isDarkMode ? '#2A2E39' : '#E5E7EB';
+  const textPrimary = isDarkMode ? '#FFFFFF' : '#111827';
+  const textSecondary = isDarkMode ? '#94A3B8' : '#6B7280';
+  const inputBg = isDarkMode ? '#20232B' : '#F9FAFB';
+  const subBg = isDarkMode ? '#20232B' : '#F1F3F5';
 
   // Input states
   const [openingFloatText, setOpeningFloatText] = useState('1000');
@@ -188,48 +199,48 @@ export function DayEndClosingModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: bg }]}>
         {/* Header Bar */}
-        <View style={styles.headerBar}>
+        <View style={[styles.headerBar, { backgroundColor: headerBg, borderBottomColor: borderColor }]}>
           <View style={styles.headerLeft}>
-            <View style={styles.headerIconCircle}>
-              <ReceiptIcon size={20} color="#0F172A" />
+            <View style={[styles.headerIconCircle, { backgroundColor: subBg }]}>
+              <ReceiptIcon size={20} color={isDarkMode ? '#FFFFFF' : '#0F172A'} />
             </View>
             <View>
-              <Text style={styles.headerTitle}>DAY-END CLOSING HISAB</Text>
-              <Text style={styles.headerSubtitle}>
+              <Text style={[styles.headerTitle, { color: textPrimary }]}>DAY-END CLOSING HISAB</Text>
+              <Text style={[styles.headerSubtitle, { color: textSecondary }]}>
                 End-of-Day Z-Report • Daily Cash & Bank Settlement
               </Text>
             </View>
           </View>
-          <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
-            <CloseIcon size={20} color="#0F172A" />
+          <TouchableOpacity style={[styles.closeBtn, { backgroundColor: subBg }]} onPress={onClose} activeOpacity={0.7}>
+            <CloseIcon size={20} color={isDarkMode ? '#FFFFFF' : '#0F172A'} />
           </TouchableOpacity>
         </View>
 
         {/* Tab Switcher: Today's Closing vs Historical Z-Reports */}
-        <View style={styles.tabBar}>
+        <View style={[styles.tabBar, { backgroundColor: subBg, borderColor }]}>
           <TouchableOpacity
-            style={[styles.tabBtn, activeTab === 'CLOSING' && styles.tabBtnActive]}
+            style={[styles.tabBtn, activeTab === 'CLOSING' && styles.tabBtnActive, isDarkMode && activeTab === 'CLOSING' && { backgroundColor: '#FFFFFF' }]}
             onPress={() => {
               setActiveTab('CLOSING');
               setSelectedHistory(null);
             }}
             activeOpacity={0.8}
           >
-            <ClockIcon size={14} color={activeTab === 'CLOSING' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
-            <Text style={[styles.tabBtnText, activeTab === 'CLOSING' && styles.tabBtnTextActive]}>
+            <ClockIcon size={14} color={activeTab === 'CLOSING' ? (isDarkMode ? '#0F1115' : '#0F172A') : textSecondary} strokeWidth={2.2} />
+            <Text style={[styles.tabBtnText, { color: textSecondary }, activeTab === 'CLOSING' && styles.tabBtnTextActive, isDarkMode && activeTab === 'CLOSING' && { color: '#0F1115' }]}>
               Today's Hisab ({report.dateDisplay})
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.tabBtn, activeTab === 'HISTORY' && styles.tabBtnActive]}
+            style={[styles.tabBtn, activeTab === 'HISTORY' && styles.tabBtnActive, isDarkMode && activeTab === 'HISTORY' && { backgroundColor: '#FFFFFF' }]}
             onPress={() => setActiveTab('HISTORY')}
             activeOpacity={0.8}
           >
-            <ReceiptIcon size={14} color={activeTab === 'HISTORY' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
-            <Text style={[styles.tabBtnText, activeTab === 'HISTORY' && styles.tabBtnTextActive]}>
+            <ReceiptIcon size={14} color={activeTab === 'HISTORY' ? (isDarkMode ? '#0F1115' : '#0F172A') : textSecondary} strokeWidth={2.2} />
+            <Text style={[styles.tabBtnText, { color: textSecondary }, activeTab === 'HISTORY' && styles.tabBtnTextActive, isDarkMode && activeTab === 'HISTORY' && { color: '#0F1115' }]}>
               Past Closures ({historyReports.length})
             </Text>
           </TouchableOpacity>
@@ -355,51 +366,51 @@ export function DayEndClosingModal({
           <ScrollView style={styles.contentScroll} contentContainerStyle={styles.scrollContent}>
             {/* 4 Obsidian Gold KPI Summary Cards */}
             <View style={styles.kpiGrid}>
-              <View style={styles.kpiCard}>
+              <View style={[styles.kpiCard, { backgroundColor: cardBg, borderColor }]}>
                 <View style={styles.kpiHeaderRow}>
                   <BanknoteIcon size={16} color="#10B981" />
-                  <Text style={styles.kpiLabel}>CASH IN DRAWER</Text>
+                  <Text style={[styles.kpiLabel, { color: textSecondary }]}>CASH IN DRAWER</Text>
                 </View>
                 <Text style={[styles.kpiValue, { color: '#10B981' }]}>
                   ₹{report.cashSales.toFixed(2)}
                 </Text>
-                <Text style={styles.kpiSub}>From today's cash & split bills</Text>
+                <Text style={[styles.kpiSub, { color: textSecondary }]}>From today's cash & split bills</Text>
               </View>
 
-              <View style={styles.kpiCard}>
+              <View style={[styles.kpiCard, { backgroundColor: cardBg, borderColor }]}>
                 <View style={styles.kpiHeaderRow}>
                   <QrCodeIcon size={16} color="#2563EB" />
-                  <Text style={styles.kpiLabel}>UPI IN BANK</Text>
+                  <Text style={[styles.kpiLabel, { color: textSecondary }]}>UPI IN BANK</Text>
                 </View>
-                <Text style={[styles.kpiValue, { color: '#0F172A' }]}>
+                <Text style={[styles.kpiValue, { color: textPrimary }]}>
                   ₹{report.upiSales.toFixed(2)}
                 </Text>
-                <Text style={styles.kpiSub}>Direct account credits</Text>
+                <Text style={[styles.kpiSub, { color: textSecondary }]}>Direct account credits</Text>
               </View>
 
-              <View style={styles.kpiCard}>
+              <View style={[styles.kpiCard, { backgroundColor: cardBg, borderColor }]}>
                 <View style={styles.kpiHeaderRow}>
                   <ReceiptIcon size={16} color="#6366F1" />
-                  <Text style={styles.kpiLabel}>GROSS SALES</Text>
+                  <Text style={[styles.kpiLabel, { color: textSecondary }]}>GROSS SALES</Text>
                 </View>
-                <Text style={styles.kpiValue}>₹{report.totalRevenue.toFixed(2)}</Text>
-                <Text style={styles.kpiSub}>{report.totalInvoices} completed bills</Text>
+                <Text style={[styles.kpiValue, { color: textPrimary }]}>₹{report.totalRevenue.toFixed(2)}</Text>
+                <Text style={[styles.kpiSub, { color: textSecondary }]}>{report.totalInvoices} completed bills</Text>
               </View>
 
-              <View style={styles.kpiCard}>
+              <View style={[styles.kpiCard, { backgroundColor: cardBg, borderColor }]}>
                 <View style={styles.kpiHeaderRow}>
                   <SparklesIcon size={16} color="#10B981" />
-                  <Text style={styles.kpiLabel}>TOTAL PROFIT</Text>
+                  <Text style={[styles.kpiLabel, { color: textSecondary }]}>TOTAL PROFIT</Text>
                 </View>
                 <Text style={[styles.kpiValue, { color: '#10B981' }]}>
                   ₹{report.estimatedProfit.toFixed(2)}
                 </Text>
-                <Text style={styles.kpiSub}>{report.profitMargin.toFixed(1)}% gross margin</Text>
+                <Text style={[styles.kpiSub, { color: textSecondary }]}>{report.profitMargin.toFixed(1)}% gross margin</Text>
               </View>
             </View>
 
             {/* Cancelled Bills Callout Banner */}
-            <View style={styles.cancelledBanner}>
+            <View style={[styles.cancelledBanner, isDarkMode && { backgroundColor: '#201618', borderColor: '#451A1A' }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <AlertCircleIcon size={18} color="#EF4444" />
                 <Text style={styles.cancelledTitle}>
@@ -408,7 +419,7 @@ export function DayEndClosingModal({
                     : `${report.cancelledInvoices} Cancelled Bills (₹${report.cancelledAmount.toFixed(2)})`}
                 </Text>
               </View>
-              <Text style={styles.cancelledSub}>
+              <Text style={[styles.cancelledSub, isDarkMode && { color: '#FCA5A5' }]}>
                 {report.cancelledInvoices === 0
                   ? 'Zero voided transactions recorded.'
                   : 'Items were automatically returned back to inventory stock.'}
@@ -416,9 +427,9 @@ export function DayEndClosingModal({
             </View>
 
             {/* Physical Cash Drawer Tally & Reconciliation */}
-            <View style={styles.sectionCard}>
+            <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor }]}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Physical Cash Drawer Tally</Text>
+                <Text style={[styles.sectionTitle, { color: textPrimary }]}>Physical Cash Drawer Tally</Text>
                 <View style={[styles.varianceBadge, report.cashVariance === 0 ? styles.varianceBalanced : report.cashVariance > 0 ? styles.varianceSurplus : styles.varianceShortage]}>
                   <Text style={[styles.varianceText, report.cashVariance === 0 ? styles.varianceTextBalanced : report.cashVariance > 0 ? styles.varianceTextSurplus : styles.varianceTextShortage]}>
                     {report.cashVariance === 0
@@ -430,15 +441,15 @@ export function DayEndClosingModal({
                 </View>
               </View>
 
-              <Text style={styles.sectionSubtitle}>
+              <Text style={[styles.sectionSubtitle, { color: textSecondary }]}>
                 Count physical cash in the register to reconcile expected vs actual cash.
               </Text>
 
               <View style={styles.tallyInputsRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.inputFieldLabel}>Morning Cash Float (₹)</Text>
+                  <Text style={[styles.inputFieldLabel, { color: textSecondary }]}>Morning Cash Float (₹)</Text>
                   <TextInput
-                    style={styles.tallyInput}
+                    style={[styles.tallyInput, { backgroundColor: inputBg, borderColor, color: textPrimary }]}
                     value={openingFloatText}
                     onChangeText={setOpeningFloatText}
                     keyboardType="numeric"
@@ -449,9 +460,9 @@ export function DayEndClosingModal({
                 </View>
 
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.inputFieldLabel}>Counted Cash in Drawer (₹)</Text>
+                  <Text style={[styles.inputFieldLabel, { color: textSecondary }]}>Counted Cash in Drawer (₹)</Text>
                   <TextInput
-                    style={[styles.tallyInput, styles.tallyInputCounted]}
+                    style={[styles.tallyInput, styles.tallyInputCounted, { backgroundColor: inputBg, color: textPrimary }]}
                     value={countedCashText}
                     onChangeText={setCountedCashText}
                     keyboardType="numeric"
@@ -464,33 +475,33 @@ export function DayEndClosingModal({
             </View>
 
             {/* Top Selling Products Today */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>Top Selling Products Today</Text>
-              <Text style={styles.sectionSubtitle}>Highest volume movers across today's bills</Text>
+            <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor }]}>
+              <Text style={[styles.sectionTitle, { color: textPrimary }]}>Top Selling Products Today</Text>
+              <Text style={[styles.sectionSubtitle, { color: textSecondary }]}>Highest volume movers across today's bills</Text>
 
               {report.topSellingProducts.length > 0 ? (
                 report.topSellingProducts.map((p, idx) => (
-                  <View key={idx} style={styles.productRow}>
-                    <View style={styles.productRank}>
-                      <Text style={styles.rankNum}>#{idx + 1}</Text>
+                  <View key={idx} style={[styles.productRow, { borderBottomColor: borderColor }]}>
+                    <View style={[styles.productRank, { backgroundColor: subBg }]}>
+                      <Text style={[styles.rankNum, { color: textPrimary }]}>#{idx + 1}</Text>
                     </View>
                     <View style={styles.productInfo}>
-                      <Text style={styles.productName}>{p.name}</Text>
-                      <Text style={styles.productQty}>{p.quantity} units sold</Text>
+                      <Text style={[styles.productName, { color: textPrimary }]}>{p.name}</Text>
+                      <Text style={[styles.productQty, { color: textSecondary }]}>{p.quantity} units sold</Text>
                     </View>
-                    <Text style={styles.productRevenue}>₹{p.revenue.toFixed(2)}</Text>
+                    <Text style={[styles.productRevenue, { color: textPrimary }]}>₹{p.revenue.toFixed(2)}</Text>
                   </View>
                 ))
               ) : (
-                <Text style={styles.noProductsText}>No sales recorded for this date yet.</Text>
+                <Text style={[styles.noProductsText, { color: textSecondary }]}>No sales recorded for this date yet.</Text>
               )}
             </View>
 
             {/* Cashier Notes */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>Cashier Closing Notes (Optional)</Text>
+            <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor }]}>
+              <Text style={[styles.sectionTitle, { color: textPrimary }]}>Cashier Closing Notes (Optional)</Text>
               <TextInput
-                style={styles.notesInput}
+                style={[styles.notesInput, { backgroundColor: inputBg, borderColor, color: textPrimary }]}
                 placeholder="e.g., Shortage of ₹50 due to round-off; Supplier delivery received at 4 PM"
                 placeholderTextColor="#64748B"
                 value={closingNotes}
@@ -501,8 +512,8 @@ export function DayEndClosingModal({
             </View>
 
             {/* Destination WhatsApp & Thermal Settings */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>Owner WhatsApp & Printer Format</Text>
+            <View style={[styles.sectionCard, { backgroundColor: cardBg, borderColor }]}>
+              <Text style={[styles.sectionTitle, { color: textPrimary }]}>Owner WhatsApp & Printer Format</Text>
 
               <View style={styles.ownerPhoneRow}>
                 <View style={{ flex: 1 }}>

@@ -17,6 +17,7 @@ interface MultiCartTabsBarProps {
   onAddNewCart: () => void;
   onCloseCart?: (cartId: string) => void;
   onOpenParkedModal: () => void;
+  isDarkMode?: boolean;
 }
 
 export function MultiCartTabsBar({
@@ -26,6 +27,7 @@ export function MultiCartTabsBar({
   onAddNewCart,
   onCloseCart,
   onOpenParkedModal,
+  isDarkMode = false,
 }: MultiCartTabsBarProps) {
   const parkedCount = carts.filter((c) => c.id !== activeCartId && c.items.length > 0).length;
   const scrollViewRef = React.useRef<ScrollView>(null);
@@ -39,7 +41,7 @@ export function MultiCartTabsBar({
   }, [activeCartId, carts.length]);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isDarkMode && { backgroundColor: '#0A0C10', borderBottomColor: '#2E3544' }]}>
       <ScrollView
         ref={scrollViewRef}
         horizontal
@@ -49,12 +51,20 @@ export function MultiCartTabsBar({
       >
         {/* All Parked Carts Drawer Launcher */}
         <TouchableOpacity
-          style={[styles.parkedOverviewBtn, parkedCount > 0 && styles.parkedOverviewBtnActive]}
+          style={[
+            styles.parkedOverviewBtn,
+            parkedCount > 0 && styles.parkedOverviewBtnActive,
+            isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' },
+          ]}
           onPress={onOpenParkedModal}
           activeOpacity={0.8}
         >
-          <LayersIcon size={14} color={parkedCount > 0 ? '#B45309' : Colors.muted} strokeWidth={2.2} />
-          <Text style={[styles.parkedOverviewText, parkedCount > 0 && styles.parkedOverviewTextActive]}>
+          <LayersIcon size={14} color={parkedCount > 0 ? '#B45309' : (isDarkMode ? '#94A3B8' : Colors.muted)} strokeWidth={2.2} />
+          <Text style={[
+            styles.parkedOverviewText,
+            parkedCount > 0 && styles.parkedOverviewTextActive,
+            isDarkMode && { color: '#FFFFFF' },
+          ]}>
             {parkedCount > 0 ? `${parkedCount} Parked` : 'Tabs'}
           </Text>
           {parkedCount > 0 && (
@@ -63,7 +73,7 @@ export function MultiCartTabsBar({
         </TouchableOpacity>
 
         {/* Separator Line */}
-        <View style={styles.divider} />
+        <View style={[styles.divider, isDarkMode && { backgroundColor: '#2E3544' }]} />
 
         {/* List of Cart Tabs */}
         {carts.map((c) => {
@@ -77,6 +87,9 @@ export function MultiCartTabsBar({
               style={[
                 styles.tabPill,
                 isActive ? styles.tabPillActive : styles.tabPillInactive,
+                isDarkMode && (isActive
+                  ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
+                  : { backgroundColor: '#16181F', borderColor: '#2E3544' }),
               ]}
               onPress={() => onSelectCart(c.id)}
               activeOpacity={0.85}
@@ -89,13 +102,14 @@ export function MultiCartTabsBar({
                     style={[
                       styles.tabNameText,
                       isActive ? styles.tabNameTextActive : styles.tabNameTextInactive,
+                      isDarkMode && (isActive ? { color: '#0F1115' } : { color: '#FFFFFF' }),
                     ]}
                     numberOfLines={1}
                   >
                     {c.name || 'Customer'}
                   </Text>
                   {c.customerNote ? (
-                    <Text style={styles.tabNoteTag} numberOfLines={1}>
+                    <Text style={[styles.tabNoteTag, isDarkMode && { color: isActive ? '#475569' : '#94A3B8' }]} numberOfLines={1}>
                       · {c.customerNote}
                     </Text>
                   ) : null}
@@ -106,6 +120,7 @@ export function MultiCartTabsBar({
                     style={[
                       styles.tabMetaText,
                       isActive ? styles.tabMetaTextActive : styles.tabMetaTextInactive,
+                      isDarkMode && (isActive ? { color: '#475569' } : { color: '#94A3B8' }),
                     ]}
                   >
                     {itemCount} {itemCount === 1 ? 'item' : 'items'}
@@ -125,7 +140,7 @@ export function MultiCartTabsBar({
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   activeOpacity={0.7}
                 >
-                  <CloseIcon size={12} color={isActive ? '#94A3B8' : '#94A3B8'} strokeWidth={2.4} />
+                  <CloseIcon size={12} color={isActive ? (isDarkMode ? '#0F1115' : '#94A3B8') : '#94A3B8'} strokeWidth={2.4} />
                 </TouchableOpacity>
               )}
             </TouchableOpacity>
@@ -134,14 +149,14 @@ export function MultiCartTabsBar({
 
         {/* New Customer Cart Tab (+) */}
         <TouchableOpacity
-          style={styles.newTabBtn}
+          style={[styles.newTabBtn, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' }]}
           onPress={onAddNewCart}
           activeOpacity={0.8}
         >
-          <View style={styles.newTabIconWrapper}>
-            <PlusIcon size={12} color="#0F172A" strokeWidth={3} />
+          <View style={[styles.newTabIconWrapper, isDarkMode && { backgroundColor: '#2E3544' }]}>
+            <PlusIcon size={12} color={isDarkMode ? '#FFFFFF' : '#0F172A'} strokeWidth={3} />
           </View>
-          <Text style={styles.newTabText}>New Customer</Text>
+          <Text style={[styles.newTabText, isDarkMode && { color: '#FFFFFF' }]}>New Customer</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>

@@ -1,8 +1,9 @@
 /**
  * Milo Neo-Fintech Design System Tokens
- * Clean, modern light-mode fintech aesthetic inspired by Milo / Apple Card / Revolut
+ * Clean, modern fintech aesthetic supporting both Light Mode and Inverted Dark Mode
+ * (In Dark Mode: white surfaces become black and black elements become white)
  */
-export const Colors = {
+export const LightColors = {
   // Canvas & Surfaces
   background: '#F8F9FA',      // Ultra-clean light gray page canvas
   surface: '#FFFFFF',         // Pure white card surfaces
@@ -23,14 +24,14 @@ export const Colors = {
   cardDarkText: '#FFFFFF',    // White text on dark card
   cardDarkMuted: '#9CA3AF',   // Muted text on dark card
 
-  // Holographic & Neon Arc Gradients (Milo Signature Rainbow Edge)
+  // Holographic & Neon Arc Gradients
   neonGreen: '#10B981',
   neonCyan: '#06B6D4',
   neonPurple: '#8B5CF6',
   neonPink: '#EC4899',
   neonYellow: '#FBBF24',
 
-  // Typography (High-Contrast Clean Modern Fintech)
+  // Typography
   textPrimary: '#111827',     // Main headers and titles
   textSecondary: '#4B5563',   // Subheadings and descriptive text
   textMuted: '#9CA3AF',       // Micro-copy and placeholder text
@@ -49,19 +50,84 @@ export const Colors = {
   redBg: '#FEF2F2',
   redText: '#991B1B',
 
-  // Compatibility Tokens (Smooth adaptation for existing codebase)
-  obsidian: '#F8F9FA',        // Canvas background
-  onyx: '#FFFFFF',            // Cards and elevated surfaces
-  charcoal: '#F1F3F5',        // Inputs, pills, chips
-  charcoalLight: '#E5E7EB',   // Subtle borders
-  ivory: '#111827',           // Primary text (now crisp dark)
-  ivoryMuted: '#4B5563',      // Secondary text
-  muted: '#9CA3AF',           // Muted text
-  mutedDark: '#D1D5DB',       // Disabled / subtle borders
-  gold: '#0F1115',            // Primary actions (now sleek Milo black)
+  // Compatibility Tokens
+  obsidian: '#F8F9FA',
+  onyx: '#FFFFFF',
+  charcoal: '#F1F3F5',
+  charcoalLight: '#E5E7EB',
+  ivory: '#111827',
+  ivoryMuted: '#4B5563',
+  muted: '#9CA3AF',
+  mutedDark: '#D1D5DB',
+  gold: '#0F1115',
   goldDark: '#000000',
   goldLight: '#262930',
   goldBg: 'rgba(15, 17, 21, 0.05)',
   goldBgStrong: 'rgba(15, 17, 21, 0.1)',
-  goldTextDark: '#FFFFFF',    // White text on black buttons
+  goldTextDark: '#FFFFFF',
 };
+
+export const DarkColors = {
+  // In Dark Mode: white surfaces become black and black elements become white
+  background: '#0B0D13',      // Deep pitch black page canvas
+  surface: '#16181F',         // Dark card surfaces (inverted from white)
+  surfaceRaised: '#20232B',   // Raised inputs, chips, search bars
+  surfaceHover: '#2A2E39',    // Pressed state
+  border: '#2A2E39',          // Subtle dark borders
+  borderLight: '#1E212B',
+
+  black: '#FFFFFF',           // Inverted: black becomes white!
+  white: '#0B0D13',           // Inverted: white becomes black!
+  primary: '#FFFFFF',         // Primary action button becomes crisp white
+  primaryText: '#0F1115',     // Dark text on inverted white primary buttons
+
+  cardDark: '#12141A',
+  cardDarkSurface: '#1A1D24',
+  cardDarkText: '#FFFFFF',
+  cardDarkMuted: '#9CA3AF',
+
+  neonGreen: '#10B981',
+  neonCyan: '#06B6D4',
+  neonPurple: '#8B5CF6',
+  neonPink: '#EC4899',
+  neonYellow: '#FBBF24',
+
+  textPrimary: '#F8FAFC',     // Crisp white text (was #111827)
+  textSecondary: '#94A3B8',   // Light muted text (was #4B5563)
+  textMuted: '#64748B',
+  textLight: '#FFFFFF',
+
+  green: '#10B981',
+  greenBg: 'rgba(16, 185, 129, 0.15)',
+  greenText: '#34D399',
+
+  amber: '#F59E0B',
+  amberBg: 'rgba(245, 158, 11, 0.15)',
+  amberText: '#FBBF24',
+
+  red: '#EF4444',
+  redBg: 'rgba(239, 68, 68, 0.15)',
+  redText: '#F87171',
+
+  obsidian: '#0B0D13',
+  onyx: '#16181F',
+  charcoal: '#20232B',
+  charcoalLight: '#2A2E39',
+  ivory: '#F8FAFC',
+  ivoryMuted: '#94A3B8',
+  muted: '#64748B',
+  mutedDark: '#475569',
+  gold: '#FFFFFF',
+  goldDark: '#F1F3F5',
+  goldLight: '#E2E8F0',
+  goldBg: 'rgba(255, 255, 255, 0.08)',
+  goldBgStrong: 'rgba(255, 255, 255, 0.15)',
+  goldTextDark: '#0F1115',
+};
+
+export const Colors = { ...LightColors };
+
+export function getThemeColors(isDark: boolean) {
+  return isDark ? DarkColors : LightColors;
+}
+

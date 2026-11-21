@@ -62,6 +62,8 @@ import {
   BluetoothIcon,
   BarcodeIcon,
   FileTextIcon,
+  MoonIcon,
+  SunIcon,
 } from './src/components/Icons';
 import { CustomSpinner } from './src/components/CustomSpinner';
 import { ProductSkeletonGrid } from './src/components/SkeletonLoader';
@@ -295,6 +297,7 @@ export default function App() {
   const [offlineSyncEnabled, setOfflineSyncEnabled] = useState<boolean>(true);
   const [numpadPosEnabled, setNumpadPosEnabled] = useState<boolean>(true);
   const [barcodeScannerEnabled, setBarcodeScannerEnabled] = useState<boolean>(true);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
 
   useEffect(() => {
     async function loadStoredAppSettings() {
@@ -311,6 +314,7 @@ export default function App() {
           if (parsed.offlineSync !== undefined) setOfflineSyncEnabled(parsed.offlineSync);
           if (parsed.numpadPosEnabled !== undefined) setNumpadPosEnabled(parsed.numpadPosEnabled);
           if (parsed.barcodeScannerEnabled !== undefined) setBarcodeScannerEnabled(parsed.barcodeScannerEnabled);
+          if (parsed.isDarkMode !== undefined) setIsDarkMode(parsed.isDarkMode);
         }
       } catch {}
     }
@@ -1885,17 +1889,17 @@ export default function App() {
   }
 
   return (
-    <View style={styles.appRoot}>
-      <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle="dark-content" backgroundColor="#F8F9FA" />
+    <View style={[styles.appRoot, isDarkMode && { backgroundColor: '#0B0D13' }]}>
+      <SafeAreaView style={[styles.safeArea, isDarkMode && { backgroundColor: '#0B0D13' }]}>
+        <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={isDarkMode ? '#0B0D13' : '#F8F9FA'} />
 
         {/* Floating Animated Toast Banner */}
         <ToastNotification toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Milo Neo-Fintech Top Bar */}
-      <View style={styles.topHeader}>
+      <View style={[styles.topHeader, isDarkMode && { backgroundColor: '#12141A', borderBottomColor: '#20232B' }]}>
         <View style={styles.headerLeftGroup}>
-          <View style={styles.headerBrandBadge}>
+          <View style={[styles.headerBrandBadge, isDarkMode && { backgroundColor: '#1E212B', borderColor: '#2E3544' }]}>
             <Image
               source={require('./assets/images/udan_logo.png')}
               style={styles.headerLogoImg}
@@ -1905,16 +1909,20 @@ export default function App() {
 
         <View style={styles.headerRightActions}>
           <TouchableOpacity
-            style={styles.bellBtn}
+            style={[styles.bellBtn, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' }]}
             onPress={() => setNotificationModalVisible(true)}
             activeOpacity={0.8}
           >
-            <BellIcon size={17} color={Colors.textPrimary} strokeWidth={2} />
+            <BellIcon size={17} color={isDarkMode ? '#FFFFFF' : Colors.textPrimary} strokeWidth={2} />
             {actionableNotificationCount > 0 && <View style={styles.bellDot} />}
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.bellBtn, activeTab === 'SETTINGS' && { backgroundColor: '#F3F4F6', borderColor: '#111827' }]}
+            style={[
+              styles.bellBtn,
+              isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' },
+              activeTab === 'SETTINGS' && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : { backgroundColor: '#F3F4F6', borderColor: '#111827' }),
+            ]}
             onPress={() => {
               if (activeTab === 'SETTINGS') {
                 setActiveTab('POS');
@@ -1924,13 +1932,17 @@ export default function App() {
             }}
             activeOpacity={0.8}
           >
-            <SettingsIcon size={17} color={activeTab === 'SETTINGS' ? Colors.black : Colors.textPrimary} strokeWidth={activeTab === 'SETTINGS' ? 2.4 : 2} />
+            <SettingsIcon
+              size={17}
+              color={activeTab === 'SETTINGS' ? (isDarkMode ? '#0F1115' : Colors.black) : (isDarkMode ? '#FFFFFF' : Colors.textPrimary)}
+              strokeWidth={activeTab === 'SETTINGS' ? 2.4 : 2}
+            />
           </TouchableOpacity>
         </View>
       </View>
 
       {/* Main Content Area */}
-      <View style={styles.mainContainer}>
+      <View style={[styles.mainContainer, isDarkMode && { backgroundColor: '#0B0D13' }]}>
         {/* ===================== TAB 1: HOME (Inventory Screen) ===================== */}
         {activeTab === 'HOME' && (
           <InventoryView
@@ -1949,6 +1961,7 @@ export default function App() {
             onGoToPos={() => setActiveTab('POS')}
             onGoToReports={() => setActiveTab('REPORTS')}
             onGoToProfile={() => setActiveTab('PROFILE')}
+            isDarkMode={isDarkMode}
           />
         )}
 
@@ -1967,6 +1980,7 @@ export default function App() {
             }}
             onRefresh={handleUserPullToRefresh}
             isRefreshing={isRefreshing}
+            isDarkMode={isDarkMode}
           />
         )}
 
@@ -1984,19 +1998,31 @@ export default function App() {
                 if (target) handleDeleteParkedCart(id, target.name);
               }}
               onOpenParkedModal={() => setParkedCartsModalVisible(true)}
+              isDarkMode={isDarkMode}
             />
 
             {/* POS Mode Switcher & Quick Settings Button (only when Numpad or Barcode Scanner is enabled) */}
             {(numpadPosEnabled || barcodeScannerEnabled) && (
-              <View style={styles.posModeSelector}>
+              <View style={[styles.posModeSelector, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' }]}>
                 <TouchableOpacity
-                  style={[styles.posModeBtn, posMode === 'CATALOG' && styles.posModeBtnActive]}
+                  style={[
+                    styles.posModeBtn,
+                    posMode === 'CATALOG' && (isDarkMode ? { backgroundColor: '#FFFFFF' } : styles.posModeBtnActive),
+                  ]}
                   onPress={() => setPosMode('CATALOG')}
                   activeOpacity={0.8}
                 >
-                  <ShoppingBagIcon size={13} color={posMode === 'CATALOG' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
+                  <ShoppingBagIcon
+                    size={13}
+                    color={posMode === 'CATALOG' ? '#0F172A' : (isDarkMode ? '#94A3B8' : '#64748B')}
+                    strokeWidth={2.2}
+                  />
                   <Text
-                    style={[styles.posModeText, posMode === 'CATALOG' && styles.posModeTextActive]}
+                    style={[
+                      styles.posModeText,
+                      isDarkMode && { color: '#94A3B8' },
+                      posMode === 'CATALOG' && (isDarkMode ? { color: '#0F172A' } : styles.posModeTextActive),
+                    ]}
                     numberOfLines={1}
                     ellipsizeMode="tail"
                   >
@@ -2006,13 +2032,24 @@ export default function App() {
 
                 {numpadPosEnabled && (
                   <TouchableOpacity
-                    style={[styles.posModeBtn, posMode === 'NUMPAD' && styles.posModeBtnActive]}
+                    style={[
+                      styles.posModeBtn,
+                      posMode === 'NUMPAD' && (isDarkMode ? { backgroundColor: '#FFFFFF' } : styles.posModeBtnActive),
+                    ]}
                     onPress={() => setPosMode('NUMPAD')}
                     activeOpacity={0.8}
                   >
-                    <ZapIcon size={13} color={posMode === 'NUMPAD' ? '#0F172A' : '#64748B'} strokeWidth={2.2} />
+                    <ZapIcon
+                      size={13}
+                      color={posMode === 'NUMPAD' ? '#0F172A' : (isDarkMode ? '#94A3B8' : '#64748B')}
+                      strokeWidth={2.2}
+                    />
                     <Text
-                      style={[styles.posModeText, posMode === 'NUMPAD' && styles.posModeTextActive]}
+                      style={[
+                        styles.posModeText,
+                        isDarkMode && { color: '#94A3B8' },
+                        posMode === 'NUMPAD' && (isDarkMode ? { color: '#0F172A' } : styles.posModeTextActive),
+                      ]}
                       numberOfLines={1}
                       ellipsizeMode="tail"
                     >
@@ -2023,7 +2060,10 @@ export default function App() {
 
                 {barcodeScannerEnabled && (
                   <TouchableOpacity
-                    style={[styles.posModeBtn, styles.posModeBtnScanner]}
+                    style={[
+                      styles.posModeBtn,
+                      isDarkMode ? { backgroundColor: '#16231E', borderColor: '#065F46' } : styles.posModeBtnScanner,
+                    ]}
                     onPress={() => setContinuousScannerVisible(true)}
                     activeOpacity={0.8}
                   >
@@ -2046,24 +2086,25 @@ export default function App() {
                 onQuickUpiCheckout={handleQuickUpiCheckout}
                 onAddToCart={handleQuickAddToCart}
                 hapticEnabled={hapticFeedbackEnabled}
+                isDarkMode={isDarkMode}
               />
             ) : (
               <>
                 {/* Search & Category Filter Section */}
-                <View style={styles.searchSection}>
-                  <View style={styles.searchBar}>
-                    <SearchIcon size={16} color={Colors.muted} />
+                <View style={[styles.searchSection, isDarkMode && { backgroundColor: '#0B0D13', borderBottomColor: '#20232B' }]}>
+                  <View style={[styles.searchBar, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' }]}>
+                    <SearchIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.muted} />
                     <TextInput
-                      style={styles.searchInput}
+                      style={[styles.searchInput, isDarkMode && { color: '#FFFFFF' }]}
                       placeholder="Search products by name, SKU, or barcode..."
-                      placeholderTextColor={Colors.muted}
+                      placeholderTextColor={isDarkMode ? '#64748B' : Colors.muted}
                       value={searchQuery}
                       onChangeText={setSearchQuery}
                       clearButtonMode="while-editing"
                     />
                     {barcodeScannerEnabled && (
                       <TouchableOpacity
-                        style={styles.searchBarcodeBtn}
+                        style={[styles.searchBarcodeBtn, isDarkMode && { backgroundColor: '#16231E', borderColor: '#065F46' }]}
                         onPress={() => setContinuousScannerVisible(true)}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         activeOpacity={0.7}
@@ -2089,14 +2130,19 @@ export default function App() {
                       return (
                         <TouchableOpacity
                           key={cat}
-                          style={[styles.categoryPill, isActive && styles.categoryPillActive]}
+                          style={[
+                            styles.categoryPill,
+                            isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' },
+                            isActive && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : styles.categoryPillActive),
+                          ]}
                           onPress={() => setSelectedCategory(cat)}
                           activeOpacity={0.8}
                         >
                           <Text
                             style={[
                               styles.categoryPillText,
-                              isActive && styles.categoryPillTextActive,
+                              isDarkMode && { color: '#FFFFFF' },
+                              isActive && (isDarkMode ? { color: '#0F1115' } : styles.categoryPillTextActive),
                             ]}
                           >
                             {cat}
@@ -2104,13 +2150,15 @@ export default function App() {
                           <View
                             style={[
                               styles.categoryBadge,
-                              isActive && styles.categoryBadgeActive,
+                              isDarkMode && { backgroundColor: '#20232B' },
+                              isActive && (isDarkMode ? { backgroundColor: '#F1F3F5' } : styles.categoryBadgeActive),
                             ]}
                           >
                             <Text
                               style={[
                                 styles.categoryBadgeText,
-                                isActive && styles.categoryBadgeTextActive,
+                                isDarkMode && { color: '#94A3B8' },
+                                isActive && (isDarkMode ? { color: '#0F1115' } : styles.categoryBadgeTextActive),
                               ]}
                             >
                               {catCount}
@@ -2146,6 +2194,7 @@ export default function App() {
                             onAddToCart={addToCart}
                             onRemoveFromCart={removeFromCart}
                             onUpdateQuantity={updateCartQuantity}
+                            isDarkMode={isDarkMode}
                           />
                         </View>
                       );
@@ -2179,6 +2228,7 @@ export default function App() {
                 onOpenCartSheet={() => setCartSheetVisible(true)}
                 onQuickCheckout={() => setCheckoutModalVisible(true)}
                 onClearCart={clearCart}
+                isDarkMode={isDarkMode}
               />
             )}
           </View>
@@ -2234,50 +2284,51 @@ export default function App() {
               setThermalReceiptModalVisible(true);
             }}
             onOpenZReport={() => setDayEndClosingModalVisible(true)}
+            isDarkMode={isDarkMode}
           />
         )}
 
         {/* ===================== TAB 4: PROFILE ===================== */}
         {activeTab === 'PROFILE' && (
           <ScrollView
-            style={styles.profileContainer}
+            style={[styles.profileContainer, isDarkMode && { backgroundColor: '#0B0D13' }]}
             contentContainerStyle={{ paddingBottom: 50 }}
             showsVerticalScrollIndicator={false}
           >
             {/* Store & Team Profile Header */}
             <View style={styles.settingsHeader}>
-              <Text style={styles.settingsHeaderTitle}>Store & Team Profile</Text>
-              <Text style={styles.settingsHeaderSub}>
+              <Text style={[styles.settingsHeaderTitle, isDarkMode && { color: '#FFFFFF' }]}>Store & Team Profile</Text>
+              <Text style={[styles.settingsHeaderSub, isDarkMode && { color: '#94A3B8' }]}>
                 Manage organization identity, operator profile & staff permissions
               </Text>
             </View>
 
             {/* Organization Settings Card */}
-            <View style={styles.profileCard}>
-              <View style={styles.settingsSectionHeader}>
+            <View style={[styles.profileCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <View style={[styles.settingsSectionHeader, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <StoreIcon size={18} color={Colors.black} />
-                  <Text style={styles.settingsSectionTitle}>Organization Details</Text>
+                  <StoreIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+                  <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Organization Details</Text>
                 </View>
                 <TouchableOpacity
-                  style={styles.editOrgBtn}
+                  style={[styles.editOrgBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
                   onPress={() => setEditOrgModalVisible(true)}
                   activeOpacity={0.8}
                 >
-                  <EditIcon size={13} color={Colors.textPrimary} />
-                  <Text style={styles.editOrgBtnText}>Edit</Text>
+                  <EditIcon size={13} color={isDarkMode ? '#FFFFFF' : Colors.textPrimary} />
+                  <Text style={[styles.editOrgBtnText, isDarkMode && { color: '#FFFFFF' }]}>Edit</Text>
                 </TouchableOpacity>
               </View>
 
               <View style={styles.profileHeader}>
-                <View style={styles.profileAvatarBox}>
+                <View style={[styles.profileAvatarBox, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
                   <Image
                     source={organization?.orgImage ? { uri: organization.orgImage } : require('./assets/images/udan_logo.png')}
                     style={styles.profileAvatarLogo}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.profileOrgName}>{organization?.name || 'udan'}</Text>
+                  <Text style={[styles.profileOrgName, isDarkMode && { color: '#FFFFFF' }]}>{organization?.name || 'udan'}</Text>
                   
                   {/* GST Status Badge */}
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, marginBottom: 4 }}>
@@ -2293,15 +2344,15 @@ export default function App() {
                     )}
                   </View>
 
-                  <Text style={styles.profileOrgSub}>
+                  <Text style={[styles.profileOrgSub, isDarkMode && { color: '#94A3B8' }]}>
                     Address: {organization?.address || 'Not Configured'}
                   </Text>
                   {organization?.phone ? (
-                    <Text style={styles.profileOrgSub}>
+                    <Text style={[styles.profileOrgSub, isDarkMode && { color: '#94A3B8' }]}>
                       Phone: {organization.phone}
                     </Text>
                   ) : null}
-                  <Text style={styles.profileOrgSub}>
+                  <Text style={[styles.profileOrgSub, isDarkMode && { color: '#94A3B8' }]}>
                     Currency: {organization?.currency || 'INR'} (₹)
                   </Text>
                 </View>
@@ -2309,14 +2360,14 @@ export default function App() {
             </View>
 
             {/* User Profile Card */}
-            <View style={styles.profileCard}>
-              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }]}>
+            <View style={[styles.profileCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <UserIcon size={18} color={Colors.black} />
-                  <Text style={styles.settingsSectionTitle}>User Profile & Access</Text>
+                  <UserIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+                  <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>User Profile & Access</Text>
                 </View>
                 <TouchableOpacity
-                  style={styles.editOrgBtn}
+                  style={[styles.editOrgBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
                   onPress={() => handleOpenEditMember({
                     id: user?.id || 'admin-profile',
                     name: user?.name || 'Store Owner',
@@ -2327,13 +2378,13 @@ export default function App() {
                   }, true)}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.editOrgBtnText}>Edit</Text>
+                  <Text style={[styles.editOrgBtnText, isDarkMode && { color: '#FFFFFF' }]}>Edit</Text>
                 </TouchableOpacity>
               </View>
 
               {/* Profile Avatar Header */}
               <View style={styles.userAvatarHeaderRow}>
-                <View style={styles.userAvatarCircle}>
+                <View style={[styles.userAvatarCircle, isDarkMode && { backgroundColor: '#20232B' }]}>
                   {user?.avatarUrl ? (
                     <Image source={{ uri: user.avatarUrl }} style={styles.userAvatarImage} />
                   ) : (
@@ -2350,11 +2401,11 @@ export default function App() {
                   </TouchableOpacity>
                 </View>
                 <View style={{ flex: 1, marginLeft: 14 }}>
-                  <Text style={styles.userAvatarName}>{user?.name || 'Store User'}</Text>
-                  <Text style={styles.userAvatarEmail}>{user?.email || 'admin@udan.store'}</Text>
+                  <Text style={[styles.userAvatarName, isDarkMode && { color: '#FFFFFF' }]}>{user?.name || 'Store User'}</Text>
+                  <Text style={[styles.userAvatarEmail, isDarkMode && { color: '#94A3B8' }]}>{user?.email || 'admin@udan.store'}</Text>
                   <View style={styles.userAvatarBtnRow}>
-                    <TouchableOpacity onPress={handlePickProfileImage} style={styles.userAvatarBtn} activeOpacity={0.8}>
-                      <Text style={styles.userAvatarBtnText}>{user?.avatarUrl ? 'Change Photo' : 'Upload Photo (Optional)'}</Text>
+                    <TouchableOpacity onPress={handlePickProfileImage} style={[styles.userAvatarBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]} activeOpacity={0.8}>
+                      <Text style={[styles.userAvatarBtnText, isDarkMode && { color: '#FFFFFF' }]}>{user?.avatarUrl ? 'Change Photo' : 'Upload Photo (Optional)'}</Text>
                     </TouchableOpacity>
                     {user?.avatarUrl && (
                       <TouchableOpacity onPress={handleRemoveProfileImage} style={styles.userAvatarRemoveBtn} activeOpacity={0.8}>
@@ -2365,18 +2416,18 @@ export default function App() {
                 </View>
               </View>
 
-              <View style={styles.settingsFieldRow}>
-                <Text style={styles.settingsFieldLabel}>Operator Name</Text>
-                <Text style={styles.settingsFieldValue}>{user?.name || 'Store User'}</Text>
+              <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>Operator Name</Text>
+                <Text style={[styles.settingsFieldValue, isDarkMode && { color: '#FFFFFF' }]}>{user?.name || 'Store User'}</Text>
               </View>
 
-              <View style={styles.settingsFieldRow}>
-                <Text style={styles.settingsFieldLabel}>Email Account</Text>
-                <Text style={styles.settingsFieldValue}>{user?.email || 'Not Signed In'}</Text>
+              <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>Email Account</Text>
+                <Text style={[styles.settingsFieldValue, isDarkMode && { color: '#FFFFFF' }]}>{user?.email || 'Not Signed In'}</Text>
               </View>
 
-              <View style={styles.settingsFieldRow}>
-                <Text style={styles.settingsFieldLabel}>Access Role</Text>
+              <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>Access Role</Text>
                 <View style={[styles.roleBadge, user?.role === 'ADMIN' ? styles.roleBadgeAdmin : styles.roleBadgeCashier]}>
                   <ShieldCheckIcon size={12} color={user?.role === 'ADMIN' ? '#92400E' : '#1E40AF'} />
                   <Text style={[styles.roleBadgeText, user?.role === 'ADMIN' ? styles.roleBadgeTextAdmin : styles.roleBadgeTextCashier]}>
@@ -2387,28 +2438,28 @@ export default function App() {
             </View>
 
             {/* Team & Staff Access Card */}
-            <View style={styles.profileCard}>
-              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }]}>
+            <View style={[styles.profileCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <UsersIcon size={18} color={Colors.black} />
-                  <Text style={styles.settingsSectionTitle}>Team & Staff Access</Text>
+                  <UsersIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+                  <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Team & Staff Access</Text>
                 </View>
                 <TouchableOpacity
-                  style={styles.addStaffHeaderBtn}
+                  style={[styles.addStaffHeaderBtn, isDarkMode && { backgroundColor: '#FFFFFF' }]}
                   onPress={() => setAddUserModalVisible(true)}
                   activeOpacity={0.85}
                 >
-                  <PlusIcon size={12} color="#FFFFFF" strokeWidth={2.6} />
-                  <Text style={styles.addStaffHeaderBtnText}>Add User</Text>
+                  <PlusIcon size={12} color={isDarkMode ? '#0F1115' : '#FFFFFF'} strokeWidth={2.6} />
+                  <Text style={[styles.addStaffHeaderBtnText, isDarkMode && { color: '#0F1115' }]}>Add User</Text>
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.profileSectionSubtitle}>
+              <Text style={[styles.profileSectionSubtitle, isDarkMode && { color: '#94A3B8' }]}>
                 Authorize store cashiers and administrators for terminal access
               </Text>
 
               {/* Primary Owner / Current User Row */}
-              <View style={styles.teamMemberItem}>
+              <View style={[styles.teamMemberItem, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
                 <View style={styles.memberAvatar}>
                   <Text style={styles.memberAvatarText}>
                     {(user?.name || 'OU').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
@@ -2427,12 +2478,12 @@ export default function App() {
                   activeOpacity={0.7}
                 >
                   <View style={styles.memberNameRow}>
-                    <Text style={styles.memberName}>{user?.name || 'Store Owner'}</Text>
+                    <Text style={[styles.memberName, isDarkMode && { color: '#FFFFFF' }]}>{user?.name || 'Store Owner'}</Text>
                     <View style={styles.ownerBadge}>
                       <Text style={styles.ownerBadgeText}>OWNER</Text>
                     </View>
                   </View>
-                  <Text style={styles.memberEmail}>{user?.email || 'admin@store.in'}</Text>
+                  <Text style={[styles.memberEmail, isDarkMode && { color: '#94A3B8' }]}>{user?.email || 'admin@store.in'}</Text>
                 </TouchableOpacity>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <View style={[styles.roleBadge, styles.roleBadgeAdmin]}>
@@ -2440,7 +2491,7 @@ export default function App() {
                     <Text style={[styles.roleBadgeText, styles.roleBadgeTextAdmin]}>ADMIN</Text>
                   </View>
                   <TouchableOpacity
-                    style={styles.memberEditBtn}
+                    style={[styles.memberEditBtn, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}
                     onPress={() => handleOpenEditMember({
                       id: user?.id || 'admin-profile',
                       name: user?.name || 'Store Owner',
@@ -2452,7 +2503,7 @@ export default function App() {
                     hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                     activeOpacity={0.75}
                   >
-                    <EditIcon size={12} color="#4B5563" strokeWidth={2.2} />
+                    <EditIcon size={12} color={isDarkMode ? '#FFFFFF' : '#4B5563'} strokeWidth={2.2} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -2465,7 +2516,7 @@ export default function App() {
                   return (
                     <View
                       key={member.id}
-                      style={[styles.teamMemberItem, !isMemberActive && styles.teamMemberItemDisabled]}
+                      style={[styles.teamMemberItem, !isMemberActive && styles.teamMemberItemDisabled, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
                     >
                       <View
                         style={[
@@ -2491,7 +2542,7 @@ export default function App() {
                       >
                         <View style={styles.memberNameRow}>
                           <Text
-                            style={[styles.memberName, !isMemberActive && styles.memberNameDisabled]}
+                            style={[styles.memberName, !isMemberActive && styles.memberNameDisabled, isDarkMode && { color: isMemberActive ? '#FFFFFF' : '#64748B' }]}
                             numberOfLines={1}
                           >
                             {member.name}
@@ -2620,11 +2671,11 @@ export default function App() {
             />
 
             {/* Deleted Orders (Recycle Bin & Restore) */}
-            <View style={styles.profileCard}>
-              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }]}>
+            <View style={[styles.profileCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <TrashIcon size={18} color="#DC2626" />
-                  <Text style={styles.settingsSectionTitle}>Deleted Orders (Recycle Bin)</Text>
+                  <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Deleted Orders (Recycle Bin)</Text>
                 </View>
                 <View style={[styles.deletedBadge, deletedOrders.length > 0 ? styles.deletedBadgeActive : styles.deletedBadgeEmpty]}>
                   <Text style={[styles.deletedBadgeText, deletedOrders.length > 0 ? styles.deletedBadgeTextActive : styles.deletedBadgeTextEmpty]}>
@@ -2633,25 +2684,25 @@ export default function App() {
                 </View>
               </View>
 
-              <Text style={styles.profileSectionSubtitle}>
+              <Text style={[styles.profileSectionSubtitle, isDarkMode && { color: '#94A3B8' }]}>
                 Completed orders removed from active sales. Restore any order here if deleted by accident.
               </Text>
 
               {deletedOrders.length === 0 ? (
-                <View style={styles.emptyDeletedBox}>
+                <View style={[styles.emptyDeletedBox, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
                   <CheckCircleIcon size={20} color="#10B981" />
-                  <Text style={styles.emptyDeletedText}>Trash is clean — No deleted orders</Text>
-                  <Text style={styles.emptyDeletedSub}>
+                  <Text style={[styles.emptyDeletedText, isDarkMode && { color: '#FFFFFF' }]}>Trash is clean — No deleted orders</Text>
+                  <Text style={[styles.emptyDeletedSub, isDarkMode && { color: '#94A3B8' }]}>
                     When you delete a completed transaction from Analyser, it is safely preserved here for instant restoration.
                   </Text>
                 </View>
               ) : (
                 <View style={{ marginTop: 8 }}>
                   {deletedOrders.map((o) => (
-                    <View key={o.id} style={styles.deletedOrderItem}>
+                    <View key={o.id} style={[styles.deletedOrderItem, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
                       <View style={{ flex: 1, marginRight: 10 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                          <Text style={styles.deletedOrderNumber}>#{o.orderNumber}</Text>
+                          <Text style={[styles.deletedOrderNumber, isDarkMode && { color: '#FFFFFF' }]}>#{o.orderNumber}</Text>
                           <View
                             style={[
                               styles.deletedOrderModePill,
@@ -2668,14 +2719,14 @@ export default function App() {
                             </Text>
                           </View>
                         </View>
-                        <Text style={styles.deletedOrderMeta}>
+                        <Text style={[styles.deletedOrderMeta, isDarkMode && { color: '#94A3B8' }]}>
                           ₹{o.totalAmount.toFixed(2)} · {o.items?.length || 0} {o.items?.length === 1 ? 'item' : 'items'}
                           {o.deletedAt
                             ? ` · Deleted ${new Date(o.deletedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}`
                             : ''}
                         </Text>
                         {o.items && o.items.length > 0 && (
-                          <Text style={styles.deletedOrderItemsPreview} numberOfLines={1}>
+                          <Text style={[styles.deletedOrderItemsPreview, isDarkMode && { color: '#CBD5E1' }]} numberOfLines={1}>
                             {o.items.map((it) => `${it.quantity}x ${it.productName}`).join(', ')}
                           </Text>
                         )}
@@ -2697,20 +2748,20 @@ export default function App() {
 
                 {/* Shortcut Card to Settings */}
                 <TouchableOpacity
-                  style={styles.appSettingsEntryCard}
+                  style={[styles.appSettingsEntryCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}
                   onPress={() => setActiveTab('SETTINGS')}
                   activeOpacity={0.8}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                    <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#F3F4F6', justifyContent: 'center', alignItems: 'center' }}>
-                      <SettingsIcon size={18} color={Colors.black} strokeWidth={2.2} />
+                    <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: isDarkMode ? '#20232B' : '#F3F4F6', justifyContent: 'center', alignItems: 'center' }}>
+                      <SettingsIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} strokeWidth={2.2} />
                     </View>
                     <View>
-                      <Text style={{ fontSize: 13.5, fontWeight: '700', color: Colors.black }}>Configure POS & Terminal Settings</Text>
-                      <Text style={{ fontSize: 11, color: Colors.muted, marginTop: 1 }}>Quick Calculator, Barcode Scanner, Soundbox & Printer</Text>
+                      <Text style={{ fontSize: 13.5, fontWeight: '700', color: isDarkMode ? '#FFFFFF' : Colors.black }}>Configure POS & Terminal Settings</Text>
+                      <Text style={{ fontSize: 11, color: isDarkMode ? '#94A3B8' : Colors.muted, marginTop: 1 }}>Quick Calculator, Barcode Scanner, Soundbox & Printer</Text>
                     </View>
                   </View>
-                  <ChevronRightIcon size={16} color="#9CA3AF" strokeWidth={2.2} />
+                  <ChevronRightIcon size={16} color={isDarkMode ? '#64748B' : '#9CA3AF'} strokeWidth={2.2} />
                 </TouchableOpacity>
 
                 {/* Session Action in Profile */}
@@ -2730,36 +2781,81 @@ export default function App() {
         {/* ===================== TAB 5: SETTINGS ===================== */}
         {activeTab === 'SETTINGS' && (
           <ScrollView
-            style={styles.profileContainer}
+            style={[styles.profileContainer, isDarkMode && { backgroundColor: '#0B0D13' }]}
             contentContainerStyle={{ paddingBottom: 50 }}
             showsVerticalScrollIndicator={false}
           >
             {/* Settings Header */}
-                <View style={styles.settingsHeader}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Text style={styles.settingsHeaderTitle}>POS & App Settings</Text>
-                    <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#86EFAC' }}>
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#15803D' }}>v1.0.1 (Build 14)</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.settingsHeaderSub}>
-                    Quick calculator, barcode scanner, soundbox voice alerts & printer
-                  </Text>
+            <View style={styles.settingsHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={[styles.settingsHeaderTitle, isDarkMode && { color: '#FFFFFF' }]}>POS & App Settings</Text>
+                <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#86EFAC' }}>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#15803D' }}>v1.0.1 (Build 14)</Text>
                 </View>
+              </View>
+              <Text style={[styles.settingsHeaderSub, isDarkMode && { color: '#94A3B8' }]}>
+                Quick calculator, barcode scanner, soundbox voice alerts, theme & printer
+              </Text>
+            </View>
 
-            {/* Section 1: Audio & Voice Alerts */}
-            <View style={styles.profileCard}>
-              <View style={styles.settingsSectionHeader}>
+            {/* Section 0: Appearance & Theme (Dark Mode) */}
+            <View style={[styles.profileCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <View style={[styles.settingsSectionHeader, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <VolumeIcon size={18} color={Colors.black} />
-                  <Text style={styles.settingsSectionTitle}>Audio & Voice Alerts</Text>
+                  {isDarkMode ? (
+                    <MoonIcon size={18} color="#FFFFFF" strokeWidth={2.4} />
+                  ) : (
+                    <SunIcon size={18} color={Colors.black} strokeWidth={2.4} />
+                  )}
+                  <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Appearance & Theme</Text>
+                </View>
+                <View style={{ backgroundColor: isDarkMode ? '#20232B' : '#F1F5F9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: isDarkMode ? '#2E3544' : '#E5E7EB' }}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: isDarkMode ? '#34D399' : '#0F172A' }}>
+                    {isDarkMode ? '🌙 DARK ACTIVE' : '☀️ LIGHT ACTIVE'}
+                  </Text>
                 </View>
               </View>
 
-              <View style={styles.settingToggleRow}>
+              <TouchableOpacity
+                style={[styles.settingToggleRow, { borderBottomWidth: 0, paddingBottom: 4 }]}
+                onPress={() => {
+                  const next = !isDarkMode;
+                  setIsDarkMode(next);
+                  updateAppSetting('isDarkMode', next);
+                }}
+                activeOpacity={0.8}
+              >
                 <View style={styles.settingToggleContent}>
-                  <Text style={styles.settingToggleLabel}>Smart Soundbox Voice Alerts</Text>
-                  <Text style={styles.settingToggleSub}>
+                  <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Dark Mode</Text>
+                  <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
+                    Invert color theme: black becomes white and white becomes black
+                  </Text>
+                </View>
+                <Switch
+                  value={isDarkMode}
+                  onValueChange={(val) => {
+                    setIsDarkMode(val);
+                    updateAppSetting('isDarkMode', val);
+                  }}
+                  trackColor={{ false: '#E2E8F0', true: '#10B981' }}
+                  thumbColor="#FFFFFF"
+                />
+              </TouchableOpacity>
+            </View>
+
+            {/* Section 1: Audio & Voice Alerts */}
+            <View style={[styles.profileCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <View style={[styles.settingsSectionHeader, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <VolumeIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+                  <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Audio & Voice Alerts</Text>
+                </View>
+              </View>
+
+              <View style={[styles.settingToggleRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                <View style={styles.settingToggleContent}>
+                  <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Smart Soundbox Voice Alerts</Text>
+                  <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
                     Speak payment received announcements when UPI payment is confirmed
                   </Text>
                 </View>
@@ -2769,15 +2865,15 @@ export default function App() {
                     setSoundAlertsEnabled(val);
                     updateAppSetting('soundAlerts', val);
                   }}
-                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  trackColor={{ false: '#E2E8F0', true: '#10B981' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
 
               <View style={[styles.settingToggleRow, { borderBottomWidth: 0, paddingBottom: 4 }]}>
                 <View style={styles.settingToggleContent}>
-                  <Text style={styles.settingToggleLabel}>Haptic Touch Feedback</Text>
-                  <Text style={styles.settingToggleSub}>
+                  <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Haptic Touch Feedback</Text>
+                  <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
                     Tactile vibration when scanning barcodes, tapping numpad & checking out
                   </Text>
                 </View>
@@ -2787,25 +2883,25 @@ export default function App() {
                     setHapticFeedbackEnabled(val);
                     updateAppSetting('hapticFeedback', val);
                   }}
-                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  trackColor={{ false: '#E2E8F0', true: '#10B981' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
             </View>
 
             {/* Section 2: POS Terminal & Billing Preferences */}
-            <View style={styles.profileCard}>
-              <View style={styles.settingsSectionHeader}>
+            <View style={[styles.profileCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <View style={[styles.settingsSectionHeader, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <ReceiptIcon size={18} color={Colors.black} />
-                  <Text style={styles.settingsSectionTitle}>POS Terminal & Billing</Text>
+                  <ReceiptIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+                  <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>POS Terminal & Billing</Text>
                 </View>
               </View>
 
-              <View style={styles.settingToggleRow}>
+              <View style={[styles.settingToggleRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={styles.settingToggleContent}>
-                  <Text style={styles.settingToggleLabel}>Quick Numpad POS (Calculator)</Text>
-                  <Text style={styles.settingToggleSub}>
+                  <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Quick Numpad POS (Calculator)</Text>
+                  <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
                     Fast calculator screen in POS for instant ₹ billing without selecting catalog items
                   </Text>
                 </View>
@@ -2818,15 +2914,15 @@ export default function App() {
                       setPosMode('CATALOG');
                     }
                   }}
-                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  trackColor={{ false: '#E2E8F0', true: '#10B981' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
 
-              <View style={styles.settingToggleRow}>
+              <View style={[styles.settingToggleRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={styles.settingToggleContent}>
-                  <Text style={styles.settingToggleLabel}>Continuous Barcode Scanner</Text>
-                  <Text style={styles.settingToggleSub}>
+                  <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Continuous Barcode Scanner</Text>
+                  <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
                     Enable "Beep-Beep" camera viewfinder and barcode icon in search bar
                   </Text>
                 </View>
@@ -2836,15 +2932,15 @@ export default function App() {
                     setBarcodeScannerEnabled(val);
                     updateAppSetting('barcodeScannerEnabled', val);
                   }}
-                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  trackColor={{ false: '#E2E8F0', true: '#10B981' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
 
-              <View style={styles.settingToggleRow}>
+              <View style={[styles.settingToggleRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={styles.settingToggleContent}>
-                  <Text style={styles.settingToggleLabel}>Fast 1-Tap Cash Checkout</Text>
-                  <Text style={styles.settingToggleSub}>
+                  <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Fast 1-Tap Cash Checkout</Text>
+                  <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
                     Instantly complete exact cash transactions without confirmation popup
                   </Text>
                 </View>
@@ -2854,15 +2950,15 @@ export default function App() {
                     setFastCheckoutEnabled(val);
                     updateAppSetting('fastCheckout', val);
                   }}
-                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  trackColor={{ false: '#E2E8F0', true: '#10B981' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
 
-              <View style={styles.settingToggleRow}>
+              <View style={[styles.settingToggleRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={styles.settingToggleContent}>
-                  <Text style={styles.settingToggleLabel}>Prompt Customer Mobile</Text>
-                  <Text style={styles.settingToggleSub}>
+                  <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Prompt Customer Mobile</Text>
+                  <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
                     Ask cashier for phone number at checkout for digital SMS / WhatsApp bill
                   </Text>
                 </View>
@@ -2872,15 +2968,15 @@ export default function App() {
                     setAskCustomerMobile(val);
                     updateAppSetting('askCustomerMobile', val);
                   }}
-                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  trackColor={{ false: '#E2E8F0', true: '#10B981' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
 
-              <View style={styles.settingToggleRow}>
+              <View style={[styles.settingToggleRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={styles.settingToggleContent}>
-                  <Text style={styles.settingToggleLabel}>Auto-Print Thermal Receipt</Text>
-                  <Text style={styles.settingToggleSub}>
+                  <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Auto-Print Thermal Receipt</Text>
+                  <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
                     Automatically dispatch print job to thermal printer on payment success
                   </Text>
                 </View>
@@ -2890,39 +2986,55 @@ export default function App() {
                     setAutoPrintReceipt(val);
                     updateAppSetting('autoPrintReceipt', val);
                   }}
-                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  trackColor={{ false: '#E2E8F0', true: '#10B981' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
 
               {/* Receipt Paper Width Segmented Control */}
               <View style={{ paddingTop: 10, paddingBottom: 4 }}>
-                <Text style={styles.settingToggleLabel}>Thermal Printer Paper Width</Text>
-                <Text style={styles.settingToggleSub}>
+                <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Thermal Printer Paper Width</Text>
+                <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
                   Select roll width format for ESC/POS receipt layout
                 </Text>
                 <View style={styles.paperWidthRow}>
                   <TouchableOpacity
-                    style={[styles.paperWidthPill, receiptPaperWidth === '58mm' && styles.paperWidthPillActive]}
+                    style={[
+                      styles.paperWidthPill,
+                      isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' },
+                      receiptPaperWidth === '58mm' && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : styles.paperWidthPillActive),
+                    ]}
                     onPress={() => {
                       setReceiptPaperWidth('58mm');
                       updateAppSetting('receiptPaperWidth', '58mm');
                     }}
                     activeOpacity={0.8}
                   >
-                    <Text style={[styles.paperWidthPillText, receiptPaperWidth === '58mm' && styles.paperWidthPillTextActive]}>
+                    <Text style={[
+                      styles.paperWidthPillText,
+                      isDarkMode && { color: '#94A3B8' },
+                      receiptPaperWidth === '58mm' && (isDarkMode ? { color: '#0F1115' } : styles.paperWidthPillTextActive),
+                    ]}>
                       58mm (2-Inch Mini)
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.paperWidthPill, receiptPaperWidth === '80mm' && styles.paperWidthPillActive]}
+                    style={[
+                      styles.paperWidthPill,
+                      isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' },
+                      receiptPaperWidth === '80mm' && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : styles.paperWidthPillActive),
+                    ]}
                     onPress={() => {
                       setReceiptPaperWidth('80mm');
                       updateAppSetting('receiptPaperWidth', '80mm');
                     }}
                     activeOpacity={0.8}
                   >
-                    <Text style={[styles.paperWidthPillText, receiptPaperWidth === '80mm' && styles.paperWidthPillTextActive]}>
+                    <Text style={[
+                      styles.paperWidthPillText,
+                      isDarkMode && { color: '#94A3B8' },
+                      receiptPaperWidth === '80mm' && (isDarkMode ? { color: '#0F1115' } : styles.paperWidthPillTextActive),
+                    ]}>
                       80mm (3-Inch Standard)
                     </Text>
                   </TouchableOpacity>
@@ -2930,18 +3042,21 @@ export default function App() {
 
                 {/* Bluetooth Printer Pairing & Test Slip Button */}
                 <TouchableOpacity
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: '#F1F5F9',
-                    borderRadius: 10,
-                    paddingVertical: 10,
-                    marginTop: 10,
-                    borderWidth: 1,
-                    borderColor: '#CBD5E1',
-                    gap: 6,
-                  }}
+                  style={[
+                    {
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: '#F1F5F9',
+                      borderRadius: 10,
+                      paddingVertical: 10,
+                      marginTop: 10,
+                      borderWidth: 1,
+                      borderColor: '#CBD5E1',
+                      gap: 6,
+                    },
+                    isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' },
+                  ]}
                   onPress={() => {
                     const sampleOrRecent = orders.find((o) => o.paymentStatus === 'PAID') || orders[0] || null;
                     setThermalReceiptOrder(sampleOrRecent);
@@ -2949,8 +3064,8 @@ export default function App() {
                   }}
                   activeOpacity={0.8}
                 >
-                  <BluetoothIcon size={14} color="#2563EB" />
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>
+                  <BluetoothIcon size={14} color="#3B82F6" />
+                  <Text style={[{ fontSize: 12, fontWeight: '700', color: '#0F172A' }, isDarkMode && { color: '#FFFFFF' }]}>
                     Pair Bluetooth Printer & Test Slip
                   </Text>
                 </TouchableOpacity>
@@ -2958,11 +3073,11 @@ export default function App() {
             </View>
 
             {/* Section: WhatsApp Invoicing & Customer Directory */}
-            <View style={styles.profileCard}>
-              <View style={styles.settingsSectionHeader}>
+            <View style={[styles.profileCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <View style={[styles.settingsSectionHeader, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <WhatsAppIcon size={18} color="#25D366" />
-                  <Text style={styles.settingsSectionTitle}>WhatsApp & Customer Directory</Text>
+                  <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>WhatsApp & Customer Directory</Text>
                 </View>
               </View>
 
@@ -2972,21 +3087,21 @@ export default function App() {
                 activeOpacity={0.75}
               >
                 <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={styles.settingToggleLabel}>Customer Phone Directory</Text>
-                  <Text style={styles.settingToggleSub}>
+                  <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Customer Phone Directory</Text>
+                  <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
                     View saved customer contacts, total purchase value & export festival broadcast list
                   </Text>
                 </View>
-                <ChevronRightIcon size={18} color={Colors.muted} />
+                <ChevronRightIcon size={18} color={isDarkMode ? '#94A3B8' : Colors.muted} />
               </TouchableOpacity>
             </View>
 
             {/* Section: Day-End Closing Hisab (Z-Report) */}
-            <View style={styles.profileCard}>
-              <View style={styles.settingsSectionHeader}>
+            <View style={[styles.profileCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <View style={[styles.settingsSectionHeader, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <ReceiptIcon size={18} color="#D97706" />
-                  <Text style={styles.settingsSectionTitle}>Day-End Closing Hisab (Z-Report)</Text>
+                  <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Day-End Closing Hisab (Z-Report)</Text>
                 </View>
               </View>
 
@@ -2996,50 +3111,50 @@ export default function App() {
                 activeOpacity={0.75}
               >
                 <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={styles.settingToggleLabel}>Close Register & Daily Hisab</Text>
-                  <Text style={styles.settingToggleSub}>
+                  <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Close Register & Daily Hisab</Text>
+                  <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
                     Count drawer cash, reconcile daily UPI, lock today's register & send PDF to Owner's WhatsApp
                   </Text>
                 </View>
-                <ChevronRightIcon size={18} color={Colors.muted} />
+                <ChevronRightIcon size={18} color={isDarkMode ? '#94A3B8' : Colors.muted} />
               </TouchableOpacity>
             </View>
 
             {/* Section 3: Cloud Sync & Diagnostics */}
-            <View style={styles.profileCard}>
-              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }]}>
+            <View style={[styles.profileCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <DatabaseIcon size={18} color={Colors.black} />
-                  <Text style={styles.settingsSectionTitle}>Cloud Sync & Diagnostics</Text>
+                  <DatabaseIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+                  <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Cloud Sync & Diagnostics</Text>
                 </View>
                 <TouchableOpacity
-                  style={styles.profileRefreshBtn}
+                  style={[styles.profileRefreshBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
                   onPress={() => {
                     refreshAllData();
                   }}
                   activeOpacity={0.7}
                 >
-                  <RefreshIcon size={14} color={Colors.black} />
+                  <RefreshIcon size={14} color={isDarkMode ? '#FFFFFF' : Colors.black} />
                 </TouchableOpacity>
               </View>
 
-              <View style={styles.settingsFieldRow}>
-                <Text style={styles.settingsFieldLabel}>Database Provider</Text>
-                <View style={styles.cloudBadge}>
+              <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>Database Provider</Text>
+                <View style={[styles.cloudBadge, isDarkMode && { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
                   <View style={styles.greenDot} />
-                  <Text style={styles.cloudBadgeText}>Supabase PostgreSQL (Live)</Text>
+                  <Text style={[styles.cloudBadgeText, isDarkMode && { color: '#34D399' }]}>Supabase PostgreSQL (Live)</Text>
                 </View>
               </View>
 
-              <View style={styles.settingsFieldRow}>
-                <Text style={styles.settingsFieldLabel}>Realtime Synchronization</Text>
-                <Text style={styles.settingsFieldValue}>Active (Postgres Pub/Sub)</Text>
+              <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>Realtime Synchronization</Text>
+                <Text style={[styles.settingsFieldValue, isDarkMode && { color: '#FFFFFF' }]}>Active (Postgres Pub/Sub)</Text>
               </View>
 
-              <View style={styles.settingToggleRow}>
+              <View style={[styles.settingToggleRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={styles.settingToggleContent}>
-                  <Text style={styles.settingToggleLabel}>Offline Cache Fallback</Text>
-                  <Text style={styles.settingToggleSub}>
+                  <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Offline Cache Fallback</Text>
+                  <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
                     Retain catalog & offline pending sales if internet disconnects
                   </Text>
                 </View>
@@ -3049,15 +3164,15 @@ export default function App() {
                     setOfflineSyncEnabled(val);
                     updateAppSetting('offlineSync', val);
                   }}
-                  trackColor={{ false: '#E2E8F0', true: '#111827' }}
+                  trackColor={{ false: '#E2E8F0', true: '#10B981' }}
                   thumbColor="#FFFFFF"
                 />
               </View>
 
-              <View style={styles.settingsFieldRow}>
-                <Text style={styles.settingsFieldLabel}>App Version</Text>
+              <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>App Version</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={[styles.settingsFieldValue, { fontWeight: '700' }]}>v1.0.1 (Build 14)</Text>
+                  <Text style={[styles.settingsFieldValue, { fontWeight: '700' }, isDarkMode && { color: '#FFFFFF' }]}>v1.0.1 (Build 14)</Text>
                   <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
                     <Text style={{ fontSize: 10, fontWeight: '800', color: '#15803D' }}>LATEST</Text>
                   </View>
@@ -3065,19 +3180,19 @@ export default function App() {
               </View>
 
               <TouchableOpacity
-                style={styles.syncActionBtn}
+                style={[styles.syncActionBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
                 onPress={() => {
                   refreshAllData();
                 }}
                 activeOpacity={0.8}
               >
-                <RefreshIcon size={14} color={Colors.black} />
-                <Text style={styles.syncActionBtnText}>Clear Local Cache & Force Sync</Text>
+                <RefreshIcon size={14} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+                <Text style={[styles.syncActionBtnText, isDarkMode && { color: '#FFFFFF' }]}>Clear Local Cache & Force Sync</Text>
               </TouchableOpacity>
             </View>
 
             {/* Section 4: Terminal Session Action */}
-            <View style={[styles.profileActionsRow, { marginTop: 4, marginBottom: 20 }]}>
+            <View style={[styles.profileActionsRow, { marginTop: 4, marginBottom: 20 }, isDarkMode && { borderTopColor: '#20232B' }]}>
               <TouchableOpacity
                 style={[styles.profileRoleBtn, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}
                 onPress={handleLogout}
@@ -3093,7 +3208,7 @@ export default function App() {
     </SafeAreaView>
 
     {/* Responsive Bottom Navigation Bar */}
-    <View style={styles.navBar}>
+    <View style={[styles.navBar, isDarkMode && { backgroundColor: '#12141A', borderTopColor: '#20232B' }]}>
         {/* 1. Home */}
         <TouchableOpacity
           style={styles.navItem}
@@ -3102,10 +3217,14 @@ export default function App() {
         >
           <HomeIcon
             size={22}
-            color={activeTab === 'HOME' ? Colors.black : Colors.muted}
+            color={activeTab === 'HOME' ? (isDarkMode ? '#FFFFFF' : Colors.black) : (isDarkMode ? '#64748B' : Colors.muted)}
             strokeWidth={activeTab === 'HOME' ? 2.5 : 1.8}
           />
-          <Text style={[styles.navLabel, activeTab === 'HOME' && styles.navLabelActive]}>
+          <Text style={[
+            styles.navLabel,
+            isDarkMode && { color: '#64748B' },
+            activeTab === 'HOME' && (isDarkMode ? { color: '#FFFFFF' } : styles.navLabelActive),
+          ]}>
             Home
           </Text>
         </TouchableOpacity>
@@ -3118,10 +3237,14 @@ export default function App() {
         >
           <FileTextIcon
             size={22}
-            color={activeTab === 'INVOICES' ? Colors.black : Colors.muted}
+            color={activeTab === 'INVOICES' ? (isDarkMode ? '#FFFFFF' : Colors.black) : (isDarkMode ? '#64748B' : Colors.muted)}
             strokeWidth={activeTab === 'INVOICES' ? 2.5 : 1.8}
           />
-          <Text style={[styles.navLabel, activeTab === 'INVOICES' && styles.navLabelActive]}>
+          <Text style={[
+            styles.navLabel,
+            isDarkMode && { color: '#64748B' },
+            activeTab === 'INVOICES' && (isDarkMode ? { color: '#FFFFFF' } : styles.navLabelActive),
+          ]}>
             Invoices
           </Text>
         </TouchableOpacity>
@@ -3134,10 +3257,14 @@ export default function App() {
         >
           <ReceiptIcon
             size={22}
-            color={activeTab === 'POS' ? Colors.black : Colors.muted}
+            color={activeTab === 'POS' ? (isDarkMode ? '#FFFFFF' : Colors.black) : (isDarkMode ? '#64748B' : Colors.muted)}
             strokeWidth={activeTab === 'POS' ? 2.5 : 1.8}
           />
-          <Text style={[styles.navLabel, activeTab === 'POS' && styles.navLabelActive]}>
+          <Text style={[
+            styles.navLabel,
+            isDarkMode && { color: '#64748B' },
+            activeTab === 'POS' && (isDarkMode ? { color: '#FFFFFF' } : styles.navLabelActive),
+          ]}>
             Bill
           </Text>
         </TouchableOpacity>
@@ -3151,7 +3278,7 @@ export default function App() {
           <View style={styles.navIconWrapper}>
             <ChartBarIcon
               size={22}
-              color={activeTab === 'REPORTS' ? Colors.black : Colors.muted}
+              color={activeTab === 'REPORTS' ? (isDarkMode ? '#FFFFFF' : Colors.black) : (isDarkMode ? '#64748B' : Colors.muted)}
               strokeWidth={activeTab === 'REPORTS' ? 2.5 : 1.8}
             />
             {holdOrdersCount > 0 && (
@@ -3160,7 +3287,11 @@ export default function App() {
               </View>
             )}
           </View>
-          <Text style={[styles.navLabel, activeTab === 'REPORTS' && styles.navLabelActive]}>
+          <Text style={[
+            styles.navLabel,
+            isDarkMode && { color: '#64748B' },
+            activeTab === 'REPORTS' && (isDarkMode ? { color: '#FFFFFF' } : styles.navLabelActive),
+          ]}>
             Analyze
           </Text>
         </TouchableOpacity>
@@ -3173,10 +3304,14 @@ export default function App() {
         >
           <UserIcon
             size={22}
-            color={activeTab === 'PROFILE' ? Colors.black : Colors.muted}
+            color={activeTab === 'PROFILE' ? (isDarkMode ? '#FFFFFF' : Colors.black) : (isDarkMode ? '#64748B' : Colors.muted)}
             strokeWidth={activeTab === 'PROFILE' ? 2.5 : 1.8}
           />
-          <Text style={[styles.navLabel, activeTab === 'PROFILE' && styles.navLabelActive]}>
+          <Text style={[
+            styles.navLabel,
+            isDarkMode && { color: '#64748B' },
+            activeTab === 'PROFILE' && (isDarkMode ? { color: '#FFFFFF' } : styles.navLabelActive),
+          ]}>
             Profile
           </Text>
         </TouchableOpacity>
@@ -4432,6 +4567,7 @@ export default function App() {
         products={products}
         organization={organization}
         userProfile={user}
+        isDarkMode={isDarkMode}
         onRegisterClosed={(closedReport) => {
           showToast({
             id: Date.now().toString(),
