@@ -117,7 +117,6 @@ async function saveMaxStockMap(map: Record<string, number>) {
 export default function App() {
   // Navigation: HOME | POS | REPORTS | PROFILE | SETTINGS
   const [activeTab, setActiveTab] = useState<'HOME' | 'POS' | 'REPORTS' | 'PROFILE' | 'SETTINGS'>('HOME');
-  const [profileSubTab, setProfileSubTab] = useState<'SETTINGS' | 'STORE'>('STORE');
 
   // Auth & Org State
   const [isCheckingSession, setIsCheckingSession] = useState<boolean>(true);
@@ -1913,18 +1912,17 @@ export default function App() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.bellBtn, (activeTab === 'PROFILE' && profileSubTab === 'SETTINGS') && { backgroundColor: '#F3F4F6', borderColor: '#111827' }]}
+            style={[styles.bellBtn, activeTab === 'SETTINGS' && { backgroundColor: '#F3F4F6', borderColor: '#111827' }]}
             onPress={() => {
-              if (activeTab === 'PROFILE' && profileSubTab === 'SETTINGS') {
+              if (activeTab === 'SETTINGS') {
                 setActiveTab('POS');
               } else {
-                setProfileSubTab('SETTINGS');
-                setActiveTab('PROFILE');
+                setActiveTab('SETTINGS');
               }
             }}
             activeOpacity={0.8}
           >
-            <SettingsIcon size={17} color={(activeTab === 'PROFILE' && profileSubTab === 'SETTINGS') ? Colors.black : Colors.textPrimary} strokeWidth={(activeTab === 'PROFILE' && profileSubTab === 'SETTINGS') ? 2.4 : 2} />
+            <SettingsIcon size={17} color={activeTab === 'SETTINGS' ? Colors.black : Colors.textPrimary} strokeWidth={activeTab === 'SETTINGS' ? 2.4 : 2} />
           </TouchableOpacity>
         </View>
       </View>
@@ -2010,8 +2008,7 @@ export default function App() {
               <TouchableOpacity
                 style={styles.posModeSettingsBtn}
                 onPress={() => {
-                  setProfileSubTab('SETTINGS');
-                  setActiveTab('PROFILE');
+                  setActiveTab('SETTINGS');
                 }}
                 activeOpacity={0.7}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -2218,41 +2215,14 @@ export default function App() {
           />
         )}
 
-        {/* ===================== TAB 4 & 5: PROFILE & SETTINGS ===================== */}
-        {(activeTab === 'PROFILE' || activeTab === 'SETTINGS') && (
+        {/* ===================== TAB 4: PROFILE ===================== */}
+        {activeTab === 'PROFILE' && (
           <ScrollView
             style={styles.profileContainer}
             contentContainerStyle={{ paddingBottom: 50 }}
             showsVerticalScrollIndicator={false}
           >
-            {/* Top Segmented Switcher: POS & App Settings vs Store & Staff Profile */}
-            <View style={styles.settingsTopSegmentBar}>
-              <TouchableOpacity
-                style={[styles.settingsTopSegmentBtn, profileSubTab === 'SETTINGS' && styles.settingsTopSegmentBtnActive]}
-                onPress={() => setProfileSubTab('SETTINGS')}
-                activeOpacity={0.8}
-              >
-                <SettingsIcon size={14} color={profileSubTab === 'SETTINGS' ? '#FFFFFF' : '#64748B'} strokeWidth={2.2} />
-                <Text style={[styles.settingsTopSegmentText, profileSubTab === 'SETTINGS' && styles.settingsTopSegmentTextActive]}>
-                  POS & App Settings
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.settingsTopSegmentBtn, profileSubTab === 'STORE' && styles.settingsTopSegmentBtnActive]}
-                onPress={() => setProfileSubTab('STORE')}
-                activeOpacity={0.8}
-              >
-                <StoreIcon size={14} color={profileSubTab === 'STORE' ? '#FFFFFF' : '#64748B'} strokeWidth={2.2} />
-                <Text style={[styles.settingsTopSegmentText, profileSubTab === 'STORE' && styles.settingsTopSegmentTextActive]}>
-                  Store & Staff Profile
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {profileSubTab === 'STORE' ? (
-              <>
-                {/* Store & Team Profile Header */}
+            {/* Store & Team Profile Header */}
             <View style={styles.settingsHeader}>
               <Text style={styles.settingsHeaderTitle}>Store & Team Profile</Text>
               <Text style={styles.settingsHeaderSub}>
@@ -2706,7 +2676,7 @@ export default function App() {
                 {/* Shortcut Card to Settings */}
                 <TouchableOpacity
                   style={styles.appSettingsEntryCard}
-                  onPress={() => setProfileSubTab('SETTINGS')}
+                  onPress={() => setActiveTab('SETTINGS')}
                   activeOpacity={0.8}
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -2732,10 +2702,17 @@ export default function App() {
                     </Text>
                   </TouchableOpacity>
                 </View>
-              </>
-            ) : (
-              <>
-                {/* Settings Header */}
+          </ScrollView>
+        )}
+
+        {/* ===================== TAB 5: SETTINGS ===================== */}
+        {activeTab === 'SETTINGS' && (
+          <ScrollView
+            style={styles.profileContainer}
+            contentContainerStyle={{ paddingBottom: 50 }}
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Settings Header */}
                 <View style={styles.settingsHeader}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <Text style={styles.settingsHeaderTitle}>POS & App Settings</Text>
@@ -3088,8 +3065,6 @@ export default function App() {
                 </Text>
               </TouchableOpacity>
             </View>
-              </>
-            )}
           </ScrollView>
         )}
       </View>
@@ -3155,18 +3130,15 @@ export default function App() {
         {/* 4. Profile */}
         <TouchableOpacity
           style={styles.navItem}
-          onPress={() => {
-            setProfileSubTab('STORE');
-            setActiveTab('PROFILE');
-          }}
+          onPress={() => setActiveTab('PROFILE')}
           activeOpacity={0.75}
         >
           <UserIcon
             size={22}
-            color={(activeTab === 'PROFILE' && profileSubTab === 'STORE') ? Colors.black : Colors.muted}
-            strokeWidth={(activeTab === 'PROFILE' && profileSubTab === 'STORE') ? 2.5 : 1.8}
+            color={activeTab === 'PROFILE' ? Colors.black : Colors.muted}
+            strokeWidth={activeTab === 'PROFILE' ? 2.5 : 1.8}
           />
-          <Text style={[styles.navLabel, (activeTab === 'PROFILE' && profileSubTab === 'STORE') && styles.navLabelActive]}>
+          <Text style={[styles.navLabel, activeTab === 'PROFILE' && styles.navLabelActive]}>
             Profile
           </Text>
         </TouchableOpacity>
@@ -5868,40 +5840,5 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-  },
-  settingsTopSegmentBar: {
-    flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 12,
-    padding: 3,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  settingsTopSegmentBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 9,
-    borderRadius: 9,
-    gap: 6,
-  },
-  settingsTopSegmentBtnActive: {
-    backgroundColor: '#111827',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.12,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  settingsTopSegmentText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  settingsTopSegmentTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
 });
