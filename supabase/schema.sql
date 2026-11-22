@@ -147,6 +147,7 @@ ALTER TABLE public.payment_logs ENABLE ROW LEVEL SECURITY;
 -- Allow authenticated users to read and insert within their organization
 CREATE POLICY "Allow authenticated read organizations" ON public.organizations FOR SELECT TO authenticated USING (true);
 CREATE POLICY "Allow authenticated insert organizations" ON public.organizations FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "Allow authenticated update organizations" ON public.organizations FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
 
 CREATE POLICY "Allow users read profiles" ON public.profiles FOR SELECT TO authenticated USING (true);
 CREATE POLICY "Allow users update own profile" ON public.profiles FOR UPDATE TO authenticated USING (auth.uid() = id);

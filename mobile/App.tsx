@@ -577,23 +577,40 @@ export default function App() {
       )
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'organizations' },
+        (payload: any) => {
+          if (payload.new) {
+            setOrganization((prev: any) => ({
+              ...prev,
+              id: payload.new.id,
+              name: payload.new.name,
+              phone: payload.new.phone || prev?.phone,
+              address: payload.new.address || prev?.address,
+              gstNumber: payload.new.gst_number || prev?.gstNumber,
+              currency: payload.new.currency || 'INR',
+            }));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'products' },
         () => {
-          loadProducts(organization.id);
+          loadProducts(organization?.id);
         }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'upi_accounts' },
         () => {
-          loadUpiAccounts(organization.id);
+          loadUpiAccounts(organization?.id);
         }
       )
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'payment_logs' },
         (payload: any) => {
-          loadPaymentLogs(organization.id);
+          loadPaymentLogs(organization?.id);
           if (payload.new) {
             showToast({
               id: Date.now().toString(),
@@ -619,9 +636,40 @@ export default function App() {
     setToast(config);
   }
 
+  async function loadOrganization(orgId?: string) {
+    try {
+      const targetOrg = orgId || organization?.id;
+      const org = await SupabaseData.getOrganization(targetOrg);
+      if (org) {
+        setOrganization((prev: any) => {
+          if (
+            prev?.name === org.name &&
+            prev?.phone === org.phone &&
+            prev?.address === org.address &&
+            prev?.gstNumber === org.gstNumber
+          ) {
+            return prev;
+          }
+          return {
+            ...prev,
+            id: org.id,
+            name: org.name,
+            phone: org.phone || prev?.phone,
+            address: org.address || prev?.address,
+            gstNumber: org.gstNumber || prev?.gstNumber,
+            currency: org.currency || 'INR',
+          };
+        });
+      }
+    } catch (e) {
+      console.warn('Failed to load organization:', e);
+    }
+  }
+
   async function refreshAllData(orgId?: string) {
     const targetOrgId = orgId || organization?.id;
     await Promise.all([
+      loadOrganization(targetOrgId),
       loadProducts(targetOrgId),
       loadUpiAccounts(targetOrgId),
       loadOrders(targetOrgId),

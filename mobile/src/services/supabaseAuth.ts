@@ -56,29 +56,34 @@ export const SupabaseAuth = {
       let address = metadata.address || undefined;
       let phone = profile?.phone || metadata.phone;
 
-      if (orgId) {
-        const { data: org } = await supabase
-          .from('organizations')
-          .select('*')
-          .eq('id', orgId)
-          .maybeSingle();
-        if (org) {
-          orgName = org.name || orgName;
-          gstNumber = org.gst_number || undefined;
-          address = org.address || undefined;
-          phone = org.phone || phone;
-        }
+      let resolvedOrgId = orgId;
+      const isOrgUuid = orgId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orgId);
+      let orgQuery = supabase.from('organizations').select('*');
+      if (isOrgUuid) {
+        orgQuery = orgQuery.eq('id', orgId);
+      }
+      const { data: org } = await orgQuery
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (org) {
+        resolvedOrgId = org.id;
+        orgName = org.name || orgName;
+        gstNumber = org.gst_number || undefined;
+        address = org.address || undefined;
+        phone = org.phone || phone;
       }
 
       const cachedProfileImg = await ImageService.getProfileAvatar(user.id);
-      const cachedOrgImg = orgId ? await ImageService.getOrgImage(orgId) : null;
+      const cachedOrgImg = resolvedOrgId ? await ImageService.getOrgImage(resolvedOrgId) : null;
 
       return {
         id: user.id,
         email: user.email || '',
         name: profile?.name || metadata.name || user.email?.split('@')[0] || 'Store Operator',
         role: (profile?.role || metadata.role || 'ADMIN').toUpperCase() as 'ADMIN' | 'CASHIER',
-        orgId: orgId || user.id,
+        orgId: resolvedOrgId || user.id,
         orgName,
         phone,
         gstNumber,
@@ -147,29 +152,34 @@ export const SupabaseAuth = {
     let address = metadata.address || undefined;
     let phone = profile?.phone || metadata.phone;
 
-    if (orgId) {
-      const { data: org } = await supabase
-        .from('organizations')
-        .select('*')
-        .eq('id', orgId)
-        .maybeSingle();
-      if (org) {
-        orgName = org.name || orgName;
-        gstNumber = org.gst_number || undefined;
-        address = org.address || undefined;
-        phone = org.phone || phone;
-      }
+    let resolvedOrgId = orgId;
+    const isOrgUuid = orgId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orgId);
+    let orgQuery = supabase.from('organizations').select('*');
+    if (isOrgUuid) {
+      orgQuery = orgQuery.eq('id', orgId);
+    }
+    const { data: org } = await orgQuery
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (org) {
+      resolvedOrgId = org.id;
+      orgName = org.name || orgName;
+      gstNumber = org.gst_number || undefined;
+      address = org.address || undefined;
+      phone = org.phone || phone;
     }
 
     const cachedProfileImg = await ImageService.getProfileAvatar(user.id);
-    const cachedOrgImg = orgId ? await ImageService.getOrgImage(orgId) : null;
+    const cachedOrgImg = resolvedOrgId ? await ImageService.getOrgImage(resolvedOrgId) : null;
 
     return {
       id: user.id,
       email: user.email || '',
       name: profile?.name || metadata.name || user.email?.split('@')[0] || 'Store Operator',
       role: (profile?.role || metadata.role || 'ADMIN').toUpperCase() as 'ADMIN' | 'CASHIER',
-      orgId: orgId || user.id,
+      orgId: resolvedOrgId || user.id,
       orgName,
       phone,
       gstNumber,

@@ -1051,23 +1051,31 @@ export const SupabaseData = {
   },
 
   // ===================== ORGANIZATION =====================
-  async getOrganization(orgId: string): Promise<Organization | null> {
-    const { data, error } = await supabase
-      .from('organizations')
-      .select('*')
-      .eq('id', orgId)
-      .maybeSingle();
+  async getOrganization(orgId?: string): Promise<Organization | null> {
+    try {
+      const isOrgUuid = orgId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orgId);
+      let query = supabase.from('organizations').select('*');
+      if (isOrgUuid) {
+        query = query.eq('id', orgId);
+      }
+      const { data, error } = await query
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-    if (error || !data) return null;
+      if (error || !data) return null;
 
-    return {
-      id: data.id,
-      name: data.name,
-      phone: data.phone || undefined,
-      address: data.address || undefined,
-      gstNumber: data.gst_number || undefined,
-      currency: data.currency || 'INR',
-    };
+      return {
+        id: data.id,
+        name: data.name,
+        phone: data.phone || undefined,
+        address: data.address || undefined,
+        gstNumber: data.gst_number || undefined,
+        currency: data.currency || 'INR',
+      };
+    } catch {
+      return null;
+    }
   },
 
   async updateOrganization(
@@ -1093,8 +1101,10 @@ export const SupabaseData = {
     let savedGst = updates.gstNumber;
     let savedCurrency = updates.currency || 'INR';
 
+    let updateSuccess = false;
+
+    // 1. Update organizations table in Supabase
     try {
-      // 1. Try updating organizations table without forcing .single()
       const { data, error } = await supabase
         .from('organizations')
         .update(payload)
@@ -1102,14 +1112,23 @@ export const SupabaseData = {
         .select();
 
       if (!error && data && data.length > 0) {
+        updateSuccess = true;
         const row = data[0];
         savedName = row.name || savedName;
         savedPhone = row.phone || undefined;
         savedAddress = row.address || undefined;
         savedGst = row.gst_number || undefined;
         savedCurrency = row.currency || 'INR';
-      } else {
-        // If 0 rows updated, try upserting with id
+      } else if (error) {
+        console.warn('Organizations table update error:', error.message);
+      }
+    } catch (dbErr: any) {
+      console.warn('Organizations table direct update error:', dbErr?.message || dbErr);
+    }
+
+    // 2. If update didn't match rows, try upserting
+    if (!updateSuccess) {
+      try {
         const { data: upsertData, error: upsertErr } = await supabase
           .from('organizations')
           .upsert({
@@ -1118,19 +1137,22 @@ export const SupabaseData = {
           })
           .select();
         if (!upsertErr && upsertData && upsertData.length > 0) {
+          updateSuccess = true;
           const row = upsertData[0];
           savedName = row.name || savedName;
           savedPhone = row.phone || undefined;
           savedAddress = row.address || undefined;
           savedGst = row.gst_number || undefined;
           savedCurrency = row.currency || 'INR';
+        } else if (upsertErr) {
+          console.warn('Organizations table upsert error:', upsertErr.message);
         }
+      } catch (uErr: any) {
+        console.warn('Organizations table upsert exception:', uErr?.message || uErr);
       }
-    } catch (dbErr) {
-      console.warn('Organizations table direct update skipped:', dbErr);
     }
 
-    // 2. Always persist organization details to Supabase Auth metadata for seamless cross-device synchronization
+    // 3. Always persist organization details to Supabase Auth metadata for seamless cross-device synchronization
     try {
       await supabase.auth.updateUser({
         data: {
