@@ -2236,7 +2236,7 @@ export default function App() {
                     keyboardShouldPersistTaps="handled"
                     contentContainerStyle={[
                       styles.productGridContent,
-                      catalogLayout === 'list' && { paddingHorizontal: 14, gap: 10 },
+                      catalogLayout === 'list' && { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 16 },
                     ]}
                     columnWrapperStyle={catalogLayout === 'grid' && filteredProducts.length > 0 ? styles.gridRowWrapper : undefined}
                     renderItem={({ item }) => {
@@ -4938,7 +4938,7 @@ const styles = StyleSheet.create({
   },
   listItemContainer: {
     width: '100%',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   profileContainer: {
     flex: 1,
