@@ -66,6 +66,7 @@ import {
   SunIcon,
   GridIcon,
   ListIcon,
+  ImageIcon,
 } from './src/components/Icons';
 import { CustomSpinner } from './src/components/CustomSpinner';
 import { ProductSkeletonGrid } from './src/components/SkeletonLoader';
@@ -218,6 +219,7 @@ export default function App() {
   // Management Modals (Products, Restock, UPI)
   const [newProductModalVisible, setNewProductModalVisible] = useState<boolean>(false);
   const [newProdName, setNewProdName] = useState<string>('');
+  const [newProdImage, setNewProdImage] = useState<string | null>(null);
   const [newProdSku, setNewProdSku] = useState<string>('');
   const [newProdBarcode, setNewProdBarcode] = useState<string>('');
   const [newProdUnit, setNewProdUnit] = useState<string>('PACK');
@@ -240,6 +242,7 @@ export default function App() {
   // Edit Stock & Full Product Details State
   const [editStockModalVisible, setEditStockModalVisible] = useState<boolean>(false);
   const [selectedProductToEdit, setSelectedProductToEdit] = useState<Product | null>(null);
+  const [editStockImage, setEditStockImage] = useState<string | null>(null);
   const [editStockName, setEditStockName] = useState<string>('');
   const [editStockCategory, setEditStockCategory] = useState<string>('');
   const [editStockBarcode, setEditStockBarcode] = useState<string>('');
@@ -647,6 +650,12 @@ export default function App() {
       const maxMap = await getMaxStockMap();
       let hasUpdates = false;
 
+      let imageMap: Record<string, string> = {};
+      try {
+        const rawImgMap = await AsyncStorage.getItem('@udan_product_image_map_v1');
+        if (rawImgMap) imageMap = JSON.parse(rawImgMap);
+      } catch {}
+
       const enriched: Product[] = list.map((p) => {
         const storedMax = maxMap[p.id];
         let resolvedMax = storedMax !== undefined && storedMax > 0 ? storedMax : p.currentStock;
@@ -659,8 +668,11 @@ export default function App() {
           hasUpdates = true;
         }
 
+        const resolvedImage = p.imageUrl || imageMap[p.id] || undefined;
+
         return {
           ...p,
+          imageUrl: resolvedImage,
           maxStock: resolvedMax > 0 ? resolvedMax : (p.currentStock > 0 ? p.currentStock : 1),
         };
       });
@@ -1325,6 +1337,74 @@ export default function App() {
     }
   }
 
+  async function handlePickImageForNewProduct() {
+    Alert.alert(
+      'Product Image',
+      'Select source for product photo:',
+      [
+        {
+          text: 'Camera',
+          onPress: async () => {
+            const img = await ImageService.takePhoto();
+            if (img) setNewProdImage(img);
+          },
+        },
+        {
+          text: 'Choose from Gallery',
+          onPress: async () => {
+            const img = await ImageService.pickImage();
+            if (img) setNewProdImage(img);
+          },
+        },
+        ...(newProdImage
+          ? [
+              {
+                text: 'Remove Photo',
+                style: 'destructive' as const,
+                onPress: () => setNewProdImage(null),
+              },
+            ]
+          : []),
+        { text: 'Cancel', style: 'cancel' as const },
+      ],
+      { cancelable: true }
+    );
+  }
+
+  async function handlePickImageForEditStock() {
+    Alert.alert(
+      'Product Image',
+      'Select source for product photo:',
+      [
+        {
+          text: 'Camera',
+          onPress: async () => {
+            const img = await ImageService.takePhoto();
+            if (img) setEditStockImage(img);
+          },
+        },
+        {
+          text: 'Choose from Gallery',
+          onPress: async () => {
+            const img = await ImageService.pickImage();
+            if (img) setEditStockImage(img);
+          },
+        },
+        ...(editStockImage
+          ? [
+              {
+                text: 'Remove Photo',
+                style: 'destructive' as const,
+                onPress: () => setEditStockImage(null),
+              },
+            ]
+          : []),
+        { text: 'Cancel', style: 'cancel' as const },
+      ],
+      { cancelable: true }
+    );
+  }
+
   // Add Product Submit
   async function handleCreateProductSubmit() {
     if (!newProdName.trim() || !newProdPrice || !newProdCost) {
@@ -1352,9 +1432,14 @@ export default function App() {
           taxRate: isGstStore ? (parseFloat(newProdTax) || 0) : 0,
           currentStock: parseFloat(newProdStock) || 0,
           unit: newProdUnit || 'PACK',
+          imageUrl: newProdImage || undefined,
         },
         organization?.id
       );
+
+      if (created?.id && newProdImage) {
+        await ImageService.saveProductImage(created.id, newProdImage);
+      }
 
       const openingStock = parseFloat(newProdStock) || 0;
       if (created?.id && openingStock > 0) {
@@ -1364,6 +1449,7 @@ export default function App() {
       }
 
       setNewProductModalVisible(false);
+      setNewProdImage(null);
       setNewProdName('');
       setNewProdPrice('');
       setNewProdCost('');
@@ -1572,6 +1658,7 @@ export default function App() {
   // Edit Stock Handlers
   function handleOpenEditStock(product: Product) {
     setSelectedProductToEdit(product);
+    setEditStockImage(product.imageUrl || null);
     setEditStockName(product.name || '');
     setEditStockCategory(product.category || 'General');
     setEditStockIsNewCategory(false);
@@ -1627,7 +1714,10 @@ export default function App() {
         costPrice: isNaN(newCost) ? selectedProductToEdit.costPrice : newCost,
         taxRate: isNaN(newTax) ? selectedProductToEdit.taxRate : newTax,
         sku: editStockSku.trim() || undefined,
+        imageUrl: editStockImage || undefined,
       });
+
+      await ImageService.saveProductImage(selectedProductToEdit.id, editStockImage || null);
 
       // Update max stock benchmark in persistent storage
       const maxMap = await getMaxStockMap();
@@ -1641,6 +1731,7 @@ export default function App() {
       await saveMaxStockMap(maxMap);
 
       setEditStockModalVisible(false);
+      setEditStockImage(null);
       await loadProducts();
       showToast({
         id: Date.now().toString(),
@@ -3841,7 +3932,7 @@ export default function App() {
           <View style={styles.formCard}>
             <View style={styles.formHeader}>
               <Text style={styles.formTitle}>Add Product to Catalog</Text>
-              <TouchableOpacity onPress={() => setNewProductModalVisible(false)}>
+              <TouchableOpacity onPress={() => { setNewProductModalVisible(false); setNewProdImage(null); }}>
                 <CloseIcon size={20} color={Colors.muted} />
               </TouchableOpacity>
             </View>
@@ -3853,6 +3944,50 @@ export default function App() {
               keyboardShouldPersistTaps="handled"
               bounces={false}
             >
+              {/* Product Image Selection */}
+              <View style={styles.imagePickerCard}>
+                {newProdImage ? (
+                  <View style={[styles.imagePreviewWrapper, isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' }]}>
+                    <Image source={{ uri: newProdImage }} style={styles.imagePreviewThumb} />
+                    <View style={styles.imageActionBtnsCol}>
+                      <TouchableOpacity
+                        style={[styles.imageChangeBtn, isDarkMode && { backgroundColor: '#202430', borderColor: '#333D50' }]}
+                        onPress={handlePickImageForNewProduct}
+                        activeOpacity={0.8}
+                      >
+                        <CameraIcon size={14} color={isDarkMode ? '#FFFFFF' : Colors.black} strokeWidth={2.2} />
+                        <Text style={[styles.imageChangeBtnText, isDarkMode && { color: '#FFFFFF' }]}>Change Photo</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.imageRemoveBtn}
+                        onPress={() => setNewProdImage(null)}
+                        activeOpacity={0.8}
+                      >
+                        <TrashIcon size={13} color="#EF4444" strokeWidth={2.2} />
+                        <Text style={styles.imageRemoveBtnText}>Remove</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={[styles.imageUploadPlaceholder, isDarkMode && { backgroundColor: '#13161F', borderColor: '#262D3D' }]}
+                    onPress={handlePickImageForNewProduct}
+                    activeOpacity={0.7}
+                  >
+                    <View style={[styles.imageUploadIconCircle, isDarkMode && { backgroundColor: '#1E2330' }]}>
+                      <CameraIcon size={20} color={isDarkMode ? '#94A3B8' : '#64748B'} strokeWidth={2} />
+                    </View>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={[styles.imageUploadTitle, isDarkMode && { color: '#F1F5F9' }]}>Product Photo (Optional)</Text>
+                      <Text style={[styles.imageUploadSub, isDarkMode && { color: '#94A3B8' }]}>Camera or Gallery</Text>
+                    </View>
+                    <View style={[styles.imageUploadPlusPill, isDarkMode && { backgroundColor: '#1E293B', borderColor: '#334155' }]}>
+                      <Text style={[styles.imageUploadPlusPillText, isDarkMode && { color: '#38BDF8' }]}>+ Add</Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
+              </View>
+
               <Text style={styles.fieldLabel}>Product Name *</Text>
               <TextInput
                 style={styles.fieldInput}
@@ -4082,7 +4217,7 @@ export default function App() {
                 <Text style={styles.formTitle}>Edit Product & Stock</Text>
                 <Text style={styles.dialogSub} numberOfLines={1}>{selectedProductToEdit?.name}</Text>
               </View>
-              <TouchableOpacity onPress={() => setEditStockModalVisible(false)}>
+              <TouchableOpacity onPress={() => { setEditStockModalVisible(false); setEditStockImage(null); }}>
                 <CloseIcon size={20} color={Colors.muted} />
               </TouchableOpacity>
             </View>
@@ -4094,6 +4229,50 @@ export default function App() {
               keyboardShouldPersistTaps="handled"
               bounces={false}
             >
+              {/* Product Image Selection */}
+              <View style={styles.imagePickerCard}>
+                {editStockImage ? (
+                  <View style={[styles.imagePreviewWrapper, isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' }]}>
+                    <Image source={{ uri: editStockImage }} style={styles.imagePreviewThumb} />
+                    <View style={styles.imageActionBtnsCol}>
+                      <TouchableOpacity
+                        style={[styles.imageChangeBtn, isDarkMode && { backgroundColor: '#202430', borderColor: '#333D50' }]}
+                        onPress={handlePickImageForEditStock}
+                        activeOpacity={0.8}
+                      >
+                        <CameraIcon size={14} color={isDarkMode ? '#FFFFFF' : Colors.black} strokeWidth={2.2} />
+                        <Text style={[styles.imageChangeBtnText, isDarkMode && { color: '#FFFFFF' }]}>Change Photo</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.imageRemoveBtn}
+                        onPress={() => setEditStockImage(null)}
+                        activeOpacity={0.8}
+                      >
+                        <TrashIcon size={13} color="#EF4444" strokeWidth={2.2} />
+                        <Text style={styles.imageRemoveBtnText}>Remove</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={[styles.imageUploadPlaceholder, isDarkMode && { backgroundColor: '#13161F', borderColor: '#262D3D' }]}
+                    onPress={handlePickImageForEditStock}
+                    activeOpacity={0.7}
+                  >
+                    <View style={[styles.imageUploadIconCircle, isDarkMode && { backgroundColor: '#1E2330' }]}>
+                      <CameraIcon size={20} color={isDarkMode ? '#94A3B8' : '#64748B'} strokeWidth={2} />
+                    </View>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={[styles.imageUploadTitle, isDarkMode && { color: '#F1F5F9' }]}>Product Photo (Optional)</Text>
+                      <Text style={[styles.imageUploadSub, isDarkMode && { color: '#94A3B8' }]}>Camera or Gallery</Text>
+                    </View>
+                    <View style={[styles.imageUploadPlusPill, isDarkMode && { backgroundColor: '#1E293B', borderColor: '#334155' }]}>
+                      <Text style={[styles.imageUploadPlusPillText, isDarkMode && { color: '#38BDF8' }]}>+ Add</Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
+              </View>
+
               <Text style={styles.fieldLabel}>Product Name *</Text>
               <TextInput
                 style={styles.fieldInput}
@@ -6161,5 +6340,99 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
+  },
+  imagePickerCard: {
+    marginBottom: 16,
+  },
+  imageUploadPlaceholder: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderStyle: 'dashed',
+  },
+  imageUploadIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  imageUploadTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  imageUploadSub: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  imageUploadPlusPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  imageUploadPlusPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#2563EB',
+  },
+  imagePreviewWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  imagePreviewThumb: {
+    width: 60,
+    height: 60,
+    borderRadius: 10,
+    backgroundColor: '#E2E8F0',
+  },
+  imageActionBtnsCol: {
+    flex: 1,
+    gap: 6,
+  },
+  imageChangeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 7,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    alignSelf: 'flex-start',
+  },
+  imageChangeBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+  imageRemoveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+    alignSelf: 'flex-start',
+  },
+  imageRemoveBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#EF4444',
   },
 });

@@ -46,6 +46,7 @@ export const SupabaseData = {
       unit?: string;
       currentStock?: number;
       lowStockThreshold?: number;
+      imageUrl?: string;
     },
     orgId: string
   ): Promise<Product> {
@@ -63,6 +64,7 @@ export const SupabaseData = {
         unit: product.unit || 'PCS',
         current_stock: product.currentStock || 0,
         low_stock_threshold: product.lowStockThreshold || 5,
+        image_url: product.imageUrl || null,
         is_active: true,
       })
       .select()
@@ -105,6 +107,7 @@ export const SupabaseData = {
     if (updates.currentStock !== undefined) dbPayload.current_stock = updates.currentStock;
     if (updates.lowStockThreshold !== undefined)
       dbPayload.low_stock_threshold = updates.lowStockThreshold;
+    if (updates.imageUrl !== undefined) dbPayload.image_url = updates.imageUrl;
     if (updates.isActive !== undefined) dbPayload.is_active = updates.isActive;
 
     const { error } = await supabase.from('products').update(dbPayload).eq('id', id);

@@ -32,6 +32,34 @@ export const ImageService = {
     }
   },
 
+  async takePhoto(): Promise<string | null> {
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        return null;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.6,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets[0]) {
+        const asset = result.assets[0];
+        if (asset.base64) {
+          return `data:image/jpeg;base64,${asset.base64}`;
+        }
+        return asset.uri;
+      }
+      return null;
+    } catch (e) {
+      console.warn('takePhoto error:', e);
+      return null;
+    }
+  },
+
   async saveOrgImage(orgId: string, imageUri: string | null) {
     try {
       if (imageUri) {
@@ -67,6 +95,38 @@ export const ImageService = {
   async getProfileAvatar(userId: string): Promise<string | null> {
     try {
       return await AsyncStorage.getItem(`@udan_profile_avatar_${userId}`);
+    } catch {
+      return null;
+    }
+  },
+
+  async saveProductImage(productId: string, imageUri: string | null) {
+    try {
+      if (imageUri) {
+        await AsyncStorage.setItem(`@udan_prod_img_${productId}`, imageUri);
+      } else {
+        await AsyncStorage.removeItem(`@udan_prod_img_${productId}`);
+      }
+
+      // Also persist to fast batch map
+      try {
+        const rawMap = await AsyncStorage.getItem('@udan_product_image_map_v1');
+        const map = rawMap ? JSON.parse(rawMap) : {};
+        if (imageUri) {
+          map[productId] = imageUri;
+        } else {
+          delete map[productId];
+        }
+        await AsyncStorage.setItem('@udan_product_image_map_v1', JSON.stringify(map));
+      } catch {}
+    } catch (e) {
+      console.warn('saveProductImage error:', e);
+    }
+  },
+
+  async getProductImage(productId: string): Promise<string | null> {
+    try {
+      return await AsyncStorage.getItem(`@udan_prod_img_${productId}`);
     } catch {
       return null;
     }

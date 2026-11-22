@@ -7,6 +7,7 @@ import {
   StyleSheet,
   ScrollView,
   RefreshControl,
+  Image,
 } from 'react-native';
 import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Product } from '../types';
@@ -223,10 +224,18 @@ export function InventoryView({
           return (
             <View style={[styles.prodCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
               <View style={styles.prodTopRow}>
-                {/* Monogram squircle avatar */}
-                <View style={[styles.monogram, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
-                  <Text style={[styles.monogramText, isDarkMode && { color: '#FFFFFF' }]}>{monogram}</Text>
-                </View>
+                {/* Monogram squircle avatar or Product Image */}
+                {item.imageUrl ? (
+                  <Image
+                    source={{ uri: item.imageUrl }}
+                    style={[styles.inventoryProductImage, isDarkMode && { borderColor: '#2E3544' }]}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View style={[styles.monogram, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
+                    <Text style={[styles.monogramText, isDarkMode && { color: '#FFFFFF' }]}>{monogram}</Text>
+                  </View>
+                )}
 
                 <View style={styles.prodDetails}>
                   <Text style={[styles.prodName, isDarkMode && { color: '#FFFFFF' }]}>{item.name}</Text>
@@ -676,6 +685,15 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceRaised,
     justifyContent: 'center',
     alignItems: 'center',
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  inventoryProductImage: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: Colors.surfaceRaised,
     marginRight: 12,
     borderWidth: 1,
     borderColor: Colors.border,

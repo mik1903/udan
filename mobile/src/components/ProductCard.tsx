@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, TextInput } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, TextInput, Image } from 'react-native';
 import { Product } from '../types';
 import { PlusIcon, MinusIcon } from './Icons';
 import { Colors } from '../theme/colors';
@@ -60,10 +60,18 @@ export function ProductCard({
           },
         ]}
       >
-        {/* Monogram squircle avatar */}
-        <View style={[styles.listMonogramBox, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
-          <Text style={[styles.listMonogramText, isDarkMode && { color: '#FFFFFF' }]}>{monogram}</Text>
-        </View>
+        {/* Monogram squircle avatar or Product Image */}
+        {product.imageUrl ? (
+          <Image
+            source={{ uri: product.imageUrl }}
+            style={[styles.listProductImage, isDarkMode && { borderColor: '#2E3544' }]}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={[styles.listMonogramBox, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
+            <Text style={[styles.listMonogramText, isDarkMode && { color: '#FFFFFF' }]}>{monogram}</Text>
+          </View>
+        )}
 
         {/* Center: Title + SKU + Category + Stock status pill */}
         <View style={styles.listInfoArea}>
@@ -183,11 +191,19 @@ export function ProductCard({
         },
       ]}
     >
-      {/* Top Section: Monogram Avatar + Category + Stock Pill */}
+      {/* Top Section: Monogram Avatar or Product Image + Category + Stock Pill */}
       <View style={styles.topRow}>
-        <View style={[styles.monogramBox, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
-          <Text style={[styles.monogramText, isDarkMode && { color: '#FFFFFF' }]}>{monogram}</Text>
-        </View>
+        {product.imageUrl ? (
+          <Image
+            source={{ uri: product.imageUrl }}
+            style={[styles.gridProductImage, isDarkMode && { borderColor: '#2E3544' }]}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={[styles.monogramBox, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
+            <Text style={[styles.monogramText, isDarkMode && { color: '#FFFFFF' }]}>{monogram}</Text>
+          </View>
+        )}
 
         <View
           style={[
@@ -356,6 +372,14 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  gridProductImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#F1F3F5',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
   },
   monogramText: {
     fontSize: 11,
@@ -550,6 +574,15 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
     justifyContent: 'center',
     alignItems: 'center',
+    marginRight: 10,
+  },
+  listProductImage: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#F1F3F5',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     marginRight: 10,
   },
   listMonogramText: {

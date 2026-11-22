@@ -10,6 +10,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
+  Image,
 } from 'react-native';
 import { Product } from '../types';
 import {
@@ -240,9 +241,17 @@ export function CartSheetModal({
 
                 return (
                   <View key={product.id} style={styles.itemRow}>
-                    <View style={styles.itemMonogram}>
-                      <Text style={styles.itemMonogramText}>{monogram}</Text>
-                    </View>
+                    {product.imageUrl ? (
+                      <Image
+                        source={{ uri: product.imageUrl }}
+                        style={styles.itemProductImage}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <View style={styles.itemMonogram}>
+                        <Text style={styles.itemMonogramText}>{monogram}</Text>
+                      </View>
+                    )}
 
                     <View style={styles.itemMeta}>
                       <Text style={styles.itemName} numberOfLines={1}>
@@ -646,6 +655,15 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
     justifyContent: 'center',
     alignItems: 'center',
+    marginRight: 12,
+  },
+  itemProductImage: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#F1F3F5',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     marginRight: 12,
   },
   itemMonogramText: {
