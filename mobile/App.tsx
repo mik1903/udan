@@ -2101,8 +2101,8 @@ export default function App() {
               isDarkMode={isDarkMode}
             />
 
-            {/* POS Mode Switcher & Quick Settings Button (only when Numpad or Barcode Scanner is enabled) */}
-            {(numpadPosEnabled || barcodeScannerEnabled) && (
+            {/* POS Mode Switcher: Catalog vs Calculator (only when Numpad is enabled) */}
+            {numpadPosEnabled && (
               <View style={[styles.posModeSelector, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' }]}>
                 <TouchableOpacity
                   style={[
@@ -2113,7 +2113,7 @@ export default function App() {
                   activeOpacity={0.8}
                 >
                   <ShoppingBagIcon
-                    size={13}
+                    size={14}
                     color={posMode === 'CATALOG' ? (isDarkMode ? '#000000' : '#000000') : (isDarkMode ? '#94A3B8' : '#64748B')}
                     strokeWidth={2.2}
                   />
@@ -2130,53 +2130,31 @@ export default function App() {
                   </Text>
                 </TouchableOpacity>
 
-                {numpadPosEnabled && (
-                  <TouchableOpacity
+                <TouchableOpacity
+                  style={[
+                    styles.posModeBtn,
+                    posMode === 'NUMPAD' && (isDarkMode ? { backgroundColor: '#FFFFFF' } : styles.posModeBtnActive),
+                  ]}
+                  onPress={() => setPosMode('NUMPAD')}
+                  activeOpacity={0.8}
+                >
+                  <ZapIcon
+                    size={14}
+                    color={posMode === 'NUMPAD' ? (isDarkMode ? '#000000' : '#000000') : (isDarkMode ? '#94A3B8' : '#64748B')}
+                    strokeWidth={2.2}
+                  />
+                  <Text
                     style={[
-                      styles.posModeBtn,
-                      posMode === 'NUMPAD' && (isDarkMode ? { backgroundColor: '#FFFFFF' } : styles.posModeBtnActive),
+                      styles.posModeText,
+                      isDarkMode && { color: '#94A3B8' },
+                      posMode === 'NUMPAD' && (isDarkMode ? { color: '#000000' } : styles.posModeTextActive),
                     ]}
-                    onPress={() => setPosMode('NUMPAD')}
-                    activeOpacity={0.8}
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
                   >
-                    <ZapIcon
-                      size={13}
-                      color={posMode === 'NUMPAD' ? (isDarkMode ? '#000000' : '#000000') : (isDarkMode ? '#94A3B8' : '#64748B')}
-                      strokeWidth={2.2}
-                    />
-                    <Text
-                      style={[
-                        styles.posModeText,
-                        isDarkMode && { color: '#94A3B8' },
-                        posMode === 'NUMPAD' && (isDarkMode ? { color: '#000000' } : styles.posModeTextActive),
-                      ]}
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
-                    >
-                      Calculator
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
-                {barcodeScannerEnabled && (
-                  <TouchableOpacity
-                    style={[
-                      styles.posModeBtn,
-                      isDarkMode ? { backgroundColor: '#16231E', borderColor: '#065F46' } : styles.posModeBtnScanner,
-                    ]}
-                    onPress={() => setContinuousScannerVisible(true)}
-                    activeOpacity={0.8}
-                  >
-                    <BarcodeIcon size={13} color="#10B981" strokeWidth={2.2} />
-                    <Text
-                      style={[styles.posModeText, styles.posModeTextScanner]}
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
-                    >
-                      Scanner
-                    </Text>
-                  </TouchableOpacity>
-                )}
+                    Calculator
+                  </Text>
+                </TouchableOpacity>
               </View>
             )}
 
