@@ -161,7 +161,6 @@ export default function App() {
   // Filtering & Search in POS Catalog
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [categoryDropdownVisible, setCategoryDropdownVisible] = useState<boolean>(false);
   const [posMode, setPosMode] = useState<'CATALOG' | 'NUMPAD'>('CATALOG');
 
   // POS Cart State
@@ -2196,46 +2195,72 @@ export default function App() {
                     )}
                   </View>
 
-                  {/* Category Dropdown Selection & View Switcher (Squares vs List) */}
+                  {/* Category Filter Carousel with View Switcher (Squares vs List) */}
                   <View style={styles.categoryRowWithToggle}>
-                    <TouchableOpacity
-                      style={[
-                        styles.categoryDropdownBtn,
-                        isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' },
-                      ]}
-                      onPress={() => setCategoryDropdownVisible(true)}
-                      activeOpacity={0.7}
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={[styles.categoryScroll, { flex: 1 }]}
+                      contentContainerStyle={styles.categoryContent}
                     >
-                      <View style={styles.categoryDropdownLeft}>
-                        <Text style={[styles.categoryDropdownLabel, isDarkMode && { color: '#94A3B8' }]}>
-                          Category:
-                        </Text>
-                        <Text
-                          style={[styles.categoryDropdownSelected, isDarkMode && { color: '#FFFFFF' }]}
-                          numberOfLines={1}
-                        >
-                          {selectedCategory === 'All' ? 'All Products' : selectedCategory}
-                        </Text>
-                        <View
-                          style={[
-                            styles.categoryDropdownCountBadge,
-                            isDarkMode && { backgroundColor: '#202430' },
-                          ]}
-                        >
-                          <Text
+                      {categories.map((cat) => {
+                        const isActive = selectedCategory === cat;
+                        const catCount =
+                          cat === 'All'
+                            ? products.length
+                            : products.filter((p) => p.category === cat).length;
+                        return (
+                          <TouchableOpacity
+                            key={cat}
                             style={[
-                              styles.categoryDropdownCountBadgeText,
-                              isDarkMode && { color: '#38BDF8' },
+                              styles.categoryPill,
+                              isDarkMode && {
+                                backgroundColor: '#16181F',
+                                borderColor: '#2E3544',
+                              },
+                              isActive &&
+                                (isDarkMode
+                                  ? {
+                                      backgroundColor: '#FFFFFF',
+                                      borderColor: '#FFFFFF',
+                                    }
+                                  : styles.categoryPillActive),
                             ]}
+                            onPress={() => setSelectedCategory(cat)}
+                            activeOpacity={0.8}
                           >
-                            {selectedCategory === 'All'
-                              ? products.length
-                              : products.filter((p) => p.category === selectedCategory).length}
-                          </Text>
-                        </View>
-                      </View>
-                      <ChevronDownIcon size={16} color={isDarkMode ? '#94A3B8' : '#64748B'} strokeWidth={2.2} />
-                    </TouchableOpacity>
+                            <Text
+                              style={[
+                                styles.categoryPillText,
+                                isDarkMode && { color: '#FFFFFF' },
+                                isActive &&
+                                  (isDarkMode
+                                    ? { color: '#0F1115' }
+                                    : styles.categoryPillTextActive),
+                              ]}
+                            >
+                              {cat}
+                            </Text>
+                            <View
+                              style={[
+                                styles.categoryBadge,
+                                isDarkMode && { backgroundColor: '#202430' },
+                                isActive && styles.categoryBadgeActive,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.categoryBadgeText,
+                                  isActive && styles.categoryBadgeTextActive,
+                                ]}
+                              >
+                                {catCount}
+                              </Text>
+                            </View>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
 
                     {/* View Switcher: Grid (Squares) vs List */}
                     <View style={[styles.viewTogglePill, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' }]}>
@@ -2905,7 +2930,7 @@ export default function App() {
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={[styles.settingsHeaderTitle, isDarkMode && { color: '#FFFFFF' }]}>POS & App Settings</Text>
                 <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#86EFAC' }}>
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#15803D' }}>v1.0.1 (Build 14)</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#15803D' }}>v1.0.3 (Build 16)</Text>
                 </View>
               </View>
               <Text style={[styles.settingsHeaderSub, isDarkMode && { color: '#94A3B8' }]}>
@@ -3332,7 +3357,7 @@ export default function App() {
               <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>App Version</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={[styles.settingsFieldValue, { fontWeight: '700' }, isDarkMode && { color: '#FFFFFF' }]}>v1.0.1 (Build 14)</Text>
+                  <Text style={[styles.settingsFieldValue, { fontWeight: '700' }, isDarkMode && { color: '#FFFFFF' }]}>v1.0.3 (Build 16)</Text>
                   <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
                     <Text style={{ fontSize: 10, fontWeight: '800', color: '#15803D' }}>LATEST</Text>
                   </View>
@@ -4548,91 +4573,6 @@ export default function App() {
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
-      </Modal>
-
-      {/* ===================== POS CATEGORY SELECTION DROPDOWN MODAL ===================== */}
-      <Modal
-        visible={categoryDropdownVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setCategoryDropdownVisible(false)}
-      >
-        <TouchableOpacity
-          style={styles.dropdownModalBackdrop}
-          activeOpacity={1}
-          onPress={() => setCategoryDropdownVisible(false)}
-        >
-          <View
-            style={[
-              styles.dropdownMenuCard,
-              isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
-            ]}
-          >
-            <View style={[styles.dropdownMenuHeader, isDarkMode && { borderBottomColor: '#262D3D' }]}>
-              <Text style={[styles.dropdownMenuTitle, isDarkMode && { color: '#FFFFFF' }]}>Select Category</Text>
-              <TouchableOpacity onPress={() => setCategoryDropdownVisible(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <CloseIcon size={18} color={isDarkMode ? '#94A3B8' : Colors.muted} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false}>
-              {categories.map((cat) => {
-                const isSelected = selectedCategory === cat;
-                const catCount =
-                  cat === 'All'
-                    ? products.length
-                    : products.filter((p) => p.category === cat).length;
-                return (
-                  <TouchableOpacity
-                    key={cat}
-                    style={[
-                      styles.dropdownMenuItem,
-                      isSelected && styles.dropdownMenuItemActive,
-                      isDarkMode && isSelected && { backgroundColor: '#1E2433' },
-                    ]}
-                    onPress={() => {
-                      setSelectedCategory(cat);
-                      setCategoryDropdownVisible(false);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.dropdownMenuItemLeft}>
-                      <Text
-                        style={[
-                          styles.dropdownMenuItemText,
-                          isSelected && styles.dropdownMenuItemTextActive,
-                          isDarkMode && { color: isSelected ? '#FFFFFF' : '#CBD5E1' },
-                        ]}
-                      >
-                        {cat === 'All' ? 'All Products' : cat}
-                      </Text>
-                      <View
-                        style={[
-                          styles.dropdownItemBadge,
-                          isSelected && styles.dropdownItemBadgeActive,
-                          isDarkMode && { backgroundColor: '#202430' },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.dropdownItemBadgeText,
-                            isSelected && styles.dropdownItemBadgeTextActive,
-                            isDarkMode && isSelected && { color: '#38BDF8' },
-                          ]}
-                        >
-                          {catCount}
-                        </Text>
-                      </View>
-                    </View>
-                    {isSelected && (
-                      <CheckCircleIcon size={18} color="#10B981" />
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        </TouchableOpacity>
       </Modal>
 
 
