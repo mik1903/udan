@@ -303,211 +303,213 @@ export function InvoicesView({
 
   return (
     <View style={[styles.container, isDarkMode && { backgroundColor: '#0B0D13' }]}>
-      {/* Top Header Section */}
-      <View style={[styles.headerArea, isDarkMode && { backgroundColor: '#12141A', borderBottomColor: '#20232B' }]}>
-        <View style={styles.headerTitleRow}>
-          <View>
-            <Text style={[styles.headerTitle, isDarkMode && { color: '#FFFFFF' }]}>Invoices</Text>
-            <Text style={[styles.headerSub, isDarkMode && { color: '#94A3B8' }]}>Store billing records & receipts</Text>
-          </View>
-          <View style={[styles.totalBadge, isDarkMode && { backgroundColor: '#FFFFFF' }]}>
-            <Text style={[styles.totalBadgeNum, isDarkMode && { color: '#0F1115' }]}>{stats.totalCount}</Text>
-            <Text style={[styles.totalBadgeLabel, isDarkMode && { color: '#64748B' }]}>Total Paid</Text>
-          </View>
-        </View>
-
-        {/* KPI Mini Summary Row */}
-        <View style={styles.kpiRow}>
-          <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-            <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>TODAY'S REVENUE</Text>
-            <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>₹{stats.todayRevenue.toFixed(0)}</Text>
-            <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>{stats.todayCount} bills today</Text>
-          </View>
-
-          <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-            <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>TOTAL REVENUE</Text>
-            <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>₹{stats.totalRevenue.toFixed(0)}</Text>
-            <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>Avg. ₹{stats.avgBill.toFixed(0)} / bill</Text>
-          </View>
-        </View>
-
-        {/* Search Bar */}
-        <View style={[styles.searchBar, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-          <SearchIcon size={16} color={isDarkMode ? '#94A3B8' : '#64748B'} />
-          <TextInput
-            style={[styles.searchInput, isDarkMode && { color: '#FFFFFF' }]}
-            placeholder="Search invoice #, items, notes..."
-            placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            returnKeyType="search"
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <CloseIcon size={14} color={isDarkMode ? '#94A3B8' : '#64748B'} />
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Filter Tabs */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterScroll}
-        >
-          <TouchableOpacity
-            style={[
-              styles.filterPill,
-              activeFilter === 'ALL' && styles.filterPillActive,
-              isDarkMode && (activeFilter === 'ALL'
-                ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-            ]}
-            onPress={() => setActiveFilter('ALL')}
-            activeOpacity={0.8}
-          >
-            <Text style={[
-              styles.filterPillText,
-              activeFilter === 'ALL' && styles.filterPillTextActive,
-              isDarkMode && (activeFilter === 'ALL' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-            ]}>
-              All ({counts.all})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.filterPill,
-              activeFilter === 'PAID' && styles.filterPillActive,
-              isDarkMode && (activeFilter === 'PAID'
-                ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-            ]}
-            onPress={() => setActiveFilter('PAID')}
-            activeOpacity={0.8}
-          >
-            <Text style={[
-              styles.filterPillText,
-              activeFilter === 'PAID' && styles.filterPillTextActive,
-              isDarkMode && (activeFilter === 'PAID' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-            ]}>
-              Paid ({counts.paid})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.filterPill,
-              activeFilter === 'UPI' && styles.filterPillActive,
-              isDarkMode && (activeFilter === 'UPI'
-                ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-            ]}
-            onPress={() => setActiveFilter('UPI')}
-            activeOpacity={0.8}
-          >
-            <Text style={[
-              styles.filterPillText,
-              activeFilter === 'UPI' && styles.filterPillTextActive,
-              isDarkMode && (activeFilter === 'UPI' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-            ]}>
-              UPI ({counts.upi})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.filterPill,
-              activeFilter === 'CASH' && styles.filterPillActive,
-              isDarkMode && (activeFilter === 'CASH'
-                ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-            ]}
-            onPress={() => setActiveFilter('CASH')}
-            activeOpacity={0.8}
-          >
-            <Text style={[
-              styles.filterPillText,
-              activeFilter === 'CASH' && styles.filterPillTextActive,
-              isDarkMode && (activeFilter === 'CASH' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-            ]}>
-              Cash ({counts.cash})
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.filterPill,
-              activeFilter === 'SPLIT' && styles.filterPillActive,
-              isDarkMode && (activeFilter === 'SPLIT'
-                ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-            ]}
-            onPress={() => setActiveFilter('SPLIT')}
-            activeOpacity={0.8}
-          >
-            <Text style={[
-              styles.filterPillText,
-              activeFilter === 'SPLIT' && styles.filterPillTextActive,
-              isDarkMode && (activeFilter === 'SPLIT' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-            ]}>
-              Split ({counts.split})
-            </Text>
-          </TouchableOpacity>
-
-          {counts.pending > 0 && (
-            <TouchableOpacity
-              style={[
-                styles.filterPill,
-                activeFilter === 'PENDING' && styles.filterPillActive,
-                isDarkMode && (activeFilter === 'PENDING'
-                  ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                  : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-              ]}
-              onPress={() => setActiveFilter('PENDING')}
-              activeOpacity={0.8}
-            >
-              <Text style={[
-                styles.filterPillText,
-                activeFilter === 'PENDING' && styles.filterPillTextActive,
-                isDarkMode && (activeFilter === 'PENDING' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-              ]}>
-                Pending ({counts.pending})
-              </Text>
-            </TouchableOpacity>
-          )}
-
-          {counts.cancelled > 0 && (
-            <TouchableOpacity
-              style={[
-                styles.filterPill,
-                activeFilter === 'CANCELLED' && styles.filterPillActive,
-                isDarkMode && (activeFilter === 'CANCELLED'
-                  ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                  : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-              ]}
-              onPress={() => setActiveFilter('CANCELLED')}
-              activeOpacity={0.8}
-            >
-              <Text style={[
-                styles.filterPillText,
-                activeFilter === 'CANCELLED' && styles.filterPillTextActive,
-                isDarkMode && (activeFilter === 'CANCELLED' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-              ]}>
-                Cancelled ({counts.cancelled})
-              </Text>
-            </TouchableOpacity>
-          )}
-        </ScrollView>
-      </View>
-
-      {/* Invoices List */}
+      {/* Invoices List with Integrated Scrolling Header */}
       <FlatList
         data={filteredOrders}
         keyExtractor={(item) => item.id}
         renderItem={renderInvoiceCard}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, isDarkMode && { backgroundColor: '#0B0D13' }]}
         showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <View style={styles.headerComponentContainer}>
+            {/* Top Header Section */}
+            <View style={styles.headerTitleRow}>
+              <View>
+                <Text style={[styles.headerTitle, isDarkMode && { color: '#FFFFFF' }]}>Invoices</Text>
+                <Text style={[styles.headerSub, isDarkMode && { color: '#94A3B8' }]}>Store billing records & receipts</Text>
+              </View>
+              <View style={[styles.totalBadge, isDarkMode && { backgroundColor: '#FFFFFF' }]}>
+                <Text style={[styles.totalBadgeNum, isDarkMode && { color: '#0F1115' }]}>{stats.totalCount}</Text>
+                <Text style={[styles.totalBadgeLabel, isDarkMode && { color: '#64748B' }]}>Total Paid</Text>
+              </View>
+            </View>
+
+            {/* KPI Mini Summary Row */}
+            <View style={styles.kpiRow}>
+              <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+                <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>TODAY'S REVENUE</Text>
+                <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>₹{stats.todayRevenue.toFixed(0)}</Text>
+                <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>{stats.todayCount} bills today</Text>
+              </View>
+
+              <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+                <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>TOTAL REVENUE</Text>
+                <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>₹{stats.totalRevenue.toFixed(0)}</Text>
+                <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>Avg. ₹{stats.avgBill.toFixed(0)} / bill</Text>
+              </View>
+            </View>
+
+            {/* Search Bar */}
+            <View style={[styles.searchBar, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <SearchIcon size={16} color={isDarkMode ? '#94A3B8' : '#64748B'} />
+              <TextInput
+                style={[styles.searchInput, isDarkMode && { color: '#FFFFFF' }]}
+                placeholder="Search invoice #, items, notes..."
+                placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                returnKeyType="search"
+              />
+              {searchQuery.length > 0 && (
+                <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <CloseIcon size={14} color={isDarkMode ? '#94A3B8' : '#64748B'} />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* Filter Tabs */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.filterScrollWrapper}
+              contentContainerStyle={styles.filterScroll}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.filterPill,
+                  activeFilter === 'ALL' && styles.filterPillActive,
+                  isDarkMode && (activeFilter === 'ALL'
+                    ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
+                    : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
+                ]}
+                onPress={() => setActiveFilter('ALL')}
+                activeOpacity={0.8}
+              >
+                <Text style={[
+                  styles.filterPillText,
+                  activeFilter === 'ALL' && styles.filterPillTextActive,
+                  isDarkMode && (activeFilter === 'ALL' ? { color: '#0F1115' } : { color: '#94A3B8' }),
+                ]}>
+                  All ({counts.all})
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.filterPill,
+                  activeFilter === 'PAID' && styles.filterPillActive,
+                  isDarkMode && (activeFilter === 'PAID'
+                    ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
+                    : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
+                ]}
+                onPress={() => setActiveFilter('PAID')}
+                activeOpacity={0.8}
+              >
+                <Text style={[
+                  styles.filterPillText,
+                  activeFilter === 'PAID' && styles.filterPillTextActive,
+                  isDarkMode && (activeFilter === 'PAID' ? { color: '#0F1115' } : { color: '#94A3B8' }),
+                ]}>
+                  Paid ({counts.paid})
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.filterPill,
+                  activeFilter === 'UPI' && styles.filterPillActive,
+                  isDarkMode && (activeFilter === 'UPI'
+                    ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
+                    : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
+                ]}
+                onPress={() => setActiveFilter('UPI')}
+                activeOpacity={0.8}
+              >
+                <Text style={[
+                  styles.filterPillText,
+                  activeFilter === 'UPI' && styles.filterPillTextActive,
+                  isDarkMode && (activeFilter === 'UPI' ? { color: '#0F1115' } : { color: '#94A3B8' }),
+                ]}>
+                  UPI ({counts.upi})
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.filterPill,
+                  activeFilter === 'CASH' && styles.filterPillActive,
+                  isDarkMode && (activeFilter === 'CASH'
+                    ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
+                    : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
+                ]}
+                onPress={() => setActiveFilter('CASH')}
+                activeOpacity={0.8}
+              >
+                <Text style={[
+                  styles.filterPillText,
+                  activeFilter === 'CASH' && styles.filterPillTextActive,
+                  isDarkMode && (activeFilter === 'CASH' ? { color: '#0F1115' } : { color: '#94A3B8' }),
+                ]}>
+                  Cash ({counts.cash})
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.filterPill,
+                  activeFilter === 'SPLIT' && styles.filterPillActive,
+                  isDarkMode && (activeFilter === 'SPLIT'
+                    ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
+                    : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
+                ]}
+                onPress={() => setActiveFilter('SPLIT')}
+                activeOpacity={0.8}
+              >
+                <Text style={[
+                  styles.filterPillText,
+                  activeFilter === 'SPLIT' && styles.filterPillTextActive,
+                  isDarkMode && (activeFilter === 'SPLIT' ? { color: '#0F1115' } : { color: '#94A3B8' }),
+                ]}>
+                  Split ({counts.split})
+                </Text>
+              </TouchableOpacity>
+
+              {counts.pending > 0 && (
+                <TouchableOpacity
+                  style={[
+                    styles.filterPill,
+                    activeFilter === 'PENDING' && styles.filterPillActive,
+                    isDarkMode && (activeFilter === 'PENDING'
+                      ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
+                      : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
+                  ]}
+                  onPress={() => setActiveFilter('PENDING')}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[
+                    styles.filterPillText,
+                    activeFilter === 'PENDING' && styles.filterPillTextActive,
+                    isDarkMode && (activeFilter === 'PENDING' ? { color: '#0F1115' } : { color: '#94A3B8' }),
+                  ]}>
+                    Pending ({counts.pending})
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {counts.cancelled > 0 && (
+                <TouchableOpacity
+                  style={[
+                    styles.filterPill,
+                    activeFilter === 'CANCELLED' && styles.filterPillActive,
+                    isDarkMode && (activeFilter === 'CANCELLED'
+                      ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
+                      : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
+                  ]}
+                  onPress={() => setActiveFilter('CANCELLED')}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[
+                    styles.filterPillText,
+                    activeFilter === 'CANCELLED' && styles.filterPillTextActive,
+                    isDarkMode && (activeFilter === 'CANCELLED' ? { color: '#0F1115' } : { color: '#94A3B8' }),
+                  ]}>
+                    Cancelled ({counts.cancelled})
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </ScrollView>
+          </View>
+        }
         refreshControl={
           onRefresh ? (
             <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={isDarkMode ? '#FFFFFF' : '#000000'} />
@@ -666,21 +668,18 @@ export function InvoicesView({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F8F9FA',
   },
-  headerArea: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+  headerComponentContainer: {
+    paddingTop: 4,
+    marginBottom: 4,
   },
   headerTitleRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 10,
+    paddingTop: 4,
   },
   headerTitle: {
     fontSize: 24,
@@ -718,11 +717,16 @@ const styles = StyleSheet.create({
   },
   kpiCard: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 10,
-    padding: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
   },
   kpiLabel: {
     fontSize: 9.5,
@@ -744,14 +748,14 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#FFFFFF',
     borderRadius: 10,
     paddingHorizontal: 10,
-    height: 38,
+    height: 40,
     gap: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   searchInput: {
     flex: 1,
@@ -759,16 +763,21 @@ const styles = StyleSheet.create({
     color: '#000000',
     paddingVertical: 0,
   },
+  filterScrollWrapper: {
+    marginHorizontal: -16,
+    marginBottom: 4,
+  },
   filterScroll: {
     flexDirection: 'row',
-    gap: 6,
-    paddingVertical: 2,
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 4,
   },
   filterPill: {
     paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
@@ -786,9 +795,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   listContent: {
-    padding: 12,
-    gap: 10,
-    paddingBottom: 40,
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    gap: 12,
+    paddingBottom: 110,
   },
   invoiceCard: {
     backgroundColor: '#FFFFFF',
@@ -798,7 +808,7 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.04,
     shadowRadius: 3,
     elevation: 2,
   },
