@@ -30,10 +30,15 @@ export const SupabaseAuth = {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       let user = session?.user;
-      if (!user) {
+      
+      // Always attempt to fetch the freshest user profile from server to guarantee sync
+      try {
         const { data: { user: netUser } } = await supabase.auth.getUser();
-        user = netUser || undefined;
-      }
+        if (netUser) {
+          user = netUser;
+        }
+      } catch {}
+
       if (!user) return null;
 
       // Try reading custom profile record

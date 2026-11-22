@@ -492,6 +492,8 @@ export default function App() {
         orgImage: updates.orgImage !== undefined ? updates.orgImage : prev?.orgImage,
       }));
 
+      setUser((prev: any) => (prev ? { ...prev, orgName: updated.name } : prev));
+
       showToast({
         id: Date.now().toString(),
         type: 'SUCCESS',
