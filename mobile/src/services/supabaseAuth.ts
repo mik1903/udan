@@ -69,10 +69,10 @@ export const SupabaseAuth = {
 
       if (org) {
         resolvedOrgId = org.id;
-        orgName = org.name || orgName;
-        gstNumber = org.gst_number || undefined;
-        address = org.address || undefined;
-        phone = org.phone || phone;
+        orgName = metadata.orgName || org.name || orgName;
+        gstNumber = metadata.gstNumber || org.gst_number || undefined;
+        address = metadata.address || org.address || undefined;
+        phone = metadata.phone || org.phone || phone;
       }
 
       const cachedProfileImg = await ImageService.getProfileAvatar(user.id);
@@ -165,10 +165,10 @@ export const SupabaseAuth = {
 
     if (org) {
       resolvedOrgId = org.id;
-      orgName = org.name || orgName;
-      gstNumber = org.gst_number || undefined;
-      address = org.address || undefined;
-      phone = org.phone || phone;
+      orgName = metadata.orgName || org.name || orgName;
+      gstNumber = metadata.gstNumber || org.gst_number || undefined;
+      address = metadata.address || org.address || undefined;
+      phone = metadata.phone || org.phone || phone;
     }
 
     const cachedProfileImg = await ImageService.getProfileAvatar(user.id);

@@ -1065,9 +1065,17 @@ export const SupabaseData = {
 
       if (error || !data) return null;
 
+      let resolvedName = data.name;
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user?.user_metadata?.orgName) {
+          resolvedName = user.user_metadata.orgName;
+        }
+      } catch {}
+
       return {
         id: data.id,
-        name: data.name,
+        name: resolvedName,
         phone: data.phone || undefined,
         address: data.address || undefined,
         gstNumber: data.gst_number || undefined,
