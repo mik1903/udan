@@ -2520,31 +2520,26 @@ export default function App() {
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.profileOrgName, isDarkMode && { color: '#FFFFFF' }]}>{organization?.name || 'udan'}</Text>
                   
-                  {/* GST Status Badge */}
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, marginBottom: 4 }}>
-                    {organization?.gstNumber && organization.gstNumber !== 'Not Registered' ? (
+                  {/* GST Status Badge - Only shown if business has an official GST number */}
+                  {organization?.gstNumber && organization.gstNumber !== 'Not Registered' ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, marginBottom: 4 }}>
                       <View style={styles.gstRegisteredBadge}>
                         <CheckIcon size={11} color="#065F46" strokeWidth={3} />
                         <Text style={styles.gstRegisteredBadgeText}>GSTIN: {organization.gstNumber}</Text>
                       </View>
-                    ) : (
-                      <View style={styles.gstUnregisteredBadge}>
-                        <Text style={styles.gstUnregisteredBadgeText}>Unregistered (No GST)</Text>
-                      </View>
-                    )}
-                  </View>
+                    </View>
+                  ) : null}
 
-                  <Text style={[styles.profileOrgSub, isDarkMode && { color: '#94A3B8' }]}>
-                    Address: {organization?.address || 'Not Configured'}
-                  </Text>
                   {organization?.phone ? (
                     <Text style={[styles.profileOrgSub, isDarkMode && { color: '#94A3B8' }]}>
                       Phone: {organization.phone}
                     </Text>
                   ) : null}
-                  <Text style={[styles.profileOrgSub, isDarkMode && { color: '#94A3B8' }]}>
-                    Currency: {organization?.currency || 'INR'} (₹)
-                  </Text>
+                  {organization?.address && organization.address !== 'Not Configured' ? (
+                    <Text style={[styles.profileOrgSub, isDarkMode && { color: '#94A3B8' }]}>
+                      Address: {organization.address}
+                    </Text>
+                  ) : null}
                 </View>
               </View>
             </View>
@@ -2574,7 +2569,11 @@ export default function App() {
 
               {/* Profile Avatar Header */}
               <View style={styles.userAvatarHeaderRow}>
-                <View style={[styles.userAvatarCircle, isDarkMode && { backgroundColor: '#20232B' }]}>
+                <TouchableOpacity
+                  style={[styles.userAvatarCircle, isDarkMode && { backgroundColor: '#20232B' }]}
+                  onPress={handlePickProfileImage}
+                  activeOpacity={0.8}
+                >
                   {user?.avatarUrl ? (
                     <Image source={{ uri: user.avatarUrl }} style={styles.userAvatarImage} />
                   ) : (
@@ -2582,39 +2581,27 @@ export default function App() {
                       {(user?.name || 'U').split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase()}
                     </Text>
                   )}
-                  <TouchableOpacity
-                    style={styles.userAvatarCameraBtn}
-                    onPress={handlePickProfileImage}
-                    activeOpacity={0.8}
-                  >
+                  <View style={styles.userAvatarCameraBtn}>
                     <CameraIcon size={11} color="#FFFFFF" strokeWidth={2.4} />
-                  </TouchableOpacity>
-                </View>
-                <View style={{ flex: 1, marginLeft: 14 }}>
+                  </View>
+                </TouchableOpacity>
+                <View style={{ flex: 1, marginLeft: 14, justifyContent: 'center' }}>
                   <Text style={[styles.userAvatarName, isDarkMode && { color: '#FFFFFF' }]}>{user?.name || 'Store User'}</Text>
                   <Text style={[styles.userAvatarEmail, isDarkMode && { color: '#94A3B8' }]}>{user?.email || 'admin@udan.store'}</Text>
-                  <View style={styles.userAvatarBtnRow}>
-                    <TouchableOpacity onPress={handlePickProfileImage} style={[styles.userAvatarBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]} activeOpacity={0.8}>
-                      <Text style={[styles.userAvatarBtnText, isDarkMode && { color: '#FFFFFF' }]}>{user?.avatarUrl ? 'Change Photo' : 'Upload Photo (Optional)'}</Text>
+                  {user?.avatarUrl ? (
+                    <TouchableOpacity onPress={handleRemoveProfileImage} style={{ marginTop: 4 }} activeOpacity={0.7}>
+                      <Text style={{ fontSize: 11, color: '#DC2626', fontWeight: '600' }}>Remove Photo</Text>
                     </TouchableOpacity>
-                    {user?.avatarUrl && (
-                      <TouchableOpacity onPress={handleRemoveProfileImage} style={styles.userAvatarRemoveBtn} activeOpacity={0.8}>
-                        <Text style={styles.userAvatarRemoveBtnText}>Remove</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
+                  ) : null}
                 </View>
               </View>
 
-              <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
-                <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>Operator Name</Text>
-                <Text style={[styles.settingsFieldValue, isDarkMode && { color: '#FFFFFF' }]}>{user?.name || 'Store User'}</Text>
-              </View>
-
-              <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
-                <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>Email Account</Text>
-                <Text style={[styles.settingsFieldValue, isDarkMode && { color: '#FFFFFF' }]}>{user?.email || 'Not Signed In'}</Text>
-              </View>
+              {user?.phone ? (
+                <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                  <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>Phone</Text>
+                  <Text style={[styles.settingsFieldValue, isDarkMode && { color: '#FFFFFF' }]}>{user.phone}</Text>
+                </View>
+              ) : null}
 
               <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>Access Role</Text>
@@ -3778,7 +3765,7 @@ export default function App() {
               style={styles.fabMenuItem}
               onPress={() => {
                 setFabMenuVisible(false);
-                setActiveTab('PROFILE');
+                setActiveTab('SETTINGS');
               }}
             >
               <View style={styles.fabMenuIcon}>
