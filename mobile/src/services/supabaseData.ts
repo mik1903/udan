@@ -438,7 +438,10 @@ export const SupabaseData = {
         total_price: it.totalPrice,
       }));
 
-      await supabase.from('order_items').insert(itemsToInsert);
+      const { error: itemsErr } = await supabase.from('order_items').insert(itemsToInsert);
+      if (itemsErr) {
+        console.error('SupabaseData.createOrder order_items insert error:', itemsErr);
+      }
 
       // Decrement inventory stock
       for (const it of payload.items) {

@@ -38,7 +38,7 @@ interface InvoicesViewProps {
   isDarkMode?: boolean;
 }
 
-type FilterType = 'ALL' | 'PAID' | 'UPI' | 'CASH' | 'SPLIT' | 'PENDING';
+type FilterType = 'ALL' | 'PAID' | 'UPI' | 'CASH' | 'SPLIT' | 'PENDING' | 'CANCELLED';
 
 export function InvoicesView({
   orders,
@@ -86,6 +86,7 @@ export function InvoicesView({
       // 1. Filter Tab
       if (activeFilter === 'PAID' && o.paymentStatus !== 'PAID') return false;
       if (activeFilter === 'PENDING' && o.paymentStatus !== 'PENDING' && o.paymentStatus !== 'HOLD') return false;
+      if (activeFilter === 'CANCELLED' && o.paymentStatus !== 'CANCELLED') return false;
       if (activeFilter === 'UPI' && (o.paymentStatus !== 'PAID' || o.paymentMode !== 'UPI')) return false;
       if (activeFilter === 'CASH' && (o.paymentStatus !== 'PAID' || o.paymentMode !== 'CASH')) return false;
       if (activeFilter === 'SPLIT' && (o.paymentStatus !== 'PAID' || o.paymentMode !== 'SPLIT')) return false;
@@ -122,6 +123,7 @@ export function InvoicesView({
       cash: paid.filter((o) => o.paymentMode === 'CASH').length,
       split: paid.filter((o) => o.paymentMode === 'SPLIT').length,
       pending: orders.filter((o) => o.paymentStatus === 'PENDING' || o.paymentStatus === 'HOLD').length,
+      cancelled: orders.filter((o) => o.paymentStatus === 'CANCELLED').length,
     };
   }, [orders]);
 
@@ -237,7 +239,18 @@ export function InvoicesView({
               </Text>
             </View>
           </View>
-        ) : null}
+        ) : (
+          <View style={[styles.itemsSummaryRow, isDarkMode && { backgroundColor: '#20232B' }]}>
+            <Text style={[styles.itemsSummaryText, isDarkMode && { color: '#94A3B8' }]} numberOfLines={1}>
+              {item.holdNote && !item.holdNote.startsWith('DELETED_BACKUP:') ? item.holdNote : '1× Quick Sale'}
+            </Text>
+            <View style={[styles.itemCountBadge, isDarkMode && { backgroundColor: '#2E3544' }]}>
+              <Text style={[styles.itemCountBadgeText, isDarkMode && { color: '#FFFFFF' }]}>
+                1 item
+              </Text>
+            </View>
+          </View>
+        )}
 
         {/* Customer Note if present */}
         {item.holdNote && !item.holdNote.startsWith('DELETED_BACKUP:') ? (
@@ -463,6 +476,28 @@ export function InvoicesView({
               </Text>
             </TouchableOpacity>
           )}
+
+          {counts.cancelled > 0 && (
+            <TouchableOpacity
+              style={[
+                styles.filterPill,
+                activeFilter === 'CANCELLED' && styles.filterPillActive,
+                isDarkMode && (activeFilter === 'CANCELLED'
+                  ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
+                  : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
+              ]}
+              onPress={() => setActiveFilter('CANCELLED')}
+              activeOpacity={0.8}
+            >
+              <Text style={[
+                styles.filterPillText,
+                activeFilter === 'CANCELLED' && styles.filterPillTextActive,
+                isDarkMode && (activeFilter === 'CANCELLED' ? { color: '#0F1115' } : { color: '#94A3B8' }),
+              ]}>
+                Cancelled ({counts.cancelled})
+              </Text>
+            </TouchableOpacity>
+          )}
         </ScrollView>
       </View>
 
@@ -527,16 +562,31 @@ export function InvoicesView({
               {/* Items Breakdown Table */}
               <Text style={[styles.modalSectionHeading, isDarkMode && { color: '#94A3B8' }]}>Purchased Items</Text>
               <View style={[styles.itemsTable, isDarkMode && { backgroundColor: '#12141A', borderColor: '#2A2E39' }]}>
-                {selectedOrder?.items?.map((it, idx) => (
-                  <View key={it.id || idx} style={[styles.tableRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
-                    <View style={styles.itemColLeft}>
-                      <Text style={[styles.tableItemName, isDarkMode && { color: '#FFFFFF' }]}>{it.productName}</Text>
-                      <Text style={[styles.tableItemUnit, isDarkMode && { color: '#94A3B8' }]}>₹{it.unitPrice.toFixed(0)} per unit</Text>
+                {selectedOrder?.items && selectedOrder.items.length > 0 ? (
+                  selectedOrder.items.map((it, idx) => (
+                    <View key={it.id || idx} style={[styles.tableRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                      <View style={styles.itemColLeft}>
+                        <Text style={[styles.tableItemName, isDarkMode && { color: '#FFFFFF' }]}>{it.productName}</Text>
+                        <Text style={[styles.tableItemUnit, isDarkMode && { color: '#94A3B8' }]}>₹{it.unitPrice.toFixed(0)} per unit</Text>
+                      </View>
+                      <Text style={[styles.tableQty, isDarkMode && { color: '#94A3B8' }]}>×{it.quantity}</Text>
+                      <Text style={[styles.tableLineTotal, isDarkMode && { color: '#FFFFFF' }]}>₹{it.totalPrice.toFixed(2)}</Text>
                     </View>
-                    <Text style={[styles.tableQty, isDarkMode && { color: '#94A3B8' }]}>×{it.quantity}</Text>
-                    <Text style={[styles.tableLineTotal, isDarkMode && { color: '#FFFFFF' }]}>₹{it.totalPrice.toFixed(2)}</Text>
+                  ))
+                ) : (
+                  <View style={[styles.tableRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                    <View style={styles.itemColLeft}>
+                      <Text style={[styles.tableItemName, isDarkMode && { color: '#FFFFFF' }]}>
+                        {selectedOrder?.holdNote && !selectedOrder.holdNote.startsWith('DELETED_BACKUP:')
+                          ? selectedOrder.holdNote
+                          : 'Quick Sale / Standard Bill'}
+                      </Text>
+                      <Text style={[styles.tableItemUnit, isDarkMode && { color: '#94A3B8' }]}>Over-the-counter transaction</Text>
+                    </View>
+                    <Text style={[styles.tableQty, isDarkMode && { color: '#94A3B8' }]}>×1</Text>
+                    <Text style={[styles.tableLineTotal, isDarkMode && { color: '#FFFFFF' }]}>₹{selectedOrder?.totalAmount.toFixed(2)}</Text>
                   </View>
-                ))}
+                )}
               </View>
 
               {/* Bill Totals Summary */}
