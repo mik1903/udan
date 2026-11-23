@@ -3982,6 +3982,15 @@ export default function App() {
       <CheckoutModal
         visible={checkoutModalVisible}
         grandTotal={grandTotal}
+        cart={cart}
+        subtotal={subtotal}
+        taxAmount={taxAmount}
+        discountVal={discountVal}
+        discount={discount}
+        discountType={discountType}
+        organization={organization}
+        cartName={parkedCarts.find((c) => c.id === activeCartId)?.name}
+        customerAddress={activeCartAddress}
         paymentMode={paymentMode}
         onSetPaymentMode={setPaymentMode}
         splitCashAmount={splitCashAmount}

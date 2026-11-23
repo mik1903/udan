@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   View,
@@ -8,7 +8,7 @@ import {
   ScrollView,
   StyleSheet,
 } from 'react-native';
-import { UpiAccount } from '../types';
+import { Product, UpiAccount } from '../types';
 import {
   CloseIcon,
   BanknoteIcon,
@@ -17,13 +17,32 @@ import {
   ArrowRightIcon,
   ClockIcon,
   AlertIcon,
+  ReceiptIcon,
+  CheckCircleIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
 } from './Icons';
 import { CustomSpinner } from './CustomSpinner';
 import { Colors } from '../theme/colors';
+import { formatQuantityWithUnit } from '../utils/unitHelper';
+
+interface CartItem {
+  product: Product;
+  quantity: number;
+}
 
 interface CheckoutModalProps {
   visible: boolean;
   grandTotal: number;
+  cart?: CartItem[];
+  subtotal?: number;
+  taxAmount?: number;
+  discountVal?: number;
+  discount?: string | number;
+  discountType?: 'FIXED' | 'PERCENT';
+  organization?: any;
+  cartName?: string;
+  customerAddress?: string;
   paymentMode: 'CASH' | 'UPI' | 'SPLIT';
   onSetPaymentMode: (mode: 'CASH' | 'UPI' | 'SPLIT') => void;
   splitCashAmount: string;
@@ -44,6 +63,15 @@ interface CheckoutModalProps {
 export function CheckoutModal({
   visible,
   grandTotal,
+  cart,
+  subtotal,
+  taxAmount,
+  discountVal,
+  discount,
+  discountType,
+  organization,
+  cartName,
+  customerAddress,
   paymentMode,
   onSetPaymentMode,
   splitCashAmount,
@@ -60,9 +88,61 @@ export function CheckoutModal({
   customerGst,
   customerTradeName,
 }: CheckoutModalProps) {
+  const [isBillExpanded, setIsBillExpanded] = useState<boolean>(true);
+
   const cashNum = parseFloat(splitCashAmount) || 0;
   const cashVal = Math.min(grandTotal, Math.max(0, cashNum));
   const upiVal = Math.max(0, grandTotal - cashVal);
+
+  const itemsList = cart || [];
+  const computedSubtotal =
+    subtotal !== undefined
+      ? subtotal
+      : itemsList.reduce((sum, it) => sum + it.product.sellingPrice * it.quantity, 0);
+
+  const computedTax =
+    taxAmount !== undefined
+      ? taxAmount
+      : itemsList.reduce(
+          (sum, it) =>
+            sum + ((it.product.sellingPrice * it.quantity) * (it.product.taxRate || 0)) / 100,
+          0
+        );
+
+  const effectiveDiscountVal =
+    discountVal !== undefined
+      ? discountVal
+      : discount
+      ? discountType === 'PERCENT'
+        ? (computedSubtotal * (parseFloat(String(discount)) || 0)) / 100
+        : parseFloat(String(discount)) || 0
+      : 0;
+
+  // Determine State of Supply & Tax Splits
+  const storeGst = organization?.gstNumber || '';
+  const storeStateCode = storeGst.length >= 2 ? storeGst.slice(0, 2) : '';
+  const customerStateCode = customerGst && customerGst.length >= 2 ? customerGst.slice(0, 2) : '';
+  const isInterState = Boolean(
+    storeStateCode && customerStateCode && storeStateCode !== customerStateCode
+  );
+
+  const cgstAmount = isInterState ? 0 : computedTax / 2;
+  const sgstAmount = isInterState ? 0 : computedTax / 2;
+  const igstAmount = isInterState ? computedTax : 0;
+
+  const totalItemCount = itemsList.reduce((sum, it) => sum + it.quantity, 0);
+
+  // Current formatted date/time for the receipt
+  const receiptDateStr = new Date().toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+  const receiptTimeStr = new Date().toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -92,24 +172,305 @@ export function CheckoutModal({
               <Text style={styles.amountNumber}>₹{grandTotal.toFixed(2)}</Text>
             </View>
 
-            {/* B2B Customer GST Banner if present */}
-            {customerGst ? (
-              <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: '#BFDBFE', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#1D4ED8', letterSpacing: 0.5 }}>B2B TAX INVOICE</Text>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A', marginTop: 1 }}>{customerTradeName || 'GST Customer'}</Text>
-                  <Text style={{ fontSize: 11, color: '#2563EB', fontWeight: '600' }}>GSTIN: {customerGst}</Text>
-                  {(customerName || customerPhone) && (
-                    <Text style={{ fontSize: 11, color: '#475569', fontWeight: '600', marginTop: 2 }}>
-                      {customerName ? `👤 ${customerName}` : ''}{customerName && customerPhone ? ' • ' : ''}{customerPhone ? `📞 +91 ${customerPhone.replace(/^91/, '')}` : ''}
+            {/* ===================== COMPLETE BILL & TAX INVOICE PREVIEW CARD ===================== */}
+            <View style={styles.billReceiptCard}>
+              {/* Receipt Top Header with Store & Tax Invoice Type */}
+              <TouchableOpacity
+                style={styles.billHeaderBar}
+                onPress={() => setIsBillExpanded(!isBillExpanded)}
+                activeOpacity={0.85}
+              >
+                <View style={styles.billHeaderLeft}>
+                  <ReceiptIcon size={16} color="#0F172A" strokeWidth={2.2} />
+                  <Text style={styles.billHeaderTitle}>COMPLETE BILL PREVIEW</Text>
+                  <View style={styles.billItemCountBadge}>
+                    <Text style={styles.billItemCountText}>
+                      {itemsList.length} {itemsList.length === 1 ? 'item' : 'items'}
                     </Text>
+                  </View>
+                </View>
+
+                <View style={styles.billHeaderRight}>
+                  <Text style={styles.billToggleText}>
+                    {isBillExpanded ? 'Collapse' : 'Show Details'}
+                  </Text>
+                  {isBillExpanded ? (
+                    <ChevronUpIcon size={16} color="#64748B" />
+                  ) : (
+                    <ChevronDownIcon size={16} color="#64748B" />
                   )}
                 </View>
-                <View style={{ backgroundColor: '#DBEAFE', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 }}>
-                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#1D4ED8' }}>B2B</Text>
+              </TouchableOpacity>
+
+              {isBillExpanded && (
+                <View style={styles.billReceiptBody}>
+                  {/* Store Brand & Invoice Metadata */}
+                  <View style={styles.billStoreHeader}>
+                    <View style={{ flex: 1, marginRight: 8 }}>
+                      <Text style={styles.billStoreName}>
+                        {(organization?.businessName || organization?.name || 'UDAN STORE').toUpperCase()}
+                      </Text>
+                      {organization?.address ? (
+                        <Text style={styles.billStoreSub} numberOfLines={1}>
+                          📍 {organization.address}
+                        </Text>
+                      ) : null}
+                      {organization?.phone ? (
+                        <Text style={styles.billStoreSub}>
+                          📞 +91 {organization.phone.replace(/^91/, '')}
+                        </Text>
+                      ) : null}
+                      {isGstStore && storeGst && storeGst !== 'Not Registered' ? (
+                        <Text style={styles.billStoreGst}>
+                          STORE GSTIN: <Text style={{ fontWeight: '800' }}>{storeGst}</Text>
+                        </Text>
+                      ) : null}
+                    </View>
+
+                    <View style={styles.billTypeBadgeCol}>
+                      <View
+                        style={[
+                          styles.invoiceTypePill,
+                          customerGst
+                            ? styles.invoiceTypePillB2B
+                            : isGstStore
+                            ? styles.invoiceTypePillTax
+                            : styles.invoiceTypePillRetail,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.invoiceTypePillText,
+                            customerGst
+                              ? styles.invoiceTypePillTextB2B
+                              : isGstStore
+                              ? styles.invoiceTypePillTextTax
+                              : styles.invoiceTypePillTextRetail,
+                          ]}
+                        >
+                          {customerGst ? 'B2B TAX INVOICE' : isGstStore ? 'TAX INVOICE' : 'RETAIL BILL'}
+                        </Text>
+                      </View>
+                      <Text style={styles.billDateTimeText}>
+                        {receiptDateStr} • {receiptTimeStr}
+                      </Text>
+                      {cartName ? (
+                        <Text style={styles.billCartNameText}>{cartName}</Text>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  {/* Dashed Cut Line */}
+                  <View style={styles.dashedDivider} />
+
+                  {/* Customer / Billed To Section */}
+                  {customerGst ? (
+                    <View style={styles.b2bCustomerSection}>
+                      <View style={styles.b2bCustomerHeaderRow}>
+                        <Text style={styles.b2bSectionLabel}>BILLED TO (BUYER DETAILS)</Text>
+                        <View style={styles.verifiedBadge}>
+                          <CheckCircleIcon size={12} color="#059669" />
+                          <Text style={styles.verifiedBadgeText}>GST VERIFIED</Text>
+                        </View>
+                      </View>
+
+                      <Text style={styles.b2bTradeName}>
+                        {customerTradeName || 'GST Customer'}
+                      </Text>
+                      <Text style={styles.b2bGstin}>
+                        GSTIN: <Text style={styles.b2bGstinBold}>{customerGst}</Text>
+                      </Text>
+
+                      {(customerName || customerPhone) && (
+                        <Text style={styles.b2bContactText}>
+                          {customerName ? `👤 ${customerName}` : ''}
+                          {customerName && customerPhone ? '  •  ' : ''}
+                          {customerPhone ? `📞 +91 ${customerPhone.replace(/^91/, '')}` : ''}
+                        </Text>
+                      )}
+
+                      {customerAddress ? (
+                        <Text style={styles.b2bAddressText} numberOfLines={2}>
+                          📍 {customerAddress}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : customerName || customerPhone ? (
+                    <View style={styles.retailCustomerSection}>
+                      <Text style={styles.b2bSectionLabel}>CUSTOMER</Text>
+                      <Text style={styles.retailCustomerName}>
+                        👤 {customerName || 'Walk-in Customer'}
+                        {customerPhone ? `  •  📞 +91 ${customerPhone.replace(/^91/, '')}` : ''}
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={styles.retailCustomerSection}>
+                      <Text style={styles.retailCustomerNameMuted}>
+                        👤 Walk-in Retail Customer (Over-the-counter)
+                      </Text>
+                    </View>
+                  )}
+
+                  {/* Dashed Cut Line */}
+                  <View style={styles.dashedDivider} />
+
+                  {/* Itemized Table Header */}
+                  <View style={styles.itemTableHeaderRow}>
+                    <Text style={[styles.itemTableHeadCol, styles.colItem]}>ITEM</Text>
+                    <Text style={[styles.itemTableHeadCol, styles.colQty]}>QTY</Text>
+                    <Text style={[styles.itemTableHeadCol, styles.colRate]}>RATE</Text>
+                    {isGstStore && (
+                      <Text style={[styles.itemTableHeadCol, styles.colTax]}>GST</Text>
+                    )}
+                    <Text style={[styles.itemTableHeadCol, styles.colAmount]}>AMOUNT</Text>
+                  </View>
+
+                  {/* Itemized Table Rows */}
+                  {itemsList.length > 0 ? (
+                    itemsList.map(({ product, quantity }, idx) => {
+                      const itemTotal = product.sellingPrice * quantity;
+                      return (
+                        <View
+                          key={product.id || idx}
+                          style={[
+                            styles.itemTableRow,
+                            idx === itemsList.length - 1 && { borderBottomWidth: 0 },
+                          ]}
+                        >
+                          <View style={styles.colItem}>
+                            <Text style={styles.itemRowName} numberOfLines={2}>
+                              {product.name}
+                            </Text>
+                            {product.sku ? (
+                              <Text style={styles.itemRowSku}>SKU: {product.sku}</Text>
+                            ) : null}
+                          </View>
+
+                          <View style={styles.colQty}>
+                            <Text style={styles.itemRowQty}>
+                              {formatQuantityWithUnit(quantity, product.unit)}
+                            </Text>
+                          </View>
+
+                          <View style={styles.colRate}>
+                            <Text style={styles.itemRowRate}>
+                              ₹{product.sellingPrice.toFixed(0)}
+                            </Text>
+                          </View>
+
+                          {isGstStore && (
+                            <View style={styles.colTax}>
+                              <Text style={styles.itemRowTax}>
+                                {product.taxRate ? `${product.taxRate}%` : '0%'}
+                              </Text>
+                            </View>
+                          )}
+
+                          <View style={styles.colAmount}>
+                            <Text style={styles.itemRowAmount}>
+                              ₹{itemTotal.toFixed(2)}
+                            </Text>
+                          </View>
+                        </View>
+                      );
+                    })
+                  ) : (
+                    <View style={styles.itemTableRow}>
+                      <View style={styles.colItem}>
+                        <Text style={styles.itemRowName}>Standard Bill Order</Text>
+                      </View>
+                      <View style={styles.colQty}>
+                        <Text style={styles.itemRowQty}>1</Text>
+                      </View>
+                      <View style={styles.colRate}>
+                        <Text style={styles.itemRowRate}>₹{grandTotal.toFixed(0)}</Text>
+                      </View>
+                      {isGstStore && (
+                        <View style={styles.colTax}>
+                          <Text style={styles.itemRowTax}>-</Text>
+                        </View>
+                      )}
+                      <View style={styles.colAmount}>
+                        <Text style={styles.itemRowAmount}>₹{grandTotal.toFixed(2)}</Text>
+                      </View>
+                    </View>
+                  )}
+
+                  {/* Dashed Cut Line */}
+                  <View style={styles.dashedDivider} />
+
+                  {/* Calculation Breakdown */}
+                  <View style={styles.billTotalsSection}>
+                    <View style={styles.billTotalRow}>
+                      <Text style={styles.billTotalLabel}>
+                        Items Subtotal ({totalItemCount} {totalItemCount === 1 ? 'unit' : 'units'})
+                      </Text>
+                      <Text style={styles.billTotalValue}>
+                        ₹{computedSubtotal.toFixed(2)}
+                      </Text>
+                    </View>
+
+                    {effectiveDiscountVal > 0 && (
+                      <View style={styles.billTotalRow}>
+                        <Text style={[styles.billTotalLabel, { color: '#059669' }]}>
+                          Discount Applied {discountType === 'PERCENT' ? `(${discount}%)` : '(Flat)'}
+                        </Text>
+                        <Text style={[styles.billTotalValue, { color: '#059669', fontWeight: '700' }]}>
+                          -₹{effectiveDiscountVal.toFixed(2)}
+                        </Text>
+                      </View>
+                    )}
+
+                    {isGstStore && computedTax > 0 ? (
+                      isInterState ? (
+                        <View style={styles.billTotalRow}>
+                          <Text style={styles.billTotalLabel}>Integrated GST (IGST)</Text>
+                          <Text style={styles.billTotalValue}>
+                            ₹{igstAmount.toFixed(2)}
+                          </Text>
+                        </View>
+                      ) : (
+                        <>
+                          <View style={styles.billTotalRow}>
+                            <Text style={styles.billTotalLabel}>Central GST (CGST)</Text>
+                            <Text style={styles.billTotalValue}>
+                              ₹{cgstAmount.toFixed(2)}
+                            </Text>
+                          </View>
+                          <View style={styles.billTotalRow}>
+                            <Text style={styles.billTotalLabel}>State GST (SGST)</Text>
+                            <Text style={styles.billTotalValue}>
+                              ₹{sgstAmount.toFixed(2)}
+                            </Text>
+                          </View>
+                        </>
+                      )
+                    ) : null}
+
+                    {/* Net Grand Total Highlight Row */}
+                    <View style={styles.billGrandTotalRow}>
+                      <View>
+                        <Text style={styles.billGrandTotalLabel}>NET PAYABLE AMOUNT</Text>
+                        <Text style={styles.billGrandTotalSub}>Inclusive of all taxes & discounts</Text>
+                      </View>
+                      <Text style={styles.billGrandTotalValue}>
+                        ₹{grandTotal.toFixed(2)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* B2B Input Tax Credit Notice */}
+                  {customerGst ? (
+                    <View style={styles.itcNoticePill}>
+                      <CheckCircleIcon size={13} color="#1D4ED8" />
+                      <Text style={styles.itcNoticeText}>
+                        Input Tax Credit (ITC) Eligible • B2B GSTR-1 Ready
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
-              </View>
-            ) : null}
+              )}
+            </View>
 
             {/* Tender Mode Segmented Control */}
             <Text style={styles.sectionLabel}>PAYMENT METHOD</Text>
@@ -390,7 +751,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    maxHeight: '85%',
+    maxHeight: '92%',
     paddingBottom: 24,
     borderWidth: 1,
     borderColor: '#ECEFF2',
@@ -436,16 +797,16 @@ const styles = StyleSheet.create({
   scrollArea: {
     paddingHorizontal: 20,
     paddingVertical: 14,
-    maxHeight: 380,
+    flexShrink: 1,
   },
   amountCard: {
     backgroundColor: '#F8F9FA',
     borderRadius: 18,
-    padding: 16,
+    padding: 14,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#ECEFF2',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   amountLabel: {
     fontSize: 11,
@@ -455,12 +816,349 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   amountNumber: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '900',
     color: Colors.black,
     letterSpacing: -0.8,
     marginTop: 2,
   },
+  /* ================= Complete Bill Preview Styles ================= */
+  billReceiptCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 14,
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  billHeaderBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: '#F8FAFC',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  billHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  billHeaderTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: 0.5,
+  },
+  billItemCountBadge: {
+    backgroundColor: '#E2E8F0',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 8,
+  },
+  billItemCountText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  billHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  billToggleText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  billReceiptBody: {
+    padding: 12,
+  },
+  billStoreHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  billStoreName: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.2,
+  },
+  billStoreSub: {
+    fontSize: 10,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  billStoreGst: {
+    fontSize: 10,
+    color: '#334155',
+    marginTop: 2,
+  },
+  billTypeBadgeCol: {
+    alignItems: 'flex-end',
+  },
+  invoiceTypePill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 5,
+    borderWidth: 1,
+  },
+  invoiceTypePillB2B: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
+  },
+  invoiceTypePillTax: {
+    backgroundColor: '#F1F5F9',
+    borderColor: '#CBD5E1',
+  },
+  invoiceTypePillRetail: {
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+  },
+  invoiceTypePillText: {
+    fontSize: 8.5,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  invoiceTypePillTextB2B: {
+    color: '#1D4ED8',
+  },
+  invoiceTypePillTextTax: {
+    color: '#334155',
+  },
+  invoiceTypePillTextRetail: {
+    color: '#64748B',
+  },
+  billDateTimeText: {
+    fontSize: 9.5,
+    color: '#94A3B8',
+    marginTop: 3,
+  },
+  billCartNameText: {
+    fontSize: 9.5,
+    fontWeight: '600',
+    color: '#64748B',
+    marginTop: 1,
+  },
+  dashedDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    borderStyle: 'dashed',
+    marginVertical: 8,
+  },
+  b2bCustomerSection: {
+    backgroundColor: '#F8FAFC',
+    padding: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  b2bCustomerHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 2,
+  },
+  b2bSectionLabel: {
+    fontSize: 8.5,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.5,
+  },
+  verifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  verifiedBadgeText: {
+    fontSize: 8.5,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  b2bTradeName: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  b2bGstin: {
+    fontSize: 10.5,
+    color: '#334155',
+    marginTop: 1,
+  },
+  b2bGstinBold: {
+    fontWeight: '800',
+    color: '#1D4ED8',
+  },
+  b2bContactText: {
+    fontSize: 10,
+    color: '#475569',
+    marginTop: 2,
+  },
+  b2bAddressText: {
+    fontSize: 9.5,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  retailCustomerSection: {
+    paddingVertical: 2,
+  },
+  retailCustomerName: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#334155',
+    marginTop: 1,
+  },
+  retailCustomerNameMuted: {
+    fontSize: 10.5,
+    color: '#64748B',
+  },
+  itemTableHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 3,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    marginBottom: 3,
+  },
+  itemTableHeadCol: {
+    fontSize: 8.5,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.4,
+  },
+  colItem: {
+    flex: 1,
+    paddingRight: 6,
+  },
+  colQty: {
+    width: 44,
+    alignItems: 'center',
+  },
+  colRate: {
+    width: 58,
+    alignItems: 'flex-end',
+  },
+  colTax: {
+    width: 38,
+    alignItems: 'flex-end',
+  },
+  colAmount: {
+    width: 66,
+    alignItems: 'flex-end',
+  },
+  itemTableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 5,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F8FAFC',
+  },
+  itemRowName: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  itemRowSku: {
+    fontSize: 8.5,
+    color: '#94A3B8',
+    marginTop: 1,
+  },
+  itemRowQty: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#334155',
+    textAlign: 'center',
+  },
+  itemRowRate: {
+    fontSize: 10.5,
+    color: '#475569',
+    textAlign: 'right',
+  },
+  itemRowTax: {
+    fontSize: 9.5,
+    fontWeight: '600',
+    color: '#2563EB',
+    textAlign: 'right',
+  },
+  itemRowAmount: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#0F172A',
+    textAlign: 'right',
+  },
+  billTotalsSection: {
+    paddingTop: 2,
+  },
+  billTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 2.5,
+  },
+  billTotalLabel: {
+    fontSize: 10.5,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  billTotalValue: {
+    fontSize: 11.5,
+    color: '#0F172A',
+    fontWeight: '600',
+  },
+  billGrandTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 6,
+    marginTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  billGrandTotalLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: 0.3,
+  },
+  billGrandTotalSub: {
+    fontSize: 8.5,
+    color: '#94A3B8',
+    marginTop: 1,
+  },
+  billGrandTotalValue: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#0F172A',
+  },
+  itcNoticePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 5,
+    marginTop: 6,
+  },
+  itcNoticeText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#1D4ED8',
+  },
+  /* ================================================================ */
   sectionLabel: {
     fontSize: 11,
     fontWeight: '700',
