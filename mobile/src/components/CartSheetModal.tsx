@@ -656,8 +656,8 @@ export function CartSheetModal({
               </View>
             )}
 
-            {/* Customer GSTIN / B2B Section */}
-            {cart.length > 0 && (
+            {/* Customer GSTIN / B2B Section (only if organization supports GST) */}
+            {cart.length > 0 && isGstStore && (
               <View style={styles.gstCard}>
                 {!gstExpanded && !customerGst ? (
                   <TouchableOpacity
@@ -875,7 +875,7 @@ export function CartSheetModal({
           {/* Summary Breakdown Footer */}
           {cart.length > 0 && (
             <View style={styles.footerSummary}>
-              {customerGst ? (
+              {customerGst && isGstStore ? (
                 <View style={styles.summaryB2bBadge}>
                   <Text style={styles.summaryB2bBadgeText} numberOfLines={1}>
                     🏢 B2B Invoice · {nameInput ? `${nameInput} (${customerTradeName})` : customerTradeName || customerGst}

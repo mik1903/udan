@@ -2551,7 +2551,7 @@ export default function App() {
                 totalAmount={grandTotal}
                 parkedCount={parkedCarts.filter((c) => c.id !== activeCartId && c.items.length > 0).length}
                 onOpenCartSheet={() => setCartSheetVisible(true)}
-                onQuickCheckout={() => setCheckoutModalVisible(true)}
+                onQuickCheckout={() => setCartSheetVisible(true)}
                 onClearCart={clearCart}
                 isDarkMode={isDarkMode}
               />
@@ -3934,7 +3934,10 @@ export default function App() {
         }}
         onClearCart={clearCart}
         onClose={() => setCartSheetVisible(false)}
-        onProceedToCheckout={() => setCheckoutModalVisible(true)}
+        onProceedToCheckout={() => {
+          setCartSheetVisible(false);
+          setCheckoutModalVisible(true);
+        }}
         onParkCart={handleParkCurrentCart}
         isGstStore={isGstStore}
         customerGst={activeCartGst}
@@ -3956,7 +3959,7 @@ export default function App() {
         onRenameCart={handleRenameParkedCart}
         onQuickCheckoutParkedCart={(cartId) => {
           handleSwitchCart(cartId);
-          setCheckoutModalVisible(true);
+          setCartSheetVisible(true);
         }}
         onClose={() => setParkedCartsModalVisible(false)}
       />
@@ -5421,7 +5424,7 @@ export default function App() {
         onRemoveFromCart={removeFromCart}
         onOpenCheckout={() => {
           setContinuousScannerVisible(false);
-          setCheckoutModalVisible(true);
+          setCartSheetVisible(true);
         }}
         hapticsEnabled={hapticFeedbackEnabled}
         onAddCustomItem={handleQuickAddToCart}

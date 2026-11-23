@@ -79,38 +79,7 @@ export const PAN_CONSTITUTION_MAP: Record<string, string> = {
   G: 'Government Entity',
 };
 
-const DEMO_GST_DIRECTORY: Record<string, Partial<GstDetailsResult>> = {
-  '24CQJPJ9999N1ZN': {
-    tradeName: 'STUDIO AALEKH',
-    legalName: 'Jariwala Maitry Ashokkumar',
-    contactName: 'Jariwala Maitry Ashokkumar',
-    address: '72, Nilkanth Housing Complex, Udhana Magdalla Road, Bhatar, Surat, Gujarat - 395001',
-    city: 'Surat',
-    pincode: '395001',
-    taxpayerType: 'Regular',
-    status: 'ACTIVE',
-  },
-  '24ABGFK2932G1ZJ': {
-    tradeName: 'KAIV TECH',
-    legalName: 'KAIV TECH',
-    contactName: 'Kaiv Tech Partner',
-    address: 'FF, I/8, PRINCE ESTATE, Bhestan, Prince Industrial Estate, Surat, Gujarat - 395023',
-    city: 'Surat',
-    pincode: '395023',
-    taxpayerType: 'Regular',
-    status: 'ACTIVE',
-  },
-  '24CHLPJ6299J1ZP': {
-    tradeName: 'K J ENTERPRISE',
-    legalName: 'KUSH AMITKUMAR JARIWALA',
-    contactName: 'Kush Amitkumar Jariwala',
-    address: 'Prince Industrial Estate, J3/J4, Prince Industrial Estate, BHESAN ROAD, Surat',
-    city: 'Surat',
-    pincode: '395023',
-    taxpayerType: 'Regular',
-    status: 'ACTIVE',
-  },
-};
+const DEMO_GST_DIRECTORY: Record<string, Partial<GstDetailsResult>> = {};
 
 export const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i;
 
@@ -410,8 +379,10 @@ export const GstinService = {
       if (!Array.isArray(list)) return null;
       const found = list.find(
         (c: any) =>
-          (c.gstNumber && c.gstNumber.toUpperCase() === gstin) ||
-          (c.gstNumber && c.gstNumber.toUpperCase().includes(pan))
+          c.tradeName !== 'Gujarat Commercial Partner' &&
+          c.name !== 'Ramesh Patel' &&
+          ((c.gstNumber && c.gstNumber.toUpperCase() === gstin) ||
+           (c.gstNumber && c.gstNumber.toUpperCase().includes(pan)))
       );
       if (found) {
         const cleanPhone = found.phone
@@ -515,6 +486,7 @@ export const GstinService = {
     try {
       const raw = await AsyncStorage.getItem('@udan_customer_directory');
       const list: any[] = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(list)) return [];
 
       const map = new Map<
         string,
@@ -527,34 +499,26 @@ export const GstinService = {
         }
       >();
 
-      // 1. Seed with demo directory entries
-      Object.entries(DEMO_GST_DIRECTORY).forEach(([gst, data]) => {
-        const cleanPhone = data.mobile ? data.mobile.replace(/\D/g, '').replace(/^91/, '') : '';
-        map.set(gst.toUpperCase(), {
-          gstNumber: gst.toUpperCase(),
-          tradeName: data.tradeName,
-          name: data.contactName,
-          phone: cleanPhone,
-          address: data.address,
-        });
+      // Load user's saved customers from storage (ignoring any legacy fake mock names)
+      list.forEach((c) => {
+        if (
+          c &&
+          c.gstNumber &&
+          c.gstNumber.trim().length === 15 &&
+          c.tradeName !== 'Gujarat Commercial Partner' &&
+          c.name !== 'Ramesh Patel'
+        ) {
+          const cleanGst = c.gstNumber.toUpperCase();
+          const cleanPhone = c.phone ? c.phone.replace(/\D/g, '').replace(/^91/, '') : '';
+          map.set(cleanGst, {
+            gstNumber: cleanGst,
+            tradeName: c.tradeName || map.get(cleanGst)?.tradeName || '',
+            name: c.name || map.get(cleanGst)?.name || '',
+            phone: cleanPhone || map.get(cleanGst)?.phone || '',
+            address: c.address || map.get(cleanGst)?.address || '',
+          });
+        }
       });
-
-      // 2. Overlay user's saved customers from persistent storage (takes priority)
-      if (Array.isArray(list)) {
-        list.forEach((c) => {
-          if (c.gstNumber) {
-            const cleanGst = c.gstNumber.toUpperCase();
-            const cleanPhone = c.phone ? c.phone.replace(/\D/g, '').replace(/^91/, '') : '';
-            map.set(cleanGst, {
-              gstNumber: cleanGst,
-              tradeName: c.tradeName || map.get(cleanGst)?.tradeName || '',
-              name: c.name || map.get(cleanGst)?.name || '',
-              phone: cleanPhone || map.get(cleanGst)?.phone || '',
-              address: c.address || map.get(cleanGst)?.address || '',
-            });
-          }
-        });
-      }
 
       const all = Array.from(map.values());
       if (!query || !query.trim()) {
