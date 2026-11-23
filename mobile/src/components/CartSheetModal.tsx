@@ -550,8 +550,8 @@ export function CartSheetModal({
               </View>
             )}
 
-            {/* Customer GSTIN / B2B Section - Only available if store is GST-registered */}
-            {isGstStore && cart.length > 0 && (
+            {/* Customer GSTIN / B2B Section */}
+            {cart.length > 0 && (
               <View style={styles.gstCard}>
                 {!gstExpanded && !customerGst ? (
                   <TouchableOpacity
@@ -581,7 +581,7 @@ export function CartSheetModal({
                         style={styles.gstClearBtn}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
-                        <Text style={styles.gstClearBtnText}>Remove</Text>
+                        <Text style={styles.gstClearBtnText}>{customerGst ? 'Remove' : 'Cancel'}</Text>
                       </TouchableOpacity>
                     </View>
 
@@ -1227,8 +1227,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
+    gap: 8,
+    paddingVertical: 10,
+    backgroundColor: '#EFF6FF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
   },
   addGstPillBtnText: {
     fontSize: 12.5,

@@ -93,7 +93,7 @@ export function CheckoutModal({
             </View>
 
             {/* B2B Customer GST Banner if present */}
-            {isGstStore && customerGst ? (
+            {customerGst ? (
               <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: '#BFDBFE', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={{ fontSize: 10, fontWeight: '800', color: '#1D4ED8', letterSpacing: 0.5 }}>B2B TAX INVOICE</Text>
