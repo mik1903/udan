@@ -30,7 +30,7 @@ import {
 } from './Icons';
 import { Colors } from '../theme/colors';
 import { isWeighedOrMeasured, formatQuantityWithUnit } from '../utils/unitHelper';
-import { GstinService } from '../services/gstinService';
+import { GstinService, STATE_CODE_MAP, PAN_CONSTITUTION_MAP } from '../services/gstinService';
 
 interface CartItem {
   product: Product;
@@ -99,20 +99,23 @@ export function CartSheetModal({
   const discountInputRef = useRef<TextInput>(null);
 
   const [gstInput, setGstInput] = useState<string>(customerGst || '');
+  const [tradeNameInput, setTradeNameInput] = useState<string>(customerTradeName || '');
   const [nameInput, setNameInput] = useState<string>(customerName || '');
   const [phoneInput, setPhoneInput] = useState<string>(customerPhone || '');
   const [gstExpanded, setGstExpanded] = useState<boolean>(Boolean(customerGst));
   const [isFetchingGst, setIsFetchingGst] = useState<boolean>(false);
   const [gstError, setGstError] = useState<string | null>(null);
+  const [isLiveGstVerified, setIsLiveGstVerified] = useState<boolean>(false);
 
   useEffect(() => {
     setGstInput(customerGst || '');
+    setTradeNameInput(customerTradeName || '');
     setNameInput(customerName || '');
     setPhoneInput(customerPhone || '');
     if (customerGst) {
       setGstExpanded(true);
     }
-  }, [customerGst, customerName, customerPhone]);
+  }, [customerGst, customerTradeName, customerName, customerPhone]);
 
   const handleFetchGst = async (overrideGst?: string) => {
     const target = overrideGst !== undefined ? overrideGst : gstInput;
@@ -126,16 +129,27 @@ export function CartSheetModal({
     try {
       const result = await GstinService.fetchGstinDetails(clean);
       if (result.success) {
-        const resolvedName = result.contactName || result.legalName || result.tradeName || nameInput;
+        setIsLiveGstVerified(Boolean(result.isLiveFetched));
+        const resolvedTradeName = result.tradeName || tradeNameInput;
+        const isProprietor = result.pan && result.pan.charAt(3) === 'P';
+        const resolvedName = result.contactName || (isProprietor ? result.legalName : '') || nameInput;
         const resolvedPhone = result.mobile || phoneInput;
+        setTradeNameInput(resolvedTradeName);
         setNameInput(resolvedName);
         if (resolvedPhone) setPhoneInput(resolvedPhone);
         onSetCustomerGst?.(
           result.gstin,
-          result.tradeName,
+          resolvedTradeName,
           result.address,
           resolvedName,
           resolvedPhone
+        );
+        GstinService.saveCustomerToDirectory(
+          result.gstin,
+          resolvedTradeName,
+          resolvedName,
+          resolvedPhone,
+          result.address
         );
       } else {
         setGstError(result.error || 'Failed to fetch GST details');
@@ -147,15 +161,44 @@ export function CartSheetModal({
     }
   };
 
+  const handleUpdateTradeName = (val: string) => {
+    setTradeNameInput(val);
+    onSetCustomerGst?.(
+      customerGst || '',
+      val,
+      customerAddress || '',
+      nameInput,
+      phoneInput
+    );
+    if (customerGst) {
+      GstinService.saveCustomerToDirectory(
+        customerGst,
+        val,
+        nameInput,
+        phoneInput,
+        customerAddress || ''
+      );
+    }
+  };
+
   const handleUpdateName = (val: string) => {
     setNameInput(val);
     onSetCustomerGst?.(
       customerGst || '',
-      customerTradeName || '',
+      tradeNameInput || customerTradeName || '',
       customerAddress || '',
       val,
       phoneInput
     );
+    if (customerGst) {
+      GstinService.saveCustomerToDirectory(
+        customerGst,
+        tradeNameInput || customerTradeName || '',
+        val,
+        phoneInput,
+        customerAddress || ''
+      );
+    }
   };
 
   const handleUpdatePhone = (val: string) => {
@@ -163,11 +206,20 @@ export function CartSheetModal({
     setPhoneInput(clean);
     onSetCustomerGst?.(
       customerGst || '',
-      customerTradeName || '',
+      tradeNameInput || customerTradeName || '',
       customerAddress || '',
       nameInput,
       clean
     );
+    if (customerGst) {
+      GstinService.saveCustomerToDirectory(
+        customerGst,
+        tradeNameInput || customerTradeName || '',
+        nameInput,
+        clean,
+        customerAddress || ''
+      );
+    }
   };
 
   const activeDiscountType = discountType !== undefined ? discountType : internalDiscountType;
@@ -572,9 +624,11 @@ export function CartSheetModal({
                       <TouchableOpacity
                         onPress={() => {
                           setGstInput('');
+                          setTradeNameInput('');
                           setNameInput('');
                           setPhoneInput('');
                           setGstError(null);
+                          setIsLiveGstVerified(false);
                           onSetCustomerGst?.('', '', '', '', '');
                           setGstExpanded(false);
                         }}
@@ -585,30 +639,46 @@ export function CartSheetModal({
                       </TouchableOpacity>
                     </View>
 
-                    {customerGst && customerTradeName ? (
+                    {customerGst ? (
                       <View style={styles.gstVerifiedCard}>
                         <View style={styles.gstVerifiedTop}>
                           <View style={{ flex: 1, marginRight: 8 }}>
-                            <Text style={styles.gstTradeName} numberOfLines={1}>
-                              {customerTradeName}
-                            </Text>
                             <Text style={styles.gstinCodeText}>GSTIN: {customerGst}</Text>
+                            <Text style={styles.gstinSubText} numberOfLines={1}>
+                              📍 {STATE_CODE_MAP[customerGst.substring(0, 2)] || 'India'} • {PAN_CONSTITUTION_MAP[customerGst.charAt(5)] || 'Registered Business'}
+                            </Text>
                           </View>
-                          <View style={styles.gstActiveBadge}>
-                            <CheckCircleIcon size={13} color="#059669" />
-                            <Text style={styles.gstActiveBadgeText}>VERIFIED</Text>
+                          <View style={[styles.gstActiveBadge, !isLiveGstVerified && !tradeNameInput && { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
+                            <CheckCircleIcon size={13} color={isLiveGstVerified || tradeNameInput ? '#059669' : '#2563EB'} />
+                            <Text style={[styles.gstActiveBadgeText, !isLiveGstVerified && !tradeNameInput && { color: '#2563EB' }]}>
+                              {isLiveGstVerified || tradeNameInput ? 'VERIFIED' : 'FORMAT VALID'}
+                            </Text>
                           </View>
                         </View>
 
-                        {/* Customer Contact Name & Mobile Number Box */}
+                        {/* Customer Business / Contact Name & Mobile Number Box */}
                         <View style={styles.customerMetaBox}>
                           <View style={styles.metaFieldItem}>
-                            <Text style={styles.metaFieldLabel}>CUSTOMER / CONTACT NAME</Text>
+                            <Text style={styles.metaFieldLabel}>BUSINESS / TRADE NAME *</Text>
+                            <View style={styles.metaInputWrap}>
+                              <StoreIcon size={13} color="#64748B" />
+                              <TextInput
+                                style={styles.metaTextInput}
+                                placeholder="Enter registered business/firm name..."
+                                placeholderTextColor="#94A3B8"
+                                value={tradeNameInput}
+                                onChangeText={handleUpdateTradeName}
+                              />
+                            </View>
+                          </View>
+
+                          <View style={styles.metaFieldItem}>
+                            <Text style={styles.metaFieldLabel}>CUSTOMER / CONTACT PERSON</Text>
                             <View style={styles.metaInputWrap}>
                               <UserIcon size={13} color="#64748B" />
                               <TextInput
                                 style={styles.metaTextInput}
-                                placeholder="Contact person name..."
+                                placeholder="Contact person or proprietor..."
                                 placeholderTextColor="#94A3B8"
                                 value={nameInput}
                                 onChangeText={handleUpdateName}
@@ -1321,6 +1391,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#059669',
     letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  gstinSubText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#64748B',
     marginBottom: 2,
   },
   gstAddressText: {

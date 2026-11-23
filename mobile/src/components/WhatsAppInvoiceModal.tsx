@@ -264,11 +264,11 @@ export function WhatsAppInvoiceModal({
             {isGstStore && (
               <View style={{ marginTop: 12 }}>
                 <Text style={styles.inputLabel}>CUSTOMER GSTIN (FOR B2B TAX INVOICE)</Text>
-                {customerGst && customerTradeName ? (
+                {customerGst ? (
                   <View style={{ backgroundColor: '#F0FDF4', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#BBF7D0', marginBottom: 8 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <View style={{ flex: 1, marginRight: 6 }}>
-                        <Text style={{ fontSize: 13, fontWeight: '800', color: '#166534' }}>{customerTradeName}</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '800', color: '#166534' }}>{customerTradeName || 'B2B Customer'}</Text>
                         <Text style={{ fontSize: 11, fontWeight: '700', color: '#15803D', marginTop: 1 }}>GSTIN: {customerGst}</Text>
                         {customerAddress ? (
                           <Text style={{ fontSize: 10, color: '#4B5563', marginTop: 2 }}>📍 {customerAddress}</Text>
