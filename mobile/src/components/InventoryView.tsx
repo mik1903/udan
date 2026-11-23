@@ -25,6 +25,7 @@ import { Colors } from '../theme/colors';
 
 interface InventoryViewProps {
   products: Product[];
+  organization?: any;
   holdOrdersCount?: number;
   isAdmin?: boolean;
   refreshing?: boolean;
@@ -41,6 +42,7 @@ interface InventoryViewProps {
 
 export function InventoryView({
   products,
+  organization,
   holdOrdersCount = 0,
   isAdmin = true,
   refreshing = false,
@@ -55,6 +57,7 @@ export function InventoryView({
   isDarkMode = false,
 }: InventoryViewProps) {
   const [selectedCat, setSelectedCat] = useState('Overview');
+  const orgName = organization?.name?.trim() || 'UDAN';
   const listRef = React.useRef<FlatList>(null);
 
   React.useEffect(() => {
@@ -146,7 +149,9 @@ export function InventoryView({
             <View style={[styles.heroCard, isDarkMode && { backgroundColor: '#12141A', borderColor: '#2A2E39' }]}>
               <View style={styles.heroTopRow}>
                 <View style={styles.cardLogoPill}>
-                  <Text style={styles.cardLogoText}>UDAN</Text>
+                  <Text style={styles.cardLogoText} numberOfLines={1} ellipsizeMode="tail">
+                    {orgName}
+                  </Text>
                 </View>
 
                 <View style={styles.cardVirtualTag}>
@@ -460,6 +465,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.12)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.25)',
+    maxWidth: '68%',
   },
   cardLogoText: {
     color: '#FFFFFF',

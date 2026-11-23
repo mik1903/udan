@@ -2100,6 +2100,7 @@ export default function App() {
         {activeTab === 'HOME' && (
           <InventoryView
             products={products}
+            organization={organization}
             holdOrdersCount={holdOrdersCount}
             isAdmin={activeUserRole === 'OWNER'}
             refreshing={isRefreshing}
