@@ -98,6 +98,7 @@ import { ContinuousScannerModal } from './src/components/ContinuousScannerModal'
 import { BarcodeScannerOverlay } from './src/components/BarcodeScannerOverlay';
 import { DayEndClosingModal } from './src/components/DayEndClosingModal';
 import { isWeighedOrMeasured, formatQuantityWithUnit } from './src/utils/unitHelper';
+import { GST_SLABS, getGstSlabDisplay } from './src/utils/gstHelper';
 import { ThermalPrinterService } from './src/services/thermalPrinterService';
 import { SupabaseAuth, UserProfile, TeamMember } from './src/services/supabaseAuth';
 import { supabase } from './src/services/supabase';
@@ -235,6 +236,8 @@ export default function App() {
   const [newProdCustomCategory, setNewProdCustomCategory] = useState<string>('');
   const [newProdCatDropdownVisible, setNewProdCatDropdownVisible] = useState<boolean>(false);
   const [newProdScannerActive, setNewProdScannerActive] = useState<boolean>(false);
+  const [newProdGstDropdownVisible, setNewProdGstDropdownVisible] = useState<boolean>(false);
+  const [newProdIsCustomGst, setNewProdIsCustomGst] = useState<boolean>(false);
 
   const [restockModalVisible, setRestockModalVisible] = useState<boolean>(false);
   const [selectedProductToRestock, setSelectedProductToRestock] = useState<Product | null>(null);
@@ -254,6 +257,8 @@ export default function App() {
   const [editStockScannerActive, setEditStockScannerActive] = useState<boolean>(false);
   const [editStockUnit, setEditStockUnit] = useState<string>('PACK');
   const [editStockTaxRate, setEditStockTaxRate] = useState<string>('0');
+  const [editStockGstDropdownVisible, setEditStockGstDropdownVisible] = useState<boolean>(false);
+  const [editStockIsCustomGst, setEditStockIsCustomGst] = useState<boolean>(false);
   const [editStockIsNewCategory, setEditStockIsNewCategory] = useState<boolean>(false);
   const [editStockCustomCategory, setEditStockCustomCategory] = useState<string>('');
   const [editStockCatDropdownVisible, setEditStockCatDropdownVisible] = useState<boolean>(false);
@@ -1554,6 +1559,9 @@ export default function App() {
     setNewProdCustomCategory('');
     setNewProdCatDropdownVisible(false);
     setNewProdScannerActive(false);
+    setNewProdTax('0');
+    setNewProdGstDropdownVisible(false);
+    setNewProdIsCustomGst(false);
     setNewProductModalVisible(true);
   }
 
@@ -1747,7 +1755,11 @@ export default function App() {
     setEditStockCustomCategory('');
     setEditStockBarcode(product.barcode || '');
     setEditStockUnit(product.unit || 'PACK');
-    setEditStockTaxRate((product.taxRate ?? 0).toString());
+    const initialTax = (product.taxRate ?? 0).toString();
+    setEditStockTaxRate(initialTax);
+    const isCustomGst = !GST_SLABS.some((s) => s.rate === (product.taxRate ?? 0));
+    setEditStockIsCustomGst(isCustomGst);
+    setEditStockGstDropdownVisible(false);
     setEditStockQty(product.currentStock.toString());
     setEditStockLowThreshold(product.lowStockThreshold.toString());
     setEditStockSellingPrice(product.sellingPrice.toString());
@@ -4229,29 +4241,129 @@ export default function App() {
               </View>
 
               {isGstStore ? (
-                <View style={styles.rowTwo}>
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={styles.fieldLabel}>Opening Stock</Text>
-                    <TextInput
-                      style={styles.fieldInput}
-                      placeholder="20"
-                      placeholderTextColor={Colors.muted}
-                      value={newProdStock}
-                      onChangeText={setNewProdStock}
-                      keyboardType="numeric"
-                    />
+                <View>
+                  <View style={styles.rowTwo}>
+                    <View style={{ flex: 1, marginRight: 8 }}>
+                      <Text style={styles.fieldLabel}>Opening Stock</Text>
+                      <TextInput
+                        style={styles.fieldInput}
+                        placeholder="20"
+                        placeholderTextColor={Colors.muted}
+                        value={newProdStock}
+                        onChangeText={setNewProdStock}
+                        keyboardType="numeric"
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.fieldLabel}>GST Category / Slab *</Text>
+                      <TouchableOpacity
+                        style={[
+                          styles.formDropdownBtn,
+                          isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
+                          newProdGstDropdownVisible && { borderColor: isDarkMode ? '#FFFFFF' : '#000000', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+                        ]}
+                        onPress={() => setNewProdGstDropdownVisible(!newProdGstDropdownVisible)}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.formDropdownBtnText,
+                            isDarkMode && { color: '#FFFFFF' },
+                            (!newProdTax && newProdTax !== '0') && { color: isDarkMode ? '#94A3B8' : Colors.muted },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {getGstSlabDisplay(newProdTax)}
+                        </Text>
+                        <ChevronDownIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.muted} strokeWidth={2.2} />
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.fieldLabel}>GST Rate (%)</Text>
-                    <TextInput
-                      style={styles.fieldInput}
-                      placeholder="5"
-                      placeholderTextColor={Colors.muted}
-                      value={newProdTax}
-                      onChangeText={setNewProdTax}
-                      keyboardType="numeric"
-                    />
-                  </View>
+
+                  {newProdGstDropdownVisible && (
+                    <View
+                      style={[
+                        styles.inlineDropdownMenu,
+                        isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
+                      ]}
+                    >
+                      <ScrollView style={{ maxHeight: 220 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                        {GST_SLABS.map((slab) => {
+                          const isSelected = !newProdIsCustomGst && parseFloat(newProdTax) === slab.rate;
+                          return (
+                            <TouchableOpacity
+                              key={slab.rate.toString()}
+                              style={[
+                                styles.dropdownMenuItem,
+                                isSelected && styles.dropdownMenuItemActive,
+                                isDarkMode && isSelected && { backgroundColor: '#1E2433' },
+                              ]}
+                              onPress={() => {
+                                setNewProdTax(slab.rate.toString());
+                                setNewProdIsCustomGst(false);
+                                setNewProdGstDropdownVisible(false);
+                              }}
+                              activeOpacity={0.7}
+                            >
+                              <View style={{ flex: 1 }}>
+                                <Text
+                                  style={[
+                                    styles.dropdownMenuItemText,
+                                    isSelected && styles.dropdownMenuItemTextActive,
+                                    isDarkMode && { color: isSelected ? '#FFFFFF' : '#CBD5E1' },
+                                  ]}
+                                >
+                                  {slab.label}
+                                </Text>
+                                <Text style={{ fontSize: 10.5, color: isDarkMode ? '#64748B' : '#94A3B8', marginTop: 1 }}>
+                                  {slab.description}
+                                </Text>
+                              </View>
+                              {isSelected && <CheckCircleIcon size={18} color="#10B981" />}
+                            </TouchableOpacity>
+                          );
+                        })}
+
+                        <TouchableOpacity
+                          style={[
+                            styles.dropdownMenuItem,
+                            newProdIsCustomGst && styles.dropdownMenuItemActive,
+                            { borderTopWidth: 1, borderTopColor: isDarkMode ? '#262D3D' : '#F1F5F9', marginTop: 4 },
+                          ]}
+                          onPress={() => {
+                            setNewProdIsCustomGst(true);
+                            setNewProdGstDropdownVisible(false);
+                          }}
+                          activeOpacity={0.7}
+                        >
+                          <Text
+                            style={[
+                              styles.dropdownMenuItemText,
+                              { color: '#2563EB', fontWeight: '700' },
+                            ]}
+                          >
+                            + Custom GST Rate...
+                          </Text>
+                          {newProdIsCustomGst && <CheckCircleIcon size={18} color="#2563EB" />}
+                        </TouchableOpacity>
+                      </ScrollView>
+                    </View>
+                  )}
+
+                  {newProdIsCustomGst && (
+                    <View style={{ marginBottom: 12 }}>
+                      <Text style={[styles.fieldLabel, { color: '#2563EB' }]}>Enter Custom GST Rate (%) *</Text>
+                      <TextInput
+                        style={[styles.fieldInput, { borderColor: '#93C5FD', backgroundColor: isDarkMode ? '#1E293B' : '#EFF6FF' }]}
+                        placeholder="e.g. 7.5"
+                        placeholderTextColor={Colors.muted}
+                        value={newProdTax}
+                        onChangeText={setNewProdTax}
+                        keyboardType="numeric"
+                        autoFocus
+                      />
+                    </View>
+                  )}
                 </View>
               ) : (
                 <View style={{ marginBottom: 2 }}>
@@ -4682,18 +4794,116 @@ export default function App() {
                 </View>
                 {isGstStore ? (
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.fieldLabel}>GST Rate (%)</Text>
-                    <TextInput
-                      style={styles.fieldInput}
-                      value={editStockTaxRate}
-                      onChangeText={setEditStockTaxRate}
-                      placeholder="0"
-                      placeholderTextColor={Colors.muted}
-                      keyboardType="numeric"
-                    />
+                    <Text style={styles.fieldLabel}>GST Category / Slab *</Text>
+                    <TouchableOpacity
+                      style={[
+                        styles.formDropdownBtn,
+                        isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
+                        editStockGstDropdownVisible && { borderColor: isDarkMode ? '#FFFFFF' : '#000000', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+                      ]}
+                      onPress={() => setEditStockGstDropdownVisible(!editStockGstDropdownVisible)}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.formDropdownBtnText,
+                          isDarkMode && { color: '#FFFFFF' },
+                          (!editStockTaxRate && editStockTaxRate !== '0') && { color: isDarkMode ? '#94A3B8' : Colors.muted },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {getGstSlabDisplay(editStockTaxRate)}
+                      </Text>
+                      <ChevronDownIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.muted} strokeWidth={2.2} />
+                    </TouchableOpacity>
                   </View>
                 ) : null}
               </View>
+
+              {isGstStore && editStockGstDropdownVisible && (
+                <View
+                  style={[
+                    styles.inlineDropdownMenu,
+                    isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
+                  ]}
+                >
+                  <ScrollView style={{ maxHeight: 220 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                    {GST_SLABS.map((slab) => {
+                      const isSelected = !editStockIsCustomGst && parseFloat(editStockTaxRate) === slab.rate;
+                      return (
+                        <TouchableOpacity
+                          key={slab.rate.toString()}
+                          style={[
+                            styles.dropdownMenuItem,
+                            isSelected && styles.dropdownMenuItemActive,
+                            isDarkMode && isSelected && { backgroundColor: '#1E2433' },
+                          ]}
+                          onPress={() => {
+                            setEditStockTaxRate(slab.rate.toString());
+                            setEditStockIsCustomGst(false);
+                            setEditStockGstDropdownVisible(false);
+                          }}
+                          activeOpacity={0.7}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={[
+                                styles.dropdownMenuItemText,
+                                isSelected && styles.dropdownMenuItemTextActive,
+                                isDarkMode && { color: isSelected ? '#FFFFFF' : '#CBD5E1' },
+                              ]}
+                            >
+                              {slab.label}
+                            </Text>
+                            <Text style={{ fontSize: 10.5, color: isDarkMode ? '#64748B' : '#94A3B8', marginTop: 1 }}>
+                              {slab.description}
+                            </Text>
+                          </View>
+                          {isSelected && <CheckCircleIcon size={18} color="#10B981" />}
+                        </TouchableOpacity>
+                      );
+                    })}
+
+                    <TouchableOpacity
+                      style={[
+                        styles.dropdownMenuItem,
+                        editStockIsCustomGst && styles.dropdownMenuItemActive,
+                        { borderTopWidth: 1, borderTopColor: isDarkMode ? '#262D3D' : '#F1F5F9', marginTop: 4 },
+                      ]}
+                      onPress={() => {
+                        setEditStockIsCustomGst(true);
+                        setEditStockGstDropdownVisible(false);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.dropdownMenuItemText,
+                          { color: '#2563EB', fontWeight: '700' },
+                        ]}
+                      >
+                        + Custom GST Rate...
+                      </Text>
+                      {editStockIsCustomGst && <CheckCircleIcon size={18} color="#2563EB" />}
+                    </TouchableOpacity>
+                  </ScrollView>
+                </View>
+              )}
+
+              {isGstStore && editStockIsCustomGst && (
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={[styles.fieldLabel, { color: '#2563EB' }]}>Enter Custom GST Rate (%) *</Text>
+                  <TextInput
+                    style={[styles.fieldInput, { borderColor: '#93C5FD', backgroundColor: isDarkMode ? '#1E293B' : '#EFF6FF' }]}
+                    placeholder="e.g. 7.5"
+                    placeholderTextColor={Colors.muted}
+                    value={editStockTaxRate}
+                    onChangeText={setEditStockTaxRate}
+                    keyboardType="numeric"
+                    autoFocus
+                  />
+                </View>
+              )}
 
               <TouchableOpacity
                 style={styles.formSubmitBtn}
