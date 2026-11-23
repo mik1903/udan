@@ -79,6 +79,16 @@ export const PAN_CONSTITUTION_MAP: Record<string, string> = {
 };
 
 const DEMO_GST_DIRECTORY: Record<string, Partial<GstDetailsResult>> = {
+  '24CHLPJ6299J1ZP': {
+    tradeName: 'K J ENTERPRISE',
+    legalName: 'KUSH AMITKUMAR JARIWALA',
+    contactName: 'Kush Amitkumar Jariwala',
+    address: 'Prince Industrial Estate, J3/J4, Prince Industrial Estate, BHESAN ROAD, Surat',
+    city: 'Surat',
+    pincode: '395023',
+    taxpayerType: 'Regular',
+    status: 'ACTIVE',
+  },
   '24CQJPJ9999N1ZN': {
     tradeName: 'Gujarat Commercial Partner',
     legalName: 'GUJARAT COMMERCIAL PARTNER LLP',
@@ -256,11 +266,33 @@ export const GstinService = {
     // 2. Attempt online public GST lookup with short timeout
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
 
-      const response = await fetch(`https://sheet.gstincheck.co.in/check/${clean}`, {
+      // Step 2a: Request session token from live endpoint
+      let token = '';
+      try {
+        const tokenRes = await fetch('https://www.gstinapi.in/api/check/token', {
+          headers: { 'Accept': 'application/json' },
+          signal: controller.signal,
+        });
+        if (tokenRes.ok) {
+          const tJson = await tokenRes.json();
+          token = tJson.t || '';
+        }
+      } catch {}
+
+      // Step 2b: Query GSTIN details with acquired token
+      const headers: Record<string, string> = {
+        'Accept': 'application/json',
+      };
+      if (token) {
+        headers['x-web-token'] = token;
+        headers['Referer'] = 'https://www.gstinapi.in/gst-number-search';
+      }
+
+      const response = await fetch(`https://www.gstinapi.in/api/check/${clean}`, {
         method: 'GET',
-        headers: { 'Accept': 'application/json' },
+        headers,
         signal: controller.signal,
       });
 
@@ -268,32 +300,45 @@ export const GstinService = {
 
       if (response.ok) {
         const json = await response.json();
-        if (json && (json.tradeNam || json.lgnm || json.data?.tradeNam)) {
-          const d = json.data || json;
-          const tradeName = d.tradeNam || d.lgnm || `${state} Commercial Enterprise`;
-          const legalName = d.lgnm || tradeName;
-          const addrObj = d.pradr?.addr || {};
-          const addrParts = [
-            addrObj.bno,
-            addrObj.bnm,
-            addrObj.st,
-            addrObj.loc,
-            addrObj.dst,
-          ].filter(Boolean);
-          const address = addrParts.join(', ') || d.address || `${state}, India`;
-          const city = addrObj.dst || addrObj.city || state;
-          const pincode = addrObj.pncd || d.pincode || '';
-          const status = (d.sts || d.status || 'ACTIVE').toUpperCase().includes('ACT') ? 'ACTIVE' : 'INACTIVE';
-          const taxpayerType = d.dty || d.taxpayerType || 'Regular';
+        const d = json.data || json;
+        if (d && (d.trade_name || d.legal_name || d.tradeNam || d.lgnm)) {
+          const tradeName = d.trade_name || d.tradeNam || d.legal_name || d.lgnm || `${state} Commercial Enterprise`;
+          const legalName = d.legal_name || d.lgnm || tradeName;
+          const status = (d.status || d.sts || 'ACTIVE').toUpperCase().includes('ACT') ? 'ACTIVE' : 'INACTIVE';
+          const taxpayerType = (d.taxpayer_type || d.dty || 'Regular') as any;
+
+          const addrObj = d.address_details || d.pradr?.addr || {};
+          const city = d.city || addrObj.locality || addrObj.city || addrObj.dst || state;
+          const pincode = d.pincode || addrObj.pincode || addrObj.pncd || '';
+          
+          let address = d.address || '';
+          if (!address && Object.keys(addrObj).length > 0) {
+            const parts = [
+              addrObj.building_number || addrObj.bno,
+              addrObj.building_name || addrObj.bnm,
+              addrObj.floor,
+              addrObj.street || addrObj.st,
+              addrObj.locality || addrObj.loc,
+              addrObj.city || addrObj.dst,
+              addrObj.state,
+              pincode,
+            ].filter(Boolean);
+            address = parts.join(', ');
+          }
+          if (!address) address = `${city}, ${state}, India`;
 
           const saved = await this.findSavedCustomer(clean, pan);
+          const isProprietorship = pan.length >= 4 && pan.charAt(3) === 'P';
+          const contactName = saved?.name || (isProprietorship ? legalName : (d.authSignatory || tradeName));
+          const mobile = saved?.phone || d.mobile || d.phone || '';
+
           return {
             success: true,
             gstin: clean,
             tradeName,
             legalName,
-            contactName: saved?.name || d.authSignatory || d.lgnm || tradeName,
-            mobile: saved?.phone || d.mobile || d.phone || '',
+            contactName,
+            mobile,
             pan,
             stateCode,
             state,
@@ -307,7 +352,7 @@ export const GstinService = {
         }
       }
     } catch {
-      // Network failure, timeout, or blocked API - fall through to fallback
+      // Network failure, rate limit, or offline - fall through to fallback
     }
 
     // 3. Graceful fallback using parsed offline intelligence & directory
