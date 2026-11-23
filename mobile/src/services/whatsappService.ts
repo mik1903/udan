@@ -101,8 +101,8 @@ export const WhatsAppService = {
 
     const refText = order.paymentReference && !order.paymentReference.startsWith('SPLIT:') ? `UTR / Ref: ${order.paymentReference}\n` : '';
 
-    const customerSection = order.customerGst
-      ? `👤 *BILLED TO (B2B CUSTOMER):*\n${order.customerTradeName ? `🏢 *${order.customerTradeName.toUpperCase()}*\n` : ''}🏛 *GSTIN:* ${order.customerGst}\n${order.customerAddress ? `📍 ${order.customerAddress}\n` : ''}${divider}\n`
+    const customerSection = (order.customerGst || order.customerName || order.customerPhone)
+      ? `👤 *BILLED TO (CUSTOMER):*\n${order.customerTradeName ? `🏢 *${order.customerTradeName.toUpperCase()}*\n` : ''}${order.customerName ? `👤 Contact: ${order.customerName}\n` : ''}${order.customerPhone ? `📞 Mobile: +91 ${order.customerPhone.replace(/^91/, '')}\n` : ''}${order.customerGst ? `🏛 *GSTIN:* ${order.customerGst}\n` : ''}${order.customerAddress ? `📍 ${order.customerAddress}\n` : ''}${divider}\n`
       : '';
 
     return `🧾 *${order.customerGst ? 'B2B TAX INVOICE' : 'TAX INVOICE / RECEIPT'}*

@@ -67,6 +67,8 @@ export interface ParkedCart {
   id: string;
   name: string;
   customerNote?: string;
+  customerName?: string;
+  customerPhone?: string;
   customerGst?: string;
   customerTradeName?: string;
   customerAddress?: string;

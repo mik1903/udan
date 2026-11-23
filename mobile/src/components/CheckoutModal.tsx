@@ -35,6 +35,8 @@ interface CheckoutModalProps {
   onConfirmPayment: (putOnHold?: boolean) => void;
   onClose: () => void;
   isGstStore?: boolean;
+  customerName?: string;
+  customerPhone?: string;
   customerGst?: string;
   customerTradeName?: string;
 }
@@ -53,6 +55,8 @@ export function CheckoutModal({
   onConfirmPayment,
   onClose,
   isGstStore,
+  customerName,
+  customerPhone,
   customerGst,
   customerTradeName,
 }: CheckoutModalProps) {
@@ -91,10 +95,15 @@ export function CheckoutModal({
             {/* B2B Customer GST Banner if present */}
             {isGstStore && customerGst ? (
               <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: '#BFDBFE', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={{ fontSize: 10, fontWeight: '800', color: '#1D4ED8', letterSpacing: 0.5 }}>B2B TAX INVOICE</Text>
                   <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A', marginTop: 1 }}>{customerTradeName || 'GST Customer'}</Text>
                   <Text style={{ fontSize: 11, color: '#2563EB', fontWeight: '600' }}>GSTIN: {customerGst}</Text>
+                  {(customerName || customerPhone) && (
+                    <Text style={{ fontSize: 11, color: '#475569', fontWeight: '600', marginTop: 2 }}>
+                      {customerName ? `👤 ${customerName}` : ''}{customerName && customerPhone ? ' • ' : ''}{customerPhone ? `📞 +91 ${customerPhone.replace(/^91/, '')}` : ''}
+                    </Text>
+                  )}
                 </View>
                 <View style={{ backgroundColor: '#DBEAFE', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 }}>
                   <Text style={{ fontSize: 10, fontWeight: '700', color: '#1D4ED8' }}>B2B</Text>

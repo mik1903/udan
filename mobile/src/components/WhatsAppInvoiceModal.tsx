@@ -60,12 +60,21 @@ export function WhatsAppInvoiceModal({
 
   useEffect(() => {
     if (visible) {
-      setPhone(initialPhone);
+      const orderPhone = order?.customerPhone || initialPhone;
+      if (orderPhone) {
+        const clean = orderPhone.startsWith('91') && orderPhone.length === 12
+          ? orderPhone.slice(2)
+          : orderPhone;
+        setPhone(clean);
+      }
+      if (order?.customerName) {
+        setCustomerName(order.customerName);
+      }
       if (order?.customerGst) {
         setCustomerGst(order.customerGst);
         setCustomerTradeName(order.customerTradeName || '');
         setCustomerAddress(order.customerAddress || '');
-        if (order.customerTradeName && !customerName) {
+        if (!order?.customerName && order.customerTradeName) {
           setCustomerName(order.customerTradeName);
         }
       }
@@ -113,8 +122,13 @@ export function WhatsAppInvoiceModal({
         setCustomerGst(result.gstin);
         setCustomerTradeName(result.tradeName);
         setCustomerAddress(result.address || '');
-        if (!customerName) {
+        if (result.contactName && !customerName) {
+          setCustomerName(result.contactName);
+        } else if (!customerName) {
           setCustomerName(result.tradeName);
+        }
+        if (result.mobile && !phone) {
+          setPhone(result.mobile);
         }
       } else {
         setGstError(result.error || 'Failed to fetch GST details');
@@ -131,7 +145,11 @@ export function WhatsAppInvoiceModal({
     try {
       setIsSending(true);
 
-      // Attach GST details to order if present
+      // Attach customer & GST details to order if present
+      order.customerPhone = phone;
+      if (customerName) {
+        order.customerName = customerName;
+      }
       if (customerGst) {
         order.customerGst = customerGst;
         order.customerTradeName = customerTradeName;

@@ -85,11 +85,11 @@ export const ThermalPrinterService = {
 
     // Bill Info
     lines.push(this.padLine(`Bill: #${order.orderNumber}`, `${dateStr} ${timeStr}`, width));
-    if (order.customerGst) {
-      lines.push(this.padLine('GSTIN (BUYER):', order.customerGst, width));
-      if (order.customerTradeName) {
-        lines.push(this.padLine('BUYER:', order.customerTradeName.slice(0, width - 7), width));
-      }
+    if (order.customerGst || order.customerName) {
+      if (order.customerGst) lines.push(this.padLine('GSTIN (BUYER):', order.customerGst, width));
+      if (order.customerTradeName) lines.push(this.padLine('BUYER:', order.customerTradeName.slice(0, width - 7), width));
+      if (order.customerName) lines.push(this.padLine('CONTACT:', order.customerName.slice(0, width - 9), width));
+      if (order.customerPhone) lines.push(this.padLine('PHONE:', `+91 ${order.customerPhone.replace(/^91/, '')}`, width));
     }
     lines.push(this.divider('-', width));
 

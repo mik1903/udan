@@ -1066,10 +1066,14 @@ export const SupabaseData = {
       if (error || !data) return null;
 
       let resolvedName = data.name;
+      let resolvedGst = data.gst_number || undefined;
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user?.user_metadata?.orgName) {
           resolvedName = user.user_metadata.orgName;
+        }
+        if (user?.user_metadata?.gstNumber && user.user_metadata.gstNumber !== 'Not Registered') {
+          resolvedGst = user.user_metadata.gstNumber;
         }
       } catch {}
 
@@ -1078,7 +1082,7 @@ export const SupabaseData = {
         name: resolvedName,
         phone: data.phone || undefined,
         address: data.address || undefined,
-        gstNumber: data.gst_number || undefined,
+        gstNumber: resolvedGst,
         currency: data.currency || 'INR',
       };
     } catch {

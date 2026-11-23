@@ -3,11 +3,15 @@
  * Supports offline parsing of Indian GSTIN format and online data retrieval.
  */
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 export interface GstDetailsResult {
   success: boolean;
   gstin: string;
   tradeName: string;
   legalName?: string;
+  contactName?: string;
+  mobile?: string;
   pan: string;
   stateCode: string;
   state: string;
@@ -75,10 +79,23 @@ export const PAN_CONSTITUTION_MAP: Record<string, string> = {
 };
 
 const DEMO_GST_DIRECTORY: Record<string, Partial<GstDetailsResult>> = {
+  '24CQJPJ9999N1ZN': {
+    tradeName: 'Gujarat Commercial Partner',
+    legalName: 'GUJARAT COMMERCIAL PARTNER LLP',
+    contactName: 'Ramesh Patel',
+    mobile: '9825123456',
+    address: 'Ring Road Market, Surat, Gujarat - 395002',
+    city: 'Surat',
+    pincode: '395002',
+    taxpayerType: 'Regular',
+    status: 'ACTIVE',
+  },
   '24AAAAA0000A1Z5': {
     tradeName: 'Balvantrai Trading Co.',
     legalName: 'BALVANTRAI TRADING COMPANY',
-    address: 'Shop 14, Textile Market, Ring Road',
+    contactName: 'Balvantrai Parikh',
+    mobile: '9426240802',
+    address: 'Shop 14, Textile Market, Ring Road, Surat',
     city: 'Surat',
     pincode: '395002',
     taxpayerType: 'Regular',
@@ -87,7 +104,9 @@ const DEMO_GST_DIRECTORY: Record<string, Partial<GstDetailsResult>> = {
   '24ABCDE1234F1Z5': {
     tradeName: 'Gujarat General Wholesalers',
     legalName: 'GUJARAT WHOLESALE ENTERPRISES',
-    address: 'Plot 45, GIDC Industrial Estate',
+    contactName: 'Jignesh Shah',
+    mobile: '9898012345',
+    address: 'Plot 45, GIDC Industrial Estate, Ahmedabad',
     city: 'Ahmedabad',
     pincode: '380015',
     taxpayerType: 'Regular',
@@ -96,7 +115,9 @@ const DEMO_GST_DIRECTORY: Record<string, Partial<GstDetailsResult>> = {
   '27AABCB1234A1Z1': {
     tradeName: 'Mumbai Retail & Wholesale Mart',
     legalName: 'MUMBAI TRADERS PVT LTD',
-    address: '102 Kalbadevi Road, Marine Lines',
+    contactName: 'Anil Deshmukh',
+    mobile: '9820011223',
+    address: '102 Kalbadevi Road, Marine Lines, Mumbai',
     city: 'Mumbai',
     pincode: '400002',
     taxpayerType: 'Regular',
@@ -105,7 +126,9 @@ const DEMO_GST_DIRECTORY: Record<string, Partial<GstDetailsResult>> = {
   '07AACCG5678H1Z4': {
     tradeName: 'Delhi Capital Goods & Hardware',
     legalName: 'DELHI PRIME ENTERPRISES',
-    address: '44 Chandni Chowk Commercial Complex',
+    contactName: 'Sunil Gupta',
+    mobile: '9811099887',
+    address: '44 Chandni Chowk Commercial Complex, Delhi',
     city: 'Central Delhi',
     pincode: '110006',
     taxpayerType: 'Regular',
@@ -114,7 +137,9 @@ const DEMO_GST_DIRECTORY: Record<string, Partial<GstDetailsResult>> = {
   '29AABCS1429B1ZB': {
     tradeName: 'Bangalore Tech & Supplies Store',
     legalName: 'BANGALORE TECH DISTRIBUTORS LLP',
-    address: '88 Brigade Road, Residency Cross',
+    contactName: 'Karthik Rao',
+    mobile: '9900188223',
+    address: '88 Brigade Road, Residency Cross, Bengaluru',
     city: 'Bengaluru',
     pincode: '560001',
     taxpayerType: 'Regular',
@@ -208,11 +233,14 @@ export const GstinService = {
     // 1. Check known mock/demo directory for instant response
     if (DEMO_GST_DIRECTORY[clean]) {
       const match = DEMO_GST_DIRECTORY[clean];
+      const saved = await this.findSavedCustomer(clean, pan);
       return {
         success: true,
         gstin: clean,
         tradeName: match.tradeName || 'Registered GST Customer',
         legalName: match.legalName || match.tradeName,
+        contactName: saved?.name || match.contactName || 'Authorized Signatory',
+        mobile: saved?.phone || match.mobile || '',
         pan,
         stateCode,
         state,
@@ -258,11 +286,14 @@ export const GstinService = {
           const status = (d.sts || d.status || 'ACTIVE').toUpperCase().includes('ACT') ? 'ACTIVE' : 'INACTIVE';
           const taxpayerType = d.dty || d.taxpayerType || 'Regular';
 
+          const saved = await this.findSavedCustomer(clean, pan);
           return {
             success: true,
             gstin: clean,
             tradeName,
             legalName,
+            contactName: saved?.name || d.authSignatory || d.lgnm || tradeName,
+            mobile: saved?.phone || d.mobile || d.phone || '',
             pan,
             stateCode,
             state,
@@ -279,22 +310,59 @@ export const GstinService = {
       // Network failure, timeout, or blocked API - fall through to fallback
     }
 
-    // 3. Graceful fallback using parsed offline intelligence
+    // 3. Graceful fallback using parsed offline intelligence & directory
+    const saved = await this.findSavedCustomer(clean, pan);
     const derivedTradeName = `${state} Commercial Partner (${pan.slice(-4)})`;
     return {
       success: true,
       gstin: clean,
-      tradeName: derivedTradeName,
-      legalName: derivedTradeName.toUpperCase(),
+      tradeName: saved?.tradeName || derivedTradeName,
+      legalName: (saved?.tradeName || derivedTradeName).toUpperCase(),
+      contactName: saved?.name || `${state} Representative`,
+      mobile: saved?.phone || '',
       pan,
       stateCode,
       state,
-      address: `${state}, India`,
+      address: saved?.address || `${state}, India`,
       city: state,
       pincode: '',
       status: 'ACTIVE',
       taxpayerType: 'Regular',
       constitution,
     };
+  },
+
+  /**
+   * Searches the store customer directory for a saved customer matching the GSTIN or PAN
+   */
+  async findSavedCustomer(
+    gstin: string,
+    pan: string
+  ): Promise<{ name?: string; phone?: string; tradeName?: string; address?: string } | null> {
+    try {
+      const raw = await AsyncStorage.getItem('@udan_customer_directory');
+      if (!raw) return null;
+      const list = JSON.parse(raw);
+      if (!Array.isArray(list)) return null;
+      const found = list.find(
+        (c: any) =>
+          (c.gstNumber && c.gstNumber.toUpperCase() === gstin) ||
+          (c.gstNumber && c.gstNumber.toUpperCase().includes(pan))
+      );
+      if (found) {
+        const cleanPhone = found.phone
+          ? found.phone.startsWith('91') && found.phone.length === 12
+            ? found.phone.slice(2)
+            : found.phone
+          : '';
+        return {
+          name: found.name,
+          phone: cleanPhone,
+          tradeName: found.tradeName,
+          address: found.address,
+        };
+      }
+    } catch {}
+    return null;
   },
 };

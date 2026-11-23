@@ -26,6 +26,7 @@ import {
   PauseIcon,
   StoreIcon,
   CheckCircleIcon,
+  UserIcon,
 } from './Icons';
 import { Colors } from '../theme/colors';
 import { isWeighedOrMeasured, formatQuantityWithUnit } from '../utils/unitHelper';
@@ -53,10 +54,18 @@ interface CartSheetModalProps {
   onProceedToCheckout: () => void;
   onParkCart?: () => void;
   isGstStore?: boolean;
+  customerName?: string;
+  customerPhone?: string;
   customerGst?: string;
   customerTradeName?: string;
   customerAddress?: string;
-  onSetCustomerGst?: (gst: string, tradeName?: string, address?: string) => void;
+  onSetCustomerGst?: (
+    gst: string,
+    tradeName?: string,
+    address?: string,
+    customerName?: string,
+    customerPhone?: string
+  ) => void;
 }
 
 export function CartSheetModal({
@@ -76,6 +85,8 @@ export function CartSheetModal({
   onProceedToCheckout,
   onParkCart,
   isGstStore,
+  customerName,
+  customerPhone,
   customerGst,
   customerTradeName,
   customerAddress,
@@ -88,16 +99,20 @@ export function CartSheetModal({
   const discountInputRef = useRef<TextInput>(null);
 
   const [gstInput, setGstInput] = useState<string>(customerGst || '');
+  const [nameInput, setNameInput] = useState<string>(customerName || '');
+  const [phoneInput, setPhoneInput] = useState<string>(customerPhone || '');
   const [gstExpanded, setGstExpanded] = useState<boolean>(Boolean(customerGst));
   const [isFetchingGst, setIsFetchingGst] = useState<boolean>(false);
   const [gstError, setGstError] = useState<string | null>(null);
 
   useEffect(() => {
     setGstInput(customerGst || '');
+    setNameInput(customerName || '');
+    setPhoneInput(customerPhone || '');
     if (customerGst) {
       setGstExpanded(true);
     }
-  }, [customerGst]);
+  }, [customerGst, customerName, customerPhone]);
 
   const handleFetchGst = async (overrideGst?: string) => {
     const target = overrideGst !== undefined ? overrideGst : gstInput;
@@ -111,7 +126,17 @@ export function CartSheetModal({
     try {
       const result = await GstinService.fetchGstinDetails(clean);
       if (result.success) {
-        onSetCustomerGst?.(result.gstin, result.tradeName, result.address);
+        const resolvedName = result.contactName || result.legalName || result.tradeName || nameInput;
+        const resolvedPhone = result.mobile || phoneInput;
+        setNameInput(resolvedName);
+        if (resolvedPhone) setPhoneInput(resolvedPhone);
+        onSetCustomerGst?.(
+          result.gstin,
+          result.tradeName,
+          result.address,
+          resolvedName,
+          resolvedPhone
+        );
       } else {
         setGstError(result.error || 'Failed to fetch GST details');
       }
@@ -120,6 +145,29 @@ export function CartSheetModal({
     } finally {
       setIsFetchingGst(false);
     }
+  };
+
+  const handleUpdateName = (val: string) => {
+    setNameInput(val);
+    onSetCustomerGst?.(
+      customerGst || '',
+      customerTradeName || '',
+      customerAddress || '',
+      val,
+      phoneInput
+    );
+  };
+
+  const handleUpdatePhone = (val: string) => {
+    const clean = val.replace(/\D/g, '').slice(0, 10);
+    setPhoneInput(clean);
+    onSetCustomerGst?.(
+      customerGst || '',
+      customerTradeName || '',
+      customerAddress || '',
+      nameInput,
+      clean
+    );
   };
 
   const activeDiscountType = discountType !== undefined ? discountType : internalDiscountType;
@@ -524,8 +572,10 @@ export function CartSheetModal({
                       <TouchableOpacity
                         onPress={() => {
                           setGstInput('');
+                          setNameInput('');
+                          setPhoneInput('');
                           setGstError(null);
-                          onSetCustomerGst?.('', '', '');
+                          onSetCustomerGst?.('', '', '', '', '');
                           setGstExpanded(false);
                         }}
                         style={styles.gstClearBtn}
@@ -543,17 +593,51 @@ export function CartSheetModal({
                               {customerTradeName}
                             </Text>
                             <Text style={styles.gstinCodeText}>GSTIN: {customerGst}</Text>
-                            {customerAddress ? (
-                              <Text style={styles.gstAddressText} numberOfLines={2}>
-                                📍 {customerAddress}
-                              </Text>
-                            ) : null}
                           </View>
                           <View style={styles.gstActiveBadge}>
                             <CheckCircleIcon size={13} color="#059669" />
                             <Text style={styles.gstActiveBadgeText}>VERIFIED</Text>
                           </View>
                         </View>
+
+                        {/* Customer Contact Name & Mobile Number Box */}
+                        <View style={styles.customerMetaBox}>
+                          <View style={styles.metaFieldItem}>
+                            <Text style={styles.metaFieldLabel}>CUSTOMER / CONTACT NAME</Text>
+                            <View style={styles.metaInputWrap}>
+                              <UserIcon size={13} color="#64748B" />
+                              <TextInput
+                                style={styles.metaTextInput}
+                                placeholder="Contact person name..."
+                                placeholderTextColor="#94A3B8"
+                                value={nameInput}
+                                onChangeText={handleUpdateName}
+                              />
+                            </View>
+                          </View>
+
+                          <View style={styles.metaFieldItem}>
+                            <Text style={styles.metaFieldLabel}>MOBILE NUMBER (FOR DIGITAL BILLING)</Text>
+                            <View style={styles.metaInputWrap}>
+                              <Text style={styles.metaPhoneFlag}>🇮🇳 +91</Text>
+                              <TextInput
+                                style={styles.metaTextInput}
+                                placeholder="10-digit mobile number"
+                                placeholderTextColor="#94A3B8"
+                                value={phoneInput}
+                                onChangeText={handleUpdatePhone}
+                                keyboardType="phone-pad"
+                                maxLength={10}
+                              />
+                            </View>
+                          </View>
+                        </View>
+
+                        {customerAddress ? (
+                          <Text style={styles.gstAddressText} numberOfLines={2}>
+                            📍 {customerAddress}
+                          </Text>
+                        ) : null}
                       </View>
                     ) : (
                       <View style={styles.gstInputRow}>
@@ -604,7 +688,8 @@ export function CartSheetModal({
               {customerGst ? (
                 <View style={styles.summaryB2bBadge}>
                   <Text style={styles.summaryB2bBadgeText} numberOfLines={1}>
-                    🏢 B2B Invoice · {customerTradeName || customerGst}
+                    🏢 B2B Invoice · {nameInput ? `${nameInput} (${customerTradeName})` : customerTradeName || customerGst}
+                    {phoneInput ? ` • 📞 +91 ${phoneInput}` : ''}
                   </Text>
                 </View>
               ) : null}
@@ -797,13 +882,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 16,
-    maxHeight: 320,
+    maxHeight: 440,
   },
   itemsScrollKeyboard: {
-    maxHeight: 220,
+    maxHeight: 260,
   },
   itemsScrollContent: {
-    paddingBottom: 10,
+    paddingBottom: 16,
   },
   itemsScrollContentKeyboard: {
     paddingBottom: 28,
@@ -1238,6 +1323,48 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     color: '#64748B',
     lineHeight: 14,
+  },
+  customerMetaBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 8,
+    padding: 8,
+    marginTop: 8,
+    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 6,
+  },
+  metaFieldItem: {
+    gap: 3,
+  },
+  metaFieldLabel: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.4,
+  },
+  metaInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    height: 32,
+    gap: 6,
+  },
+  metaPhoneFlag: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  metaTextInput: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#0F172A',
+    padding: 0,
   },
   gstActiveBadge: {
     flexDirection: 'row',

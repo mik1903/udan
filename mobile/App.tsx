@@ -187,6 +187,8 @@ export default function App() {
   const [activeCartGst, setActiveCartGst] = useState<string>('');
   const [activeCartTradeName, setActiveCartTradeName] = useState<string>('');
   const [activeCartAddress, setActiveCartAddress] = useState<string>('');
+  const [activeCartCustomerName, setActiveCartCustomerName] = useState<string>('');
+  const [activeCartCustomerPhone, setActiveCartCustomerPhone] = useState<string>('');
   const [parkedCartsModalVisible, setParkedCartsModalVisible] = useState<boolean>(false);
 
   // Sheets & Modals
@@ -378,6 +380,8 @@ export default function App() {
               setActiveCartGst(active.customerGst || '');
               setActiveCartTradeName(active.customerTradeName || '');
               setActiveCartAddress(active.customerAddress || '');
+              setActiveCartCustomerName(active.customerName || '');
+              setActiveCartCustomerPhone(active.customerPhone || '');
             }
           }
         }
@@ -1054,16 +1058,34 @@ export default function App() {
     setActiveCartGst('');
     setActiveCartTradeName('');
     setActiveCartAddress('');
+    setActiveCartCustomerName('');
+    setActiveCartCustomerPhone('');
   }
 
-  function handleSetCustomerGst(gst: string, tradeName?: string, address?: string) {
+  function handleSetCustomerGst(
+    gst: string,
+    tradeName?: string,
+    address?: string,
+    customerName?: string,
+    customerPhone?: string
+  ) {
     setActiveCartGst(gst);
     setActiveCartTradeName(tradeName || '');
     setActiveCartAddress(address || '');
+    setActiveCartCustomerName(customerName || '');
+    setActiveCartCustomerPhone(customerPhone || '');
     setParkedCarts((prev) =>
       prev.map((c) =>
         c.id === activeCartId
-          ? { ...c, customerGst: gst, customerTradeName: tradeName, customerAddress: address, updatedAt: new Date().toISOString() }
+          ? {
+              ...c,
+              customerGst: gst,
+              customerTradeName: tradeName,
+              customerAddress: address,
+              customerName: customerName,
+              customerPhone: customerPhone,
+              updatedAt: new Date().toISOString(),
+            }
           : c
       )
     );
@@ -1083,6 +1105,8 @@ export default function App() {
     setActiveCartGst(target.customerGst || '');
     setActiveCartTradeName(target.customerTradeName || '');
     setActiveCartAddress(target.customerAddress || '');
+    setActiveCartCustomerName(target.customerName || '');
+    setActiveCartCustomerPhone(target.customerPhone || '');
   }
 
   function handleCreateNewCart() {
@@ -1106,6 +1130,8 @@ export default function App() {
     setActiveCartGst('');
     setActiveCartTradeName('');
     setActiveCartAddress('');
+    setActiveCartCustomerName('');
+    setActiveCartCustomerPhone('');
   }
 
   function handleParkCurrentCart() {
@@ -1146,6 +1172,8 @@ export default function App() {
       setActiveCartGst('');
       setActiveCartTradeName('');
       setActiveCartAddress('');
+      setActiveCartCustomerName('');
+      setActiveCartCustomerPhone('');
     }
   }
 
@@ -1167,6 +1195,8 @@ export default function App() {
       setActiveCartGst(nextActive.customerGst || '');
       setActiveCartTradeName(nextActive.customerTradeName || '');
       setActiveCartAddress(nextActive.customerAddress || '');
+      setActiveCartCustomerName(nextActive.customerName || '');
+      setActiveCartCustomerPhone(nextActive.customerPhone || '');
     }
   }
 
@@ -1193,6 +1223,8 @@ export default function App() {
       setActiveCartGst(nextCart.customerGst || '');
       setActiveCartTradeName(nextCart.customerTradeName || '');
       setActiveCartAddress(nextCart.customerAddress || '');
+      setActiveCartCustomerName(nextCart.customerName || '');
+      setActiveCartCustomerPhone(nextCart.customerPhone || '');
       showToast({
         id: Date.now().toString(),
         type: 'INFO',
@@ -1369,10 +1401,12 @@ export default function App() {
         user?.id
       );
 
-      if (activeCartGst) {
+      if (activeCartGst || activeCartCustomerName || activeCartCustomerPhone) {
         created.customerGst = activeCartGst;
         created.customerTradeName = activeCartTradeName;
         created.customerAddress = activeCartAddress;
+        created.customerName = activeCartCustomerName;
+        created.customerPhone = activeCartCustomerPhone;
       }
 
       if (paymentMode === 'CASH') {
@@ -3895,6 +3929,8 @@ export default function App() {
         customerGst={activeCartGst}
         customerTradeName={activeCartTradeName}
         customerAddress={activeCartAddress}
+        customerName={activeCartCustomerName}
+        customerPhone={activeCartCustomerPhone}
         onSetCustomerGst={handleSetCustomerGst}
       />
 
@@ -3945,6 +3981,8 @@ export default function App() {
         isGstStore={isGstStore}
         customerGst={activeCartGst}
         customerTradeName={activeCartTradeName}
+        customerName={activeCartCustomerName}
+        customerPhone={activeCartCustomerPhone}
       />
 
       {/* ===================== DYNAMIC UPI QR SHEET (FINTECH RECEIPT STYLE) ===================== */}

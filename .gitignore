@@ -13,6 +13,8 @@ Pods/
 ios/Pods/
 build/
 ios/build/
+ios/assets/
+mobile/ios/assets/
 DerivedData/
 *.pbxuser
 !default.pbxuser
