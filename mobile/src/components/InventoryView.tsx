@@ -22,6 +22,7 @@ import {
   RefreshIcon,
 } from './Icons';
 import { Colors } from '../theme/colors';
+import { formatQuantityWithUnit } from '../utils/unitHelper';
 
 interface InventoryViewProps {
   products: Product[];
@@ -272,7 +273,7 @@ export function InventoryView({
                       ),
                     ]}
                   >
-                    {isOut ? 'Out' : `${item.currentStock} left`}
+                    {isOut ? 'Out' : `${formatQuantityWithUnit(item.currentStock, item.unit)} left`}
                   </Text>
                 </View>
               </View>
@@ -294,7 +295,10 @@ export function InventoryView({
 
               <View style={styles.prodFooter}>
                 <View style={styles.priceCol}>
-                  <Text style={[styles.priceMainText, isDarkMode && { color: '#FFFFFF' }]}>₹{item.sellingPrice.toFixed(0)}</Text>
+                  <Text style={[styles.priceMainText, isDarkMode && { color: '#FFFFFF' }]}>
+                    ₹{item.sellingPrice.toFixed(0)}
+                    {item.unit ? <Text style={{ fontSize: 11, fontWeight: '500', color: isDarkMode ? '#94A3B8' : '#64748B' }}> / {item.unit.toLowerCase()}</Text> : null}
+                  </Text>
                   <Text style={[styles.costSubText, isDarkMode && { color: '#94A3B8' }]}>Cost ₹{item.costPrice.toFixed(0)}</Text>
                 </View>
 

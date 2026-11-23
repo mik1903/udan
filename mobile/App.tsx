@@ -96,6 +96,7 @@ import { CustomerDirectoryModal } from './src/components/CustomerDirectoryModal'
 import { ThermalReceiptModal } from './src/components/ThermalReceiptModal';
 import { ContinuousScannerModal } from './src/components/ContinuousScannerModal';
 import { DayEndClosingModal } from './src/components/DayEndClosingModal';
+import { isWeighedOrMeasured, formatQuantityWithUnit } from './src/utils/unitHelper';
 import { ThermalPrinterService } from './src/services/thermalPrinterService';
 import { SupabaseAuth, UserProfile, TeamMember } from './src/services/supabaseAuth';
 import { supabase } from './src/services/supabase';
@@ -955,6 +956,12 @@ export default function App() {
       return;
     }
 
+    if (isWeighedOrMeasured(product.unit)) {
+      const existing = cart.find((item) => item.product.id === product.id);
+      setManualQtyProduct({ product, quantity: existing ? existing.quantity : 0 });
+      return;
+    }
+
     setCart((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       if (existing) {
@@ -1282,7 +1289,7 @@ export default function App() {
       ? (subtotal * discountNum) / 100
       : discountNum;
   const grandTotal = Math.max(0, subtotal + taxAmount - discountVal);
-  const totalItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const totalItemCount = cart.reduce((sum, item) => sum + (isWeighedOrMeasured(item.product.unit) ? 1 : item.quantity), 0);
 
   // Order & Payment Handlers
   async function handleConfirmOrder(putOnHold = false) {
@@ -2384,6 +2391,10 @@ export default function App() {
                             onAddToCart={addToCart}
                             onRemoveFromCart={removeFromCart}
                             onUpdateQuantity={updateCartQuantity}
+                            onOpenManualQuantity={(prod) => {
+                              const existing = cart.find((c) => c.product.id === prod.id);
+                              setManualQtyProduct({ product: prod, quantity: existing ? existing.quantity : 0 });
+                            }}
                             isDarkMode={isDarkMode}
                             viewMode={catalogLayout}
                           />
@@ -3793,6 +3804,11 @@ export default function App() {
         onAddToCart={addToCart}
         onRemoveFromCart={removeFromCart}
         onUpdateQuantity={updateCartQuantity}
+        onOpenManualQuantity={(prod) => {
+          setCartSheetVisible(false);
+          const existing = cart.find((c) => c.product.id === prod.id);
+          setManualQtyProduct({ product: prod, quantity: existing ? existing.quantity : 0 });
+        }}
         onClearCart={clearCart}
         onClose={() => setCartSheetVisible(false)}
         onProceedToCheckout={() => setCheckoutModalVisible(true)}
@@ -3819,8 +3835,9 @@ export default function App() {
       <ManualQuantityModal
         visible={manualQtyProduct !== null}
         product={manualQtyProduct?.product || null}
-        initialQuantity={manualQtyProduct?.quantity || 1}
+        initialQuantity={manualQtyProduct?.quantity || 0}
         isModal={true}
+        isDarkMode={isDarkMode}
         onClose={() => setManualQtyProduct(null)}
         onConfirm={(prod, qty) => {
           updateCartQuantity(prod, qty);

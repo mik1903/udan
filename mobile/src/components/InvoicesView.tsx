@@ -27,6 +27,7 @@ import {
   ChevronRightIcon,
 } from './Icons';
 import { Colors } from '../theme/colors';
+import { formatQuantityWithUnit } from '../utils/unitHelper';
 
 interface InvoicesViewProps {
   orders: Order[];
@@ -151,7 +152,7 @@ export function InvoicesView({
   const renderInvoiceCard = ({ item }: { item: Order }) => {
     const isPaid = item.paymentStatus === 'PAID';
     const isPending = item.paymentStatus === 'PENDING' || item.paymentStatus === 'HOLD';
-    const itemCount = item.items?.reduce((s, it) => s + (it.quantity || 1), 0) || 0;
+    const itemCount = item.items?.length || 0;
 
     return (
       <TouchableOpacity
@@ -231,7 +232,7 @@ export function InvoicesView({
         {item.items && item.items.length > 0 ? (
           <View style={[styles.itemsSummaryRow, isDarkMode && { backgroundColor: '#20232B' }]}>
             <Text style={[styles.itemsSummaryText, isDarkMode && { color: '#94A3B8' }]} numberOfLines={1}>
-              {item.items.map((it) => `${it.quantity}× ${it.productName}`).join('  ·  ')}
+              {item.items.map((it) => `${it.quantity < 1 ? formatQuantityWithUnit(it.quantity, 'KG') : `${it.quantity}×`} ${it.productName}`).join('  ·  ')}
             </Text>
             <View style={[styles.itemCountBadge, isDarkMode && { backgroundColor: '#2E3544' }]}>
               <Text style={[styles.itemCountBadgeText, isDarkMode && { color: '#FFFFFF' }]}>
@@ -571,7 +572,9 @@ export function InvoicesView({
                         <Text style={[styles.tableItemName, isDarkMode && { color: '#FFFFFF' }]}>{it.productName}</Text>
                         <Text style={[styles.tableItemUnit, isDarkMode && { color: '#94A3B8' }]}>₹{it.unitPrice.toFixed(0)} per unit</Text>
                       </View>
-                      <Text style={[styles.tableQty, isDarkMode && { color: '#94A3B8' }]}>×{it.quantity}</Text>
+                      <Text style={[styles.tableQty, isDarkMode && { color: '#94A3B8' }]}>
+                        {it.quantity < 1 ? formatQuantityWithUnit(it.quantity, 'KG') : `×${it.quantity}`}
+                      </Text>
                       <Text style={[styles.tableLineTotal, isDarkMode && { color: '#FFFFFF' }]}>₹{it.totalPrice.toFixed(2)}</Text>
                     </View>
                   ))

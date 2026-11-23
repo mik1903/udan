@@ -8,10 +8,19 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
 } from 'react-native';
 import { Product } from '../types';
-import { CloseIcon, PlusIcon, MinusIcon, CartIcon } from './Icons';
+import { CloseIcon, PlusIcon, MinusIcon, CartIcon, CheckCircleIcon } from './Icons';
 import { Colors } from '../theme/colors';
+import {
+  getUnitType,
+  formatQuantityWithUnit,
+  convertSubUnitToBase,
+  convertBaseToSubUnit,
+  calculateLineTotal,
+  normalizeUnit,
+} from '../utils/unitHelper';
 
 interface ManualQuantityModalProps {
   visible: boolean;
@@ -20,60 +29,163 @@ interface ManualQuantityModalProps {
   onClose: () => void;
   onConfirm: (product: Product, quantity: number) => void;
   isModal?: boolean; // if false, renders as an overlay (for use inside another Modal)
+  isDarkMode?: boolean;
 }
 
 export function ManualQuantityModal({
   visible,
   product,
-  initialQuantity = 1,
+  initialQuantity = 0,
   onClose,
   onConfirm,
   isModal = true,
+  isDarkMode = false,
 }: ManualQuantityModalProps) {
-  const [quantityStr, setQuantityStr] = useState<string>('1');
+  const [subUnit, setSubUnit] = useState<string>('g');
+  const [inputValue, setInputValue] = useState<string>('100');
 
+  const unitType = getUnitType(product?.unit);
+  const baseUnit = normalizeUnit(product?.unit);
+
+  // Initialize subunit and input when modal opens
   useEffect(() => {
     if (visible && product) {
-      setQuantityStr(initialQuantity > 0 ? initialQuantity.toString() : '1');
+      if (unitType === 'weight') {
+        if (initialQuantity > 0) {
+          if (initialQuantity < 1) {
+            setSubUnit('g');
+            setInputValue(String(Math.round(initialQuantity * 1000)));
+          } else {
+            setSubUnit('kg');
+            setInputValue(String(initialQuantity));
+          }
+        } else {
+          // Default for new addition: start with Grams (g) and 100g (or 10g preset ready)
+          setSubUnit('g');
+          setInputValue('100');
+        }
+      } else if (unitType === 'volume') {
+        if (initialQuantity > 0) {
+          if (initialQuantity < 1) {
+            setSubUnit('ml');
+            setInputValue(String(Math.round(initialQuantity * 1000)));
+          } else {
+            setSubUnit('L');
+            setInputValue(String(initialQuantity));
+          }
+        } else {
+          setSubUnit('ml');
+          setInputValue('250');
+        }
+      } else if (unitType === 'length') {
+        if (initialQuantity > 0) {
+          if (initialQuantity < 1) {
+            setSubUnit('cm');
+            setInputValue(String(Math.round(initialQuantity * 100)));
+          } else {
+            setSubUnit('m');
+            setInputValue(String(initialQuantity));
+          }
+        } else {
+          setSubUnit('m');
+          setInputValue('1');
+        }
+      } else {
+        // Discrete units (PCS, PACK, BOX)
+        setSubUnit(baseUnit);
+        setInputValue(initialQuantity > 0 ? String(initialQuantity) : '1');
+      }
     }
-  }, [visible, product, initialQuantity]);
+  }, [visible, product, initialQuantity, unitType, baseUnit]);
 
   if (!visible || !product) return null;
 
-  const parsedQty = parseInt(quantityStr.replace(/[^0-9]/g, ''), 10) || 0;
+  // Handle switching sub-unit (e.g. g <-> kg, ml <-> L, cm <-> m)
+  const handleSwitchSubUnit = (newSubUnit: string) => {
+    if (newSubUnit === subUnit) return;
+    const currentNum = parseFloat(inputValue) || 0;
+    const currentBase = convertSubUnitToBase(currentNum, subUnit);
+    const newDisplayVal = convertBaseToSubUnit(currentBase, newSubUnit);
+    setSubUnit(newSubUnit);
+    setInputValue(newDisplayVal > 0 ? String(newDisplayVal) : '');
+  };
+
+  // Parse current input value to base quantity
+  const parsedInput = parseFloat(inputValue) || 0;
+  const effectiveBaseQty = convertSubUnitToBase(parsedInput, subUnit);
   const maxStock = Math.max(0, product.currentStock);
-  const isOverStock = parsedQty > maxStock;
-  const effectiveQty = isOverStock ? maxStock : parsedQty;
-  const subtotal = effectiveQty * product.sellingPrice;
+  const isOverStock = maxStock > 0 && effectiveBaseQty > maxStock;
+  const subtotal = calculateLineTotal(product.sellingPrice, effectiveBaseQty);
 
-  function handleIncrement() {
-    const next = Math.min(maxStock, parsedQty + 1);
-    setQuantityStr(next.toString());
-  }
+  // Stepper adjustments
+  const handleIncrement = () => {
+    const curr = parseFloat(inputValue) || 0;
+    let step = 1;
+    if (subUnit === 'g' || subUnit === 'ml') {
+      step = curr < 100 ? 10 : 50;
+    } else if (subUnit === 'kg' || subUnit === 'L') {
+      step = 0.5;
+    } else if (subUnit === 'cm') {
+      step = 10;
+    }
+    const next = Math.round((curr + step) * 100) / 100;
+    setInputValue(String(next));
+  };
 
-  function handleDecrement() {
-    const next = Math.max(0, parsedQty - 1);
-    setQuantityStr(next.toString());
-  }
+  const handleDecrement = () => {
+    const curr = parseFloat(inputValue) || 0;
+    let step = 1;
+    if (subUnit === 'g' || subUnit === 'ml') {
+      step = curr <= 100 ? 10 : 50;
+    } else if (subUnit === 'kg' || subUnit === 'L') {
+      step = 0.5;
+    } else if (subUnit === 'cm') {
+      step = 10;
+    }
+    const next = Math.max(0, Math.round((curr - step) * 100) / 100);
+    setInputValue(String(next));
+  };
 
-  function handleQuickAdd(delta: number) {
-    const next = Math.min(maxStock, parsedQty + delta);
-    setQuantityStr(next.toString());
-  }
+  // Quick preset chips
+  const handleSelectPreset = (value: number, unitName: string) => {
+    setSubUnit(unitName);
+    setInputValue(String(value));
+  };
 
-  function handleSetMax() {
-    setQuantityStr(maxStock.toString());
-  }
+  // Quick Amount (₹) helper: "give me ₹50 worth of Bhajiya"
+  const handlePresetByRupees = (amount: number) => {
+    if (product.sellingPrice <= 0) return;
+    const baseAmount = amount / product.sellingPrice;
+    if (unitType === 'weight') {
+      if (baseAmount < 1) {
+        setSubUnit('g');
+        setInputValue(String(Math.round(baseAmount * 1000)));
+      } else {
+        setSubUnit('kg');
+        setInputValue(String(parseFloat(baseAmount.toFixed(3))));
+      }
+    } else if (unitType === 'volume') {
+      if (baseAmount < 1) {
+        setSubUnit('ml');
+        setInputValue(String(Math.round(baseAmount * 1000)));
+      } else {
+        setSubUnit('L');
+        setInputValue(String(parseFloat(baseAmount.toFixed(3))));
+      }
+    } else {
+      setInputValue(String(Math.round(baseAmount * 100) / 100));
+    }
+  };
 
-  function handleConfirm() {
+  const handleConfirm = () => {
     if (!product) return;
-    if (parsedQty <= 0) {
+    if (effectiveBaseQty <= 0) {
       onConfirm(product, 0);
     } else {
-      onConfirm(product, effectiveQty);
+      onConfirm(product, effectiveBaseQty);
     }
     onClose();
-  }
+  };
 
   const content = (
     <KeyboardAvoidingView
@@ -86,16 +198,16 @@ export function ManualQuantityModal({
         activeOpacity={1}
       />
 
-      <View style={styles.card}>
+      <View style={[styles.card, isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' }]}>
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerTitleRow}>
-            <View style={styles.iconCircle}>
-              <CartIcon size={16} color={Colors.black} />
+            <View style={[styles.iconCircle, isDarkMode && { backgroundColor: '#202430' }]}>
+              <CartIcon size={16} color={isDarkMode ? '#FFFFFF' : Colors.black} />
             </View>
-            <View>
-              <Text style={styles.title}>Enter Quantity</Text>
-              <Text style={styles.subtitle} numberOfLines={1}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={[styles.title, isDarkMode && { color: '#FFFFFF' }]}>Quantity & Measurement</Text>
+              <Text style={[styles.subtitle, isDarkMode && { color: '#94A3B8' }]} numberOfLines={1}>
                 {product.name}
               </Text>
             </View>
@@ -105,53 +217,138 @@ export function ManualQuantityModal({
             onPress={onClose}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <CloseIcon size={18} color={Colors.muted} />
+            <CloseIcon size={18} color={isDarkMode ? '#94A3B8' : Colors.muted} />
           </TouchableOpacity>
         </View>
 
-        {/* Stock & Unit Price Pill */}
-        <View style={styles.infoBanner}>
-          <Text style={styles.infoPrice}>₹{product.sellingPrice.toFixed(0)} / unit</Text>
-          <View style={styles.stockPill}>
-            <Text style={styles.stockPillText}>
-              {maxStock > 0 ? `${maxStock} in stock` : 'Out of stock'}
+        {/* Stock & Unit Price Banner */}
+        <View style={[styles.infoBanner, isDarkMode && { backgroundColor: '#1E2330', borderColor: '#2A3142' }]}>
+          <View>
+            <Text style={[styles.infoPrice, isDarkMode && { color: '#FFFFFF' }]}>
+              ₹{product.sellingPrice.toFixed(0)} <Text style={{ fontSize: 11, fontWeight: '500', color: isDarkMode ? '#94A3B8' : '#64748B' }}>/ {baseUnit.toLowerCase()}</Text>
+            </Text>
+            <Text style={[styles.unitSubHint, isDarkMode && { color: '#94A3B8' }]}>
+              Base billing unit: {baseUnit}
+            </Text>
+          </View>
+          <View style={[styles.stockPill, isDarkMode && { backgroundColor: 'rgba(16, 185, 129, 0.2)' }]}>
+            <Text style={[styles.stockPillText, isDarkMode && { color: '#34D399' }]}>
+              {maxStock > 0 ? `${formatQuantityWithUnit(maxStock, product.unit)} stock` : 'Out of stock'}
             </Text>
           </View>
         </View>
 
+        {/* Unit Selector Segment (Grams vs KG / ml vs LTR) */}
+        {unitType === 'weight' && (
+          <View style={[styles.unitToggleRow, isDarkMode && { backgroundColor: '#1E2330' }]}>
+            <TouchableOpacity
+              style={[styles.unitToggleBtn, subUnit === 'g' && styles.unitToggleBtnActive]}
+              onPress={() => handleSwitchSubUnit('g')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.unitToggleText, subUnit === 'g' && styles.unitToggleTextActive]}>
+                Grams (g)
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.unitToggleBtn, subUnit === 'kg' && styles.unitToggleBtnActive]}
+              onPress={() => handleSwitchSubUnit('kg')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.unitToggleText, subUnit === 'kg' && styles.unitToggleTextActive]}>
+                Kilograms (kg)
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {unitType === 'volume' && (
+          <View style={[styles.unitToggleRow, isDarkMode && { backgroundColor: '#1E2330' }]}>
+            <TouchableOpacity
+              style={[styles.unitToggleBtn, subUnit === 'ml' && styles.unitToggleBtnActive]}
+              onPress={() => handleSwitchSubUnit('ml')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.unitToggleText, subUnit === 'ml' && styles.unitToggleTextActive]}>
+                Milliliters (ml)
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.unitToggleBtn, subUnit === 'L' && styles.unitToggleBtnActive]}
+              onPress={() => handleSwitchSubUnit('L')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.unitToggleText, subUnit === 'L' && styles.unitToggleTextActive]}>
+                Liters (L)
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {unitType === 'length' && (
+          <View style={[styles.unitToggleRow, isDarkMode && { backgroundColor: '#1E2330' }]}>
+            <TouchableOpacity
+              style={[styles.unitToggleBtn, subUnit === 'cm' && styles.unitToggleBtnActive]}
+              onPress={() => handleSwitchSubUnit('cm')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.unitToggleText, subUnit === 'cm' && styles.unitToggleTextActive]}>
+                Centimeters (cm)
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.unitToggleBtn, subUnit === 'm' && styles.unitToggleBtnActive]}
+              onPress={() => handleSwitchSubUnit('m')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.unitToggleText, subUnit === 'm' && styles.unitToggleTextActive]}>
+                Meters (m)
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Stepper & Numeric Input */}
         <View style={styles.inputSection}>
           <TouchableOpacity
-            style={[styles.stepBtn, parsedQty <= 0 && styles.stepBtnDisabled]}
+            style={[styles.stepBtn, parsedInput <= 0 && styles.stepBtnDisabled, isDarkMode && { backgroundColor: '#1E2330', borderColor: '#2E3544' }]}
             onPress={handleDecrement}
-            disabled={parsedQty <= 0}
+            disabled={parsedInput <= 0}
             activeOpacity={0.7}
           >
-            <MinusIcon size={16} color={parsedQty <= 0 ? Colors.muted : Colors.black} strokeWidth={2.5} />
+            <MinusIcon size={16} color={parsedInput <= 0 ? Colors.muted : (isDarkMode ? '#FFFFFF' : Colors.black)} strokeWidth={2.5} />
           </TouchableOpacity>
 
-          <View style={styles.inputWrap}>
+          <View style={[styles.inputWrap, isDarkMode && { backgroundColor: '#12141A', borderColor: '#2E3544' }]}>
             <TextInput
-              style={styles.numericInput}
-              value={quantityStr}
-              onChangeText={(text) => setQuantityStr(text.replace(/[^0-9]/g, ''))}
-              keyboardType="number-pad"
+              style={[styles.numericInput, isDarkMode && { color: '#FFFFFF' }]}
+              value={inputValue}
+              onChangeText={(text) => {
+                // allow numeric with at most one decimal point
+                const sanitized = text.replace(/[^0-9.]/g, '');
+                // prevent multiple dots
+                const parts = sanitized.split('.');
+                if (parts.length > 2) return;
+                setInputValue(sanitized);
+              }}
+              keyboardType="decimal-pad"
               autoFocus
               selectTextOnFocus
-              maxLength={4}
+              maxLength={7}
               placeholder="0"
               placeholderTextColor={Colors.muted}
             />
-            <Text style={styles.unitLabel}>{product.unit || 'units'}</Text>
+            <View style={[styles.unitBadge, isDarkMode && { backgroundColor: '#202430' }]}>
+              <Text style={[styles.unitLabel, isDarkMode && { color: '#38BDF8' }]}>{subUnit}</Text>
+            </View>
           </View>
 
           <TouchableOpacity
-            style={[styles.stepBtn, parsedQty >= maxStock && styles.stepBtnDisabled]}
+            style={[styles.stepBtn, isDarkMode && { backgroundColor: '#1E2330', borderColor: '#2E3544' }]}
             onPress={handleIncrement}
-            disabled={parsedQty >= maxStock}
             activeOpacity={0.7}
           >
-            <PlusIcon size={16} color={parsedQty >= maxStock ? Colors.muted : Colors.black} strokeWidth={2.5} />
+            <PlusIcon size={16} color={isDarkMode ? '#FFFFFF' : Colors.black} strokeWidth={2.5} />
           </TouchableOpacity>
         </View>
 
@@ -159,62 +356,265 @@ export function ManualQuantityModal({
         {isOverStock && (
           <View style={styles.warningBox}>
             <Text style={styles.warningText}>
-              Entered amount exceeds stock. Will cap at {maxStock}.
+              Entered amount exceeds available stock ({formatQuantityWithUnit(maxStock, product.unit)}).
             </Text>
           </View>
         )}
 
-        {/* Quick Add Presets */}
-        <View style={styles.quickAddRow}>
-          {[5, 10, 25, 50].map((num) => (
-            <TouchableOpacity
-              key={num}
-              style={styles.quickAddChip}
-              onPress={() => handleQuickAdd(num)}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.quickAddChipText}>+{num}</Text>
-            </TouchableOpacity>
-          ))}
-          {maxStock > 0 && (
-            <TouchableOpacity
-              style={[styles.quickAddChip, styles.maxChip]}
-              onPress={handleSetMax}
-              activeOpacity={0.75}
-            >
-              <Text style={[styles.quickAddChipText, styles.maxChipText]}>Max</Text>
-            </TouchableOpacity>
+        {/* Quick Presets Section */}
+        <View style={styles.presetsSection}>
+          <Text style={[styles.presetsSectionTitle, isDarkMode && { color: '#94A3B8' }]}>
+            QUICK PRESETS
+          </Text>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickAddRow}>
+            {unitType === 'weight' && (
+              <>
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'g' && inputValue === '10' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(10, 'g')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'g' && inputValue === '10' && styles.quickAddChipTextActive]}>
+                    10g
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'g' && inputValue === '50' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(50, 'g')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'g' && inputValue === '50' && styles.quickAddChipTextActive]}>
+                    50g
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'g' && inputValue === '100' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(100, 'g')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'g' && inputValue === '100' && styles.quickAddChipTextActive]}>
+                    100g
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'g' && inputValue === '250' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(250, 'g')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'g' && inputValue === '250' && styles.quickAddChipTextActive]}>
+                    250g
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'g' && inputValue === '500' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(500, 'g')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'g' && inputValue === '500' && styles.quickAddChipTextActive]}>
+                    500g
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'kg' && inputValue === '1' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(1, 'kg')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'kg' && inputValue === '1' && styles.quickAddChipTextActive]}>
+                    1 kg
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'kg' && inputValue === '2' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(2, 'kg')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'kg' && inputValue === '2' && styles.quickAddChipTextActive]}>
+                    2 kg
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {unitType === 'volume' && (
+              <>
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'ml' && inputValue === '100' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(100, 'ml')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'ml' && inputValue === '100' && styles.quickAddChipTextActive]}>
+                    100ml
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'ml' && inputValue === '250' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(250, 'ml')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'ml' && inputValue === '250' && styles.quickAddChipTextActive]}>
+                    250ml
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'ml' && inputValue === '500' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(500, 'ml')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'ml' && inputValue === '500' && styles.quickAddChipTextActive]}>
+                    500ml
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'L' && inputValue === '1' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(1, 'L')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'L' && inputValue === '1' && styles.quickAddChipTextActive]}>
+                    1 L
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'L' && inputValue === '2' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(2, 'L')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'L' && inputValue === '2' && styles.quickAddChipTextActive]}>
+                    2 L
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {unitType === 'length' && (
+              <>
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'cm' && inputValue === '25' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(25, 'cm')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'cm' && inputValue === '25' && styles.quickAddChipTextActive]}>
+                    25cm
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'cm' && inputValue === '50' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(50, 'cm')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'cm' && inputValue === '50' && styles.quickAddChipTextActive]}>
+                    50cm
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'm' && inputValue === '1' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(1, 'm')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'm' && inputValue === '1' && styles.quickAddChipTextActive]}>
+                    1m
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.quickAddChip, subUnit === 'm' && inputValue === '2' && styles.quickAddChipActive]}
+                  onPress={() => handleSelectPreset(2, 'm')}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.quickAddChipText, subUnit === 'm' && inputValue === '2' && styles.quickAddChipTextActive]}>
+                    2m
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {unitType === 'discrete' && (
+              <>
+                {[1, 2, 5, 10, 20, 50].map((num) => (
+                  <TouchableOpacity
+                    key={num}
+                    style={[styles.quickAddChip, inputValue === String(num) && styles.quickAddChipActive]}
+                    onPress={() => setInputValue(String(num))}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={[styles.quickAddChipText, inputValue === String(num) && styles.quickAddChipTextActive]}>
+                      {num} {baseUnit.toLowerCase()}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </>
+            )}
+          </ScrollView>
+
+          {/* Quick Rupees / Amount Helpers for weighed/measured items */}
+          {unitType !== 'discrete' && product.sellingPrice > 0 && (
+            <View style={{ marginTop: 8 }}>
+              <Text style={[styles.amountHelperLabel, isDarkMode && { color: '#64748B' }]}>
+                BY AMOUNT (₹ VALUE)
+              </Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.amountHelperRow}>
+                {[10, 20, 50, 100, 200].map((amt) => (
+                  <TouchableOpacity
+                    key={amt}
+                    style={[styles.amountChip, isDarkMode && { backgroundColor: '#1E2330', borderColor: '#2E3544' }]}
+                    onPress={() => handlePresetByRupees(amt)}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={[styles.amountChipText, isDarkMode && { color: '#E2E8F0' }]}>₹{amt}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
           )}
         </View>
 
-        {/* Subtotal Preview */}
-        <View style={styles.subtotalRow}>
-          <Text style={styles.subtotalLabel}>Item Subtotal</Text>
-          <Text style={styles.subtotalAmount}>₹{subtotal.toFixed(2)}</Text>
+        {/* Live Calculation Preview Banner */}
+        <View style={[styles.calcBanner, isDarkMode && { backgroundColor: '#12141A', borderColor: '#2A2E39' }]}>
+          <View style={styles.calcLeft}>
+            <Text style={[styles.calcTitle, isDarkMode && { color: '#94A3B8' }]}>CALCULATED BILLING</Text>
+            <Text style={[styles.calcMeasure, isDarkMode && { color: '#FFFFFF' }]}>
+              {formatQuantityWithUnit(effectiveBaseQty, product.unit)}
+              {unitType !== 'discrete' ? (
+                <Text style={{ fontSize: 11, fontWeight: '500', color: isDarkMode ? '#94A3B8' : '#64748B' }}>
+                  {' '}(= {parseFloat(effectiveBaseQty.toFixed(4))} {baseUnit.toLowerCase()})
+                </Text>
+              ) : null}
+            </Text>
+            <Text style={[styles.calcRate, isDarkMode && { color: '#94A3B8' }]}>
+              @ ₹{product.sellingPrice.toFixed(2)} per {baseUnit.toLowerCase()}
+            </Text>
+          </View>
+          <View style={styles.calcRight}>
+            <Text style={[styles.calcTotalLabel, isDarkMode && { color: '#94A3B8' }]}>Item Total</Text>
+            <Text style={[styles.calcTotalAmount, isDarkMode && { color: '#38BDF8' }]}>
+              ₹{subtotal.toFixed(2)}
+            </Text>
+          </View>
         </View>
 
         {/* Action Buttons */}
         <View style={styles.actionRow}>
           <TouchableOpacity
-            style={styles.cancelBtn}
+            style={[styles.cancelBtn, isDarkMode && { backgroundColor: '#1E2330', borderColor: '#2E3544' }]}
             onPress={onClose}
-            activeOpacity={0.8}
+            activeOpacity={0.75}
           >
-            <Text style={styles.cancelBtnText}>Cancel</Text>
+            <Text style={[styles.cancelBtnText, isDarkMode && { color: '#94A3B8' }]}>Cancel</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[
-              styles.confirmBtn,
-              parsedQty === 0 ? styles.removeBtn : undefined,
-            ]}
+            style={[styles.confirmBtn, effectiveBaseQty <= 0 && styles.confirmBtnDisabled]}
             onPress={handleConfirm}
-            activeOpacity={0.85}
+            disabled={effectiveBaseQty <= 0}
+            activeOpacity={0.8}
           >
             <Text style={styles.confirmBtnText}>
-              {parsedQty === 0
-                ? 'Remove Item'
-                : `Set Quantity (${effectiveQty})`}
+              Add {formatQuantityWithUnit(effectiveBaseQty, product.unit)} • ₹{subtotal.toFixed(2)}
             </Text>
           </TouchableOpacity>
         </View>
@@ -222,46 +622,45 @@ export function ManualQuantityModal({
     </KeyboardAvoidingView>
   );
 
-  if (!isModal) {
-    return <View style={StyleSheet.absoluteFill}>{content}</View>;
+  if (isModal) {
+    return (
+      <Modal
+        visible={visible}
+        transparent
+        animationType="fade"
+        onRequestClose={onClose}
+      >
+        {content}
+      </Modal>
+    );
   }
 
-  return (
-    <Modal
-      visible={visible}
-      animationType="fade"
-      transparent
-      onRequestClose={onClose}
-    >
-      {content}
-    </Modal>
-  );
+  return content;
 }
 
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(12, 12, 14, 0.75)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
   },
   dismissOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    flex: 1,
   },
   card: {
-    width: '100%',
-    maxWidth: 340,
     backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: Platform.OS === 'ios' ? 34 : 22,
     borderWidth: 1,
     borderColor: '#ECEFF2',
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
-    elevation: 10,
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 8,
   },
   header: {
     flexDirection: 'row',
@@ -272,34 +671,29 @@ const styles = StyleSheet.create({
   headerTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
     flex: 1,
-    paddingRight: 8,
   },
   iconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: '#F1F3F5',
     justifyContent: 'center',
     alignItems: 'center',
+    marginRight: 10,
   },
   title: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '700',
     color: Colors.black,
-    letterSpacing: -0.3,
   },
   subtitle: {
     fontSize: 12,
     color: Colors.muted,
     fontWeight: '500',
-    marginTop: 1,
   },
   closeBtn: {
-    padding: 6,
-    borderRadius: 8,
-    backgroundColor: '#F1F3F5',
+    padding: 4,
   },
   infoBanner: {
     flexDirection: 'row',
@@ -307,44 +701,79 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
     borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   infoPrice: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
     color: Colors.black,
   },
+  unitSubHint: {
+    fontSize: 10.5,
+    color: '#64748B',
+    fontWeight: '500',
+    marginTop: 1,
+  },
   stockPill: {
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 8,
+    backgroundColor: Colors.greenBg,
   },
   stockPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#059669',
+    color: Colors.greenText,
+  },
+  unitToggleRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    padding: 3,
+    marginBottom: 12,
+  },
+  unitToggleBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+  },
+  unitToggleBtnActive: {
+    backgroundColor: Colors.black,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  unitToggleText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  unitToggleTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
   inputSection: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 14,
+    justifyContent: 'space-between',
+    gap: 12,
     marginBottom: 12,
   },
   stepBtn: {
     width: 44,
     height: 44,
-    borderRadius: 14,
-    backgroundColor: '#F1F3F5',
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#E2E8F0',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -352,92 +781,149 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   inputWrap: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    height: 48,
     backgroundColor: '#F8FAFC',
+    borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: Colors.black,
-    borderRadius: 16,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    minWidth: 110,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 12,
   },
   numericInput: {
-    fontSize: 28,
+    flex: 1,
+    fontSize: 22,
     fontWeight: '800',
     color: Colors.black,
     textAlign: 'center',
-    minWidth: 60,
-    padding: 0,
-    height: 34,
+    paddingVertical: 0,
+  },
+  unitBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#E2E8F0',
   },
   unitLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: Colors.muted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
-    marginTop: 4,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
   },
   warningBox: {
-    backgroundColor: '#FFFBEB',
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginBottom: 12,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 8,
+    padding: 8,
+    marginBottom: 10,
   },
   warningText: {
     fontSize: 11,
-    color: '#D97706',
+    color: '#92400E',
     fontWeight: '600',
     textAlign: 'center',
   },
+  presetsSection: {
+    marginBottom: 12,
+  },
+  presetsSectionTitle: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#64748B',
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
   quickAddRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
     gap: 6,
-    marginBottom: 14,
   },
   quickAddChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    backgroundColor: '#F1F3F5',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: '#E2E8F0',
+  },
+  quickAddChipActive: {
+    backgroundColor: Colors.black,
+    borderColor: Colors.black,
   },
   quickAddChipText: {
     fontSize: 12,
     fontWeight: '700',
     color: Colors.black,
   },
-  maxChip: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
+  quickAddChipTextActive: {
+    color: '#FFFFFF',
   },
-  maxChipText: {
-    color: '#B45309',
+  amountHelperLabel: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#64748B',
+    letterSpacing: 0.4,
+    marginBottom: 4,
   },
-  subtotalRow: {
+  amountHelperRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  amountChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  amountChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  calcBanner: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F3F5',
+    backgroundColor: '#F0FDF4',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
     marginBottom: 14,
   },
-  subtotalLabel: {
-    fontSize: 12.5,
-    color: Colors.muted,
-    fontWeight: '600',
+  calcLeft: {
+    flex: 1,
   },
-  subtotalAmount: {
+  calcTitle: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#15803D',
+    letterSpacing: 0.4,
+    marginBottom: 2,
+  },
+  calcMeasure: {
     fontSize: 15,
     fontWeight: '800',
-    color: Colors.black,
+    color: '#14532D',
+  },
+  calcRate: {
+    fontSize: 10.5,
+    color: '#166534',
+    marginTop: 1,
+  },
+  calcRight: {
+    alignItems: 'flex-end',
+  },
+  calcTotalLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#15803D',
+    marginBottom: 1,
+  },
+  calcTotalAmount: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#14532D',
   },
   actionRow: {
     flexDirection: 'row',
@@ -445,36 +931,38 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 14,
-    backgroundColor: '#F1F3F5',
-    alignItems: 'center',
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     justifyContent: 'center',
+    alignItems: 'center',
   },
   cancelBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.muted,
+    color: '#64748B',
   },
   confirmBtn: {
     flex: 2,
-    paddingVertical: 12,
-    borderRadius: 14,
+    height: 46,
+    borderRadius: 12,
     backgroundColor: Colors.black,
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
     shadowColor: Colors.black,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.15,
     shadowRadius: 4,
-    elevation: 3,
+    elevation: 2,
   },
-  removeBtn: {
-    backgroundColor: '#DC2626',
+  confirmBtnDisabled: {
+    opacity: 0.4,
   },
   confirmBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 13.5,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
 });

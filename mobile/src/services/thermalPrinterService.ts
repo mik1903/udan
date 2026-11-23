@@ -1,6 +1,7 @@
 import { Linking, Platform, Share } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Order } from '../types';
+import { formatQuantityWithUnit } from '../utils/unitHelper';
 
 export interface BluetoothPrinterDevice {
   id: string;
@@ -98,19 +99,20 @@ export const ThermalPrinterService = {
     if (order.items && order.items.length > 0) {
       order.items.forEach((it) => {
         const qty = it.quantity;
+        const qtyDisplay = qty < 1 ? formatQuantityWithUnit(qty, 'KG') : `${qty}`;
         const rate = it.unitPrice.toFixed(2);
         const itemTotal = (it.totalPrice || qty * it.unitPrice).toFixed(2);
 
         if (paperWidth === '80mm') {
-          const nameCol = it.productName.slice(0, 24).padEnd(24);
-          const qtyCol = `${qty}`.padStart(5);
+          const nameCol = it.productName.slice(0, 22).padEnd(22);
+          const qtyCol = `${qtyDisplay}`.padStart(7);
           const rateCol = `₹${rate}`.padStart(9);
           const left = `${nameCol}${qtyCol}${rateCol}`;
           lines.push(this.padLine(left, `₹${itemTotal}`, width));
         } else {
           // 58mm (2-inch compact)
           lines.push(it.productName.slice(0, width));
-          const subDetails = ` ${qty} x ₹${rate}`;
+          const subDetails = ` ${qtyDisplay} x ₹${rate}`;
           lines.push(this.padLine(subDetails, `₹${itemTotal}`, width));
         }
       });

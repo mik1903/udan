@@ -1,6 +1,7 @@
 import { Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Order } from '../types';
+import { formatQuantityWithUnit } from '../utils/unitHelper';
 
 export interface CustomerContact {
   phone: string;
@@ -63,11 +64,11 @@ export const WhatsAppService = {
     if (order.items && order.items.length > 0) {
       itemsList = order.items
         .map((it) => {
-          const qty = it.quantity;
+          const qtyText = it.quantity < 1 ? formatQuantityWithUnit(it.quantity, 'KG') : `${it.quantity}x`;
           const unit = it.unitPrice.toFixed(2);
           const total = (it.totalPrice || it.quantity * it.unitPrice).toFixed(2);
           const taxText = it.taxRate && it.taxRate > 0 ? ` (${it.taxRate}% GST)` : '';
-          return `• *${qty}x* ${it.productName}${taxText}\n   @ ₹${unit} = *₹${total}*`;
+          return `• *${qtyText}* ${it.productName}${taxText}\n   @ ₹${unit} = *₹${total}*`;
         })
         .join('\n\n');
     } else {

@@ -25,6 +25,7 @@ import {
   PauseIcon,
 } from './Icons';
 import { Colors } from '../theme/colors';
+import { isWeighedOrMeasured, formatQuantityWithUnit } from '../utils/unitHelper';
 
 interface CartItem {
   product: Product;
@@ -42,6 +43,7 @@ interface CartSheetModalProps {
   onAddToCart: (product: Product) => void;
   onRemoveFromCart: (productId: string) => void;
   onUpdateQuantity?: (product: Product, quantity: number) => void;
+  onOpenManualQuantity?: (product: Product) => void;
   onClearCart: () => void;
   onClose: () => void;
   onProceedToCheckout: () => void;
@@ -59,6 +61,7 @@ export function CartSheetModal({
   onAddToCart,
   onRemoveFromCart,
   onUpdateQuantity,
+  onOpenManualQuantity,
   onClearCart,
   onClose,
   onProceedToCheckout,
@@ -258,7 +261,7 @@ export function CartSheetModal({
                         {product.name}
                       </Text>
                       <Text style={styles.itemPriceSub}>
-                        ₹{product.sellingPrice} × {quantity}
+                        ₹{product.sellingPrice} × {formatQuantityWithUnit(quantity, product.unit)}
                         {product.taxRate > 0 ? (
                           <Text style={styles.taxSub}> • +{product.taxRate}% GST</Text>
                         ) : null}
@@ -267,57 +270,87 @@ export function CartSheetModal({
 
                     <View style={styles.itemRight}>
                       <Text style={styles.itemTotal}>
-                        ₹{(product.sellingPrice * quantity).toFixed(0)}
+                        ₹{(product.sellingPrice * quantity).toFixed(2)}
                       </Text>
 
-                      {/* Direct Inline Editable Stepper - No Popups */}
+                      {/* Direct Inline Editable Stepper */}
                       <View style={styles.stepperBox}>
                         <TouchableOpacity
                           style={styles.stepBtn}
-                          onPress={() => onRemoveFromCart(product.id)}
+                          onPress={() => {
+                            if (isWeighedOrMeasured(product.unit)) {
+                              if (quantity <= 0.05) {
+                                onRemoveFromCart(product.id);
+                              } else if (onOpenManualQuantity) {
+                                onOpenManualQuantity(product);
+                              } else {
+                                onRemoveFromCart(product.id);
+                              }
+                            } else {
+                              onRemoveFromCart(product.id);
+                            }
+                          }}
                           hitSlop={{ top: 6, bottom: 6, left: 6, right: 4 }}
                         >
                           <MinusIcon size={12} color={Colors.black} />
                         </TouchableOpacity>
 
-                        <TextInput
-                          style={styles.stepQtyInput}
-                          value={displayQtyStr}
-                          onChangeText={(text) => {
-                            const cleaned = text.replace(/[^0-9]/g, '');
-                            setEditingItemQty((prev) => ({ ...prev, [product.id]: cleaned }));
-                            if (cleaned !== '') {
-                              const val = parseInt(cleaned, 10);
-                              if (val > 0 && onUpdateQuantity) {
-                                onUpdateQuantity(product, Math.min(product.currentStock, val));
+                        {isWeighedOrMeasured(product.unit) ? (
+                          <TouchableOpacity
+                            style={styles.stepQtyBadge}
+                            onPress={() => onOpenManualQuantity?.(product)}
+                            activeOpacity={0.7}
+                          >
+                            <Text style={styles.stepQtyBadgeText}>
+                              {formatQuantityWithUnit(quantity, product.unit)}
+                            </Text>
+                          </TouchableOpacity>
+                        ) : (
+                          <TextInput
+                            style={styles.stepQtyInput}
+                            value={displayQtyStr}
+                            onChangeText={(text) => {
+                              const cleaned = text.replace(/[^0-9]/g, '');
+                              setEditingItemQty((prev) => ({ ...prev, [product.id]: cleaned }));
+                              if (cleaned !== '') {
+                                const val = parseInt(cleaned, 10);
+                                if (val > 0 && onUpdateQuantity) {
+                                  onUpdateQuantity(product, Math.min(product.currentStock, val));
+                                }
                               }
-                            }
-                          }}
-                          onFocus={handleInputFocus}
-                          onBlur={() => {
-                            const current = editingItemQty[product.id];
-                            setEditingItemQty((prev) => {
-                              const copy = { ...prev };
-                              delete copy[product.id];
-                              return copy;
-                            });
-                            if (current !== undefined) {
-                              const val = parseInt(current.replace(/[^0-9]/g, ''), 10);
-                              if (isNaN(val) || val <= 0) {
-                                onRemoveFromCart(product.id);
-                              } else if (onUpdateQuantity) {
-                                onUpdateQuantity(product, Math.min(product.currentStock, val));
+                            }}
+                            onFocus={handleInputFocus}
+                            onBlur={() => {
+                              const current = editingItemQty[product.id];
+                              setEditingItemQty((prev) => {
+                                const copy = { ...prev };
+                                delete copy[product.id];
+                                return copy;
+                              });
+                              if (current !== undefined) {
+                                const val = parseInt(current.replace(/[^0-9]/g, ''), 10);
+                                if (isNaN(val) || val <= 0) {
+                                  onRemoveFromCart(product.id);
+                                } else if (onUpdateQuantity) {
+                                  onUpdateQuantity(product, Math.min(product.currentStock, val));
+                                }
                               }
-                            }
-                          }}
-                          keyboardType="number-pad"
-                          selectTextOnFocus
-                          maxLength={4}
-                        />
+                            }}
+                            keyboardType="number-pad"
+                            selectTextOnFocus
+                            maxLength={4}
+                          />
+                        )}
 
                         <TouchableOpacity
                           style={styles.stepBtn}
-                          onPress={() => onAddToCart(product)}
+                          onPress={() => {
+                            if (isWeighedOrMeasured(product.unit) && onOpenManualQuantity) {
+                              onOpenManualQuantity(product);
+                            } else {
+                              onAddToCart(product);
+                            }
+                          }}
                           hitSlop={{ top: 6, bottom: 6, left: 4, right: 6 }}
                         >
                           <PlusIcon size={12} color={Colors.black} />
@@ -724,6 +757,23 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: 0,
     paddingHorizontal: 4,
+  },
+  stepQtyBadge: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginHorizontal: 1,
+    paddingHorizontal: 7,
+    height: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+    minWidth: 42,
+  },
+  stepQtyBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.black,
   },
   discountCard: {
     backgroundColor: '#F8FAFC',
