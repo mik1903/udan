@@ -9,6 +9,7 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { Order } from '../types';
 import {
@@ -20,15 +21,19 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   ShareIcon,
+  StoreIcon,
+  CheckCircleIcon,
 } from './Icons';
 import { Colors } from '../theme/colors';
 import { WhatsAppService, CustomerContact } from '../services/whatsappService';
+import { GstinService } from '../services/gstinService';
 
 interface WhatsAppInvoiceModalProps {
   visible: boolean;
   order: Order | null;
   organization?: any | null;
   initialPhone?: string;
+  isGstStore?: boolean;
   onClose: () => void;
   onSent?: (phone: string) => void;
 }
@@ -38,11 +43,17 @@ export function WhatsAppInvoiceModal({
   order,
   organization,
   initialPhone = '',
+  isGstStore = false,
   onClose,
   onSent,
 }: WhatsAppInvoiceModalProps) {
   const [phone, setPhone] = useState<string>(initialPhone);
   const [customerName, setCustomerName] = useState<string>('');
+  const [customerGst, setCustomerGst] = useState<string>('');
+  const [customerTradeName, setCustomerTradeName] = useState<string>('');
+  const [customerAddress, setCustomerAddress] = useState<string>('');
+  const [isFetchingGst, setIsFetchingGst] = useState<boolean>(false);
+  const [gstError, setGstError] = useState<string | null>(null);
   const [recentCustomers, setRecentCustomers] = useState<CustomerContact[]>([]);
   const [showPreview, setShowPreview] = useState<boolean>(false);
   const [isSending, setIsSending] = useState<boolean>(false);
@@ -50,9 +61,17 @@ export function WhatsAppInvoiceModal({
   useEffect(() => {
     if (visible) {
       setPhone(initialPhone);
+      if (order?.customerGst) {
+        setCustomerGst(order.customerGst);
+        setCustomerTradeName(order.customerTradeName || '');
+        setCustomerAddress(order.customerAddress || '');
+        if (order.customerTradeName && !customerName) {
+          setCustomerName(order.customerTradeName);
+        }
+      }
       loadRecent();
     }
-  }, [visible, initialPhone]);
+  }, [visible, initialPhone, order]);
 
   const loadRecent = async () => {
     const list = await WhatsAppService.loadCustomers();
@@ -72,18 +91,62 @@ export function WhatsAppInvoiceModal({
       : c.phone;
     setPhone(displayDigits);
     if (c.name) setCustomerName(c.name);
+    if (c.gstNumber) {
+      setCustomerGst(c.gstNumber);
+      setCustomerTradeName(c.tradeName || c.name || '');
+      setCustomerAddress(c.address || '');
+    }
+  };
+
+  const handleFetchGst = async (overrideGst?: string) => {
+    const target = overrideGst !== undefined ? overrideGst : customerGst;
+    const clean = GstinService.sanitize(target);
+    if (!clean || clean.length < 15) {
+      setGstError('Enter a valid 15-character GSTIN');
+      return;
+    }
+    setGstError(null);
+    setIsFetchingGst(true);
+    try {
+      const result = await GstinService.fetchGstinDetails(clean);
+      if (result.success) {
+        setCustomerGst(result.gstin);
+        setCustomerTradeName(result.tradeName);
+        setCustomerAddress(result.address || '');
+        if (!customerName) {
+          setCustomerName(result.tradeName);
+        }
+      } else {
+        setGstError(result.error || 'Failed to fetch GST details');
+      }
+    } catch {
+      setGstError('Network error while verifying GSTIN');
+    } finally {
+      setIsFetchingGst(false);
+    }
   };
 
   const handleSend = async () => {
     if (!isValidPhone || isSending) return;
     try {
       setIsSending(true);
-      // 1. Save customer to directory for festival discounts
+
+      // Attach GST details to order if present
+      if (customerGst) {
+        order.customerGst = customerGst;
+        order.customerTradeName = customerTradeName;
+        order.customerAddress = customerAddress;
+      }
+
+      // 1. Save customer to directory with GST details
       await WhatsAppService.saveCustomer(
         phone,
         order.totalAmount,
         order.orderNumber,
-        customerName.trim() || undefined
+        customerName.trim() || customerTradeName || undefined,
+        customerGst.trim() || undefined,
+        customerTradeName.trim() || undefined,
+        customerAddress.trim() || undefined
       );
 
       // 2. Open WhatsApp
@@ -178,6 +241,79 @@ export function WhatsAppInvoiceModal({
                 maxLength={40}
               />
             </View>
+
+            {/* Customer GSTIN / B2B Section if store is GST-registered */}
+            {isGstStore && (
+              <View style={{ marginTop: 12 }}>
+                <Text style={styles.inputLabel}>CUSTOMER GSTIN (FOR B2B TAX INVOICE)</Text>
+                {customerGst && customerTradeName ? (
+                  <View style={{ backgroundColor: '#F0FDF4', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#BBF7D0', marginBottom: 8 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                      <View style={{ flex: 1, marginRight: 6 }}>
+                        <Text style={{ fontSize: 13, fontWeight: '800', color: '#166534' }}>{customerTradeName}</Text>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#15803D', marginTop: 1 }}>GSTIN: {customerGst}</Text>
+                        {customerAddress ? (
+                          <Text style={{ fontSize: 10, color: '#4B5563', marginTop: 2 }}>📍 {customerAddress}</Text>
+                        ) : null}
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setCustomerGst('');
+                          setCustomerTradeName('');
+                          setCustomerAddress('');
+                        }}
+                        style={{ padding: 4 }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#DC2626' }}>Change</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ) : (
+                  <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                    <View style={[styles.nameInputContainer, { flex: 1 }]}>
+                      <StoreIcon size={16} color="#94A3B8" />
+                      <TextInput
+                        style={styles.nameInput}
+                        placeholder="e.g. 24AAAAA0000A1Z5"
+                        placeholderTextColor="#94A3B8"
+                        value={customerGst}
+                        onChangeText={(val) => {
+                          const upper = val.toUpperCase().replace(/[^A-Z0-9]/g, '');
+                          setCustomerGst(upper);
+                          setGstError(null);
+                          if (upper.length === 15) {
+                            handleFetchGst(upper);
+                          }
+                        }}
+                        autoCapitalize="characters"
+                        maxLength={15}
+                      />
+                    </View>
+                    <TouchableOpacity
+                      style={{
+                        backgroundColor: customerGst.length >= 15 ? '#2563EB' : '#94A3B8',
+                        paddingHorizontal: 12,
+                        height: 44,
+                        borderRadius: 10,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                      onPress={() => handleFetchGst()}
+                      disabled={customerGst.length < 15 || isFetchingGst}
+                    >
+                      {isFetchingGst ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '700' }}>Fetch</Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                )}
+                {gstError ? (
+                  <Text style={{ color: '#EF4444', fontSize: 11, marginTop: 4, fontWeight: '600' }}>{gstError}</Text>
+                ) : null}
+              </View>
+            )}
 
             {/* Quick Pick: Recent Customers */}
             {recentCustomers.length > 0 && (

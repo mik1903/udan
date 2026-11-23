@@ -85,6 +85,12 @@ export const ThermalPrinterService = {
 
     // Bill Info
     lines.push(this.padLine(`Bill: #${order.orderNumber}`, `${dateStr} ${timeStr}`, width));
+    if (order.customerGst) {
+      lines.push(this.padLine('GSTIN (BUYER):', order.customerGst, width));
+      if (order.customerTradeName) {
+        lines.push(this.padLine('BUYER:', order.customerTradeName.slice(0, width - 7), width));
+      }
+    }
     lines.push(this.divider('-', width));
 
     // Column Headers

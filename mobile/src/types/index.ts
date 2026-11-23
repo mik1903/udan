@@ -67,6 +67,9 @@ export interface ParkedCart {
   id: string;
   name: string;
   customerNote?: string;
+  customerGst?: string;
+  customerTradeName?: string;
+  customerAddress?: string;
   items: CartItem[];
   discount: string;
   discountType: 'FIXED' | 'PERCENT';
@@ -90,6 +93,11 @@ export interface Order {
   dynamicUpiUri?: string;
   paymentReference?: string;
   holdNote?: string;
+  customerPhone?: string;
+  customerName?: string;
+  customerGst?: string;
+  customerTradeName?: string;
+  customerAddress?: string;
   createdAt: string;
   paidAt?: string;
   deletedAt?: string;

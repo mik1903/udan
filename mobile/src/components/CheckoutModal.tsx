@@ -34,6 +34,9 @@ interface CheckoutModalProps {
   isProcessing: boolean;
   onConfirmPayment: (putOnHold?: boolean) => void;
   onClose: () => void;
+  isGstStore?: boolean;
+  customerGst?: string;
+  customerTradeName?: string;
 }
 
 export function CheckoutModal({
@@ -49,6 +52,9 @@ export function CheckoutModal({
   isProcessing,
   onConfirmPayment,
   onClose,
+  isGstStore,
+  customerGst,
+  customerTradeName,
 }: CheckoutModalProps) {
   const cashNum = parseFloat(splitCashAmount) || 0;
   const cashVal = Math.min(grandTotal, Math.max(0, cashNum));
@@ -81,6 +87,20 @@ export function CheckoutModal({
               <Text style={styles.amountLabel}>TOTAL BILL DUE</Text>
               <Text style={styles.amountNumber}>₹{grandTotal.toFixed(2)}</Text>
             </View>
+
+            {/* B2B Customer GST Banner if present */}
+            {isGstStore && customerGst ? (
+              <View style={{ backgroundColor: '#EFF6FF', borderRadius: 10, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: '#BFDBFE', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: '#1D4ED8', letterSpacing: 0.5 }}>B2B TAX INVOICE</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A', marginTop: 1 }}>{customerTradeName || 'GST Customer'}</Text>
+                  <Text style={{ fontSize: 11, color: '#2563EB', fontWeight: '600' }}>GSTIN: {customerGst}</Text>
+                </View>
+                <View style={{ backgroundColor: '#DBEAFE', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 }}>
+                  <Text style={{ fontSize: 10, fontWeight: '700', color: '#1D4ED8' }}>B2B</Text>
+                </View>
+              </View>
+            ) : null}
 
             {/* Tender Mode Segmented Control */}
             <Text style={styles.sectionLabel}>PAYMENT METHOD</Text>

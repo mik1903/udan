@@ -184,6 +184,9 @@ export default function App() {
     },
   ]);
   const [activeCartId, setActiveCartId] = useState<string>('cart-1');
+  const [activeCartGst, setActiveCartGst] = useState<string>('');
+  const [activeCartTradeName, setActiveCartTradeName] = useState<string>('');
+  const [activeCartAddress, setActiveCartAddress] = useState<string>('');
   const [parkedCartsModalVisible, setParkedCartsModalVisible] = useState<boolean>(false);
 
   // Sheets & Modals
@@ -372,6 +375,9 @@ export default function App() {
               setCart(active.items || []);
               setDiscount(active.discount || '0');
               setDiscountType(active.discountType || 'PERCENT');
+              setActiveCartGst(active.customerGst || '');
+              setActiveCartTradeName(active.customerTradeName || '');
+              setActiveCartAddress(active.customerAddress || '');
             }
           }
         }
@@ -1045,6 +1051,22 @@ export default function App() {
   function clearCart() {
     setCart([]);
     setDiscount('0');
+    setActiveCartGst('');
+    setActiveCartTradeName('');
+    setActiveCartAddress('');
+  }
+
+  function handleSetCustomerGst(gst: string, tradeName?: string, address?: string) {
+    setActiveCartGst(gst);
+    setActiveCartTradeName(tradeName || '');
+    setActiveCartAddress(address || '');
+    setParkedCarts((prev) =>
+      prev.map((c) =>
+        c.id === activeCartId
+          ? { ...c, customerGst: gst, customerTradeName: tradeName, customerAddress: address, updatedAt: new Date().toISOString() }
+          : c
+      )
+    );
   }
 
   // ===================== MULTI-CART / PARKED TABS MANAGEMENT =====================
@@ -1058,6 +1080,9 @@ export default function App() {
     setCart(target.items || []);
     setDiscount(target.discount || '0');
     setDiscountType(target.discountType || 'PERCENT');
+    setActiveCartGst(target.customerGst || '');
+    setActiveCartTradeName(target.customerTradeName || '');
+    setActiveCartAddress(target.customerAddress || '');
   }
 
   function handleCreateNewCart() {
@@ -1078,6 +1103,9 @@ export default function App() {
     setCart([]);
     setDiscount('0');
     setDiscountType('PERCENT');
+    setActiveCartGst('');
+    setActiveCartTradeName('');
+    setActiveCartAddress('');
   }
 
   function handleParkCurrentCart() {
@@ -1115,6 +1143,9 @@ export default function App() {
       setCart([]);
       setDiscount('0');
       setDiscountType('PERCENT');
+      setActiveCartGst('');
+      setActiveCartTradeName('');
+      setActiveCartAddress('');
     }
   }
 
@@ -1133,6 +1164,9 @@ export default function App() {
       setCart(nextActive.items || []);
       setDiscount(nextActive.discount || '0');
       setDiscountType(nextActive.discountType || 'PERCENT');
+      setActiveCartGst(nextActive.customerGst || '');
+      setActiveCartTradeName(nextActive.customerTradeName || '');
+      setActiveCartAddress(nextActive.customerAddress || '');
     }
   }
 
@@ -1156,6 +1190,9 @@ export default function App() {
       setCart(nextCart.items || []);
       setDiscount(nextCart.discount || '0');
       setDiscountType(nextCart.discountType || 'PERCENT');
+      setActiveCartGst(nextCart.customerGst || '');
+      setActiveCartTradeName(nextCart.customerTradeName || '');
+      setActiveCartAddress(nextCart.customerAddress || '');
       showToast({
         id: Date.now().toString(),
         type: 'INFO',
@@ -1331,6 +1368,12 @@ export default function App() {
         organization?.id,
         user?.id
       );
+
+      if (activeCartGst) {
+        created.customerGst = activeCartGst;
+        created.customerTradeName = activeCartTradeName;
+        created.customerAddress = activeCartAddress;
+      }
 
       if (paymentMode === 'CASH') {
         handleAfterOrderSettled();
@@ -3848,6 +3891,11 @@ export default function App() {
         onClose={() => setCartSheetVisible(false)}
         onProceedToCheckout={() => setCheckoutModalVisible(true)}
         onParkCart={handleParkCurrentCart}
+        isGstStore={isGstStore}
+        customerGst={activeCartGst}
+        customerTradeName={activeCartTradeName}
+        customerAddress={activeCartAddress}
+        onSetCustomerGst={handleSetCustomerGst}
       />
 
       {/* ===================== PARKED CARTS & MULTI-CUSTOMER TABS MODAL ===================== */}
@@ -3894,6 +3942,9 @@ export default function App() {
         isProcessing={isProcessingOrder}
         onConfirmPayment={handleConfirmOrder}
         onClose={() => setCheckoutModalVisible(false)}
+        isGstStore={isGstStore}
+        customerGst={activeCartGst}
+        customerTradeName={activeCartTradeName}
       />
 
       {/* ===================== DYNAMIC UPI QR SHEET (FINTECH RECEIPT STYLE) ===================== */}
@@ -5257,6 +5308,7 @@ export default function App() {
         visible={whatsAppModalVisible}
         order={whatsAppOrder}
         organization={organization}
+        isGstStore={isGstStore}
         onClose={() => {
           setWhatsAppModalVisible(false);
           setWhatsAppOrder(null);

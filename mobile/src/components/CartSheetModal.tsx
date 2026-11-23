@@ -11,6 +11,7 @@ import {
   Platform,
   Keyboard,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import { Product } from '../types';
 import {
@@ -23,9 +24,12 @@ import {
   ReceiptIcon,
   PercentIcon,
   PauseIcon,
+  StoreIcon,
+  CheckCircleIcon,
 } from './Icons';
 import { Colors } from '../theme/colors';
 import { isWeighedOrMeasured, formatQuantityWithUnit } from '../utils/unitHelper';
+import { GstinService } from '../services/gstinService';
 
 interface CartItem {
   product: Product;
@@ -48,6 +52,11 @@ interface CartSheetModalProps {
   onClose: () => void;
   onProceedToCheckout: () => void;
   onParkCart?: () => void;
+  isGstStore?: boolean;
+  customerGst?: string;
+  customerTradeName?: string;
+  customerAddress?: string;
+  onSetCustomerGst?: (gst: string, tradeName?: string, address?: string) => void;
 }
 
 export function CartSheetModal({
@@ -66,12 +75,52 @@ export function CartSheetModal({
   onClose,
   onProceedToCheckout,
   onParkCart,
+  isGstStore,
+  customerGst,
+  customerTradeName,
+  customerAddress,
+  onSetCustomerGst,
 }: CartSheetModalProps) {
   const [internalDiscountType, setInternalDiscountType] = useState<'FIXED' | 'PERCENT'>('PERCENT');
   const [editingItemQty, setEditingItemQty] = useState<{ [id: string]: string }>({});
   const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
   const scrollViewRef = useRef<ScrollView>(null);
   const discountInputRef = useRef<TextInput>(null);
+
+  const [gstInput, setGstInput] = useState<string>(customerGst || '');
+  const [gstExpanded, setGstExpanded] = useState<boolean>(Boolean(customerGst));
+  const [isFetchingGst, setIsFetchingGst] = useState<boolean>(false);
+  const [gstError, setGstError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setGstInput(customerGst || '');
+    if (customerGst) {
+      setGstExpanded(true);
+    }
+  }, [customerGst]);
+
+  const handleFetchGst = async (overrideGst?: string) => {
+    const target = overrideGst !== undefined ? overrideGst : gstInput;
+    const clean = GstinService.sanitize(target);
+    if (!clean || clean.length < 15) {
+      setGstError('Enter a valid 15-character GSTIN');
+      return;
+    }
+    setGstError(null);
+    setIsFetchingGst(true);
+    try {
+      const result = await GstinService.fetchGstinDetails(clean);
+      if (result.success) {
+        onSetCustomerGst?.(result.gstin, result.tradeName, result.address);
+      } else {
+        setGstError(result.error || 'Failed to fetch GST details');
+      }
+    } catch {
+      setGstError('Network error while verifying GSTIN');
+    } finally {
+      setIsFetchingGst(false);
+    }
+  };
 
   const activeDiscountType = discountType !== undefined ? discountType : internalDiscountType;
 
@@ -452,11 +501,113 @@ export function CartSheetModal({
                 )}
               </View>
             )}
+
+            {/* Customer GSTIN / B2B Section - Only available if store is GST-registered */}
+            {isGstStore && cart.length > 0 && (
+              <View style={styles.gstCard}>
+                {!gstExpanded && !customerGst ? (
+                  <TouchableOpacity
+                    style={styles.addGstPillBtn}
+                    onPress={() => setGstExpanded(true)}
+                    activeOpacity={0.8}
+                  >
+                    <StoreIcon size={14} color="#2563EB" strokeWidth={2.2} />
+                    <Text style={styles.addGstPillBtnText}>+ Add Customer GST (B2B Invoice)</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View>
+                    <View style={styles.gstCardHeader}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <StoreIcon size={14} color={Colors.black} strokeWidth={2.2} />
+                        <Text style={styles.gstCardTitle}>B2B Customer GSTIN</Text>
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setGstInput('');
+                          setGstError(null);
+                          onSetCustomerGst?.('', '', '');
+                          setGstExpanded(false);
+                        }}
+                        style={styles.gstClearBtn}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Text style={styles.gstClearBtnText}>Remove</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    {customerGst && customerTradeName ? (
+                      <View style={styles.gstVerifiedCard}>
+                        <View style={styles.gstVerifiedTop}>
+                          <View style={{ flex: 1, marginRight: 8 }}>
+                            <Text style={styles.gstTradeName} numberOfLines={1}>
+                              {customerTradeName}
+                            </Text>
+                            <Text style={styles.gstinCodeText}>GSTIN: {customerGst}</Text>
+                            {customerAddress ? (
+                              <Text style={styles.gstAddressText} numberOfLines={2}>
+                                📍 {customerAddress}
+                              </Text>
+                            ) : null}
+                          </View>
+                          <View style={styles.gstActiveBadge}>
+                            <CheckCircleIcon size={13} color="#059669" />
+                            <Text style={styles.gstActiveBadgeText}>VERIFIED</Text>
+                          </View>
+                        </View>
+                      </View>
+                    ) : (
+                      <View style={styles.gstInputRow}>
+                        <TextInput
+                          style={[styles.gstTextInput, gstError ? styles.gstTextInputError : null]}
+                          placeholder="Enter 15-digit GSTIN"
+                          placeholderTextColor="#94A3B8"
+                          value={gstInput}
+                          onChangeText={(val) => {
+                            const upper = val.toUpperCase().replace(/[^A-Z0-9]/g, '');
+                            setGstInput(upper);
+                            setGstError(null);
+                            if (upper.length === 15) {
+                              handleFetchGst(upper);
+                            }
+                          }}
+                          autoCapitalize="characters"
+                          maxLength={15}
+                        />
+                        <TouchableOpacity
+                          style={[
+                            styles.gstFetchBtn,
+                            (gstInput.length < 15 || isFetchingGst) && styles.gstFetchBtnDisabled,
+                          ]}
+                          onPress={() => handleFetchGst()}
+                          disabled={gstInput.length < 15 || isFetchingGst}
+                          activeOpacity={0.8}
+                        >
+                          {isFetchingGst ? (
+                            <ActivityIndicator size="small" color="#FFFFFF" />
+                          ) : (
+                            <Text style={styles.gstFetchBtnText}>Fetch Details</Text>
+                          )}
+                        </TouchableOpacity>
+                      </View>
+                    )}
+
+                    {gstError ? <Text style={styles.gstErrorText}>{gstError}</Text> : null}
+                  </View>
+                )}
+              </View>
+            )}
           </ScrollView>
 
           {/* Summary Breakdown Footer */}
           {cart.length > 0 && (
             <View style={styles.footerSummary}>
+              {customerGst ? (
+                <View style={styles.summaryB2bBadge}>
+                  <Text style={styles.summaryB2bBadgeText} numberOfLines={1}>
+                    🏢 B2B Invoice · {customerTradeName || customerGst}
+                  </Text>
+                </View>
+              ) : null}
               <View style={styles.summaryLine}>
                 <Text style={styles.summaryLabel}>Subtotal</Text>
                 <Text style={styles.summaryVal}>₹{subtotal.toFixed(2)}</Text>
@@ -978,5 +1129,150 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.4,
+  },
+  gstCard: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    padding: 12,
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  addGstPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+  },
+  addGstPillBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#2563EB',
+  },
+  gstCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  gstCardTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.black,
+    letterSpacing: 0.3,
+  },
+  gstClearBtn: {
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+  },
+  gstClearBtnText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.red,
+  },
+  gstInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  gstTextInput: {
+    flex: 1,
+    height: 38,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+    letterSpacing: 0.8,
+  },
+  gstTextInputError: {
+    borderColor: '#EF4444',
+    backgroundColor: '#FEF2F2',
+  },
+  gstFetchBtn: {
+    backgroundColor: '#2563EB',
+    paddingHorizontal: 12,
+    height: 38,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gstFetchBtnDisabled: {
+    backgroundColor: '#94A3B8',
+  },
+  gstFetchBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  gstVerifiedCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#D1FAE5',
+  },
+  gstVerifiedTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  gstTradeName: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 2,
+  },
+  gstinCodeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#059669',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  gstAddressText: {
+    fontSize: 10.5,
+    color: '#64748B',
+    lineHeight: 14,
+  },
+  gstActiveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  gstActiveBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#059669',
+  },
+  gstErrorText: {
+    fontSize: 11,
+    color: '#EF4444',
+    marginTop: 6,
+    fontWeight: '600',
+  },
+  summaryB2bBadge: {
+    backgroundColor: '#EFF6FF',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  summaryB2bBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#1D4ED8',
   },
 });

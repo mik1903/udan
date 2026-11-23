@@ -6,6 +6,9 @@ import { formatQuantityWithUnit } from '../utils/unitHelper';
 export interface CustomerContact {
   phone: string;
   name?: string;
+  gstNumber?: string;
+  tradeName?: string;
+  address?: string;
   totalSpent: number;
   visitCount: number;
   lastVisit: string; // ISO date
@@ -98,10 +101,14 @@ export const WhatsAppService = {
 
     const refText = order.paymentReference && !order.paymentReference.startsWith('SPLIT:') ? `UTR / Ref: ${order.paymentReference}\n` : '';
 
-    return `🧾 *TAX INVOICE / RECEIPT*
+    const customerSection = order.customerGst
+      ? `👤 *BILLED TO (B2B CUSTOMER):*\n${order.customerTradeName ? `🏢 *${order.customerTradeName.toUpperCase()}*\n` : ''}🏛 *GSTIN:* ${order.customerGst}\n${order.customerAddress ? `📍 ${order.customerAddress}\n` : ''}${divider}\n`
+      : '';
+
+    return `🧾 *${order.customerGst ? 'B2B TAX INVOICE' : 'TAX INVOICE / RECEIPT'}*
 🏪 *${storeName.toUpperCase()}*
 ${address ? `📍 ${address}\n` : ''}${phone ? `📞 Contact: ${phone}\n` : ''}${gstin ? `🏛 GSTIN: ${gstin}\n` : ''}${divider}
-*Bill No:* #${orderNum}
+${customerSection}*Bill No:* #${orderNum}
 *Date & Time:* ${dateStr}, ${timeStr}
 
 *ITEMS PURCHASED:*
@@ -178,7 +185,10 @@ _Please visit again._
     phone: string,
     amount: number,
     orderNumber: string,
-    name?: string
+    name?: string,
+    gstNumber?: string,
+    tradeName?: string,
+    address?: string
   ): Promise<CustomerContact[]> {
     try {
       const sanitizedPhone = this.cleanPhoneNumber(phone);
@@ -192,6 +202,9 @@ _Please visit again._
         existing[existingIdx] = {
           ...existing[existingIdx],
           name: name?.trim() || existing[existingIdx].name,
+          gstNumber: gstNumber?.trim() || existing[existingIdx].gstNumber,
+          tradeName: tradeName?.trim() || existing[existingIdx].tradeName,
+          address: address?.trim() || existing[existingIdx].address,
           totalSpent: (existing[existingIdx].totalSpent || 0) + amount,
           visitCount: (existing[existingIdx].visitCount || 0) + 1,
           lastVisit: now,
@@ -201,6 +214,9 @@ _Please visit again._
         existing.unshift({
           phone: sanitizedPhone,
           name: name?.trim() || undefined,
+          gstNumber: gstNumber?.trim() || undefined,
+          tradeName: tradeName?.trim() || undefined,
+          address: address?.trim() || undefined,
           totalSpent: amount,
           visitCount: 1,
           lastVisit: now,
