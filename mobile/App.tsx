@@ -229,7 +229,7 @@ export default function App() {
   const [newProdCost, setNewProdCost] = useState<string>('');
   const [newProdStock, setNewProdStock] = useState<string>('20');
   const [newProdTax, setNewProdTax] = useState<string>('0');
-  const [newProdCategory, setNewProdCategory] = useState<string>('General');
+  const [newProdCategory, setNewProdCategory] = useState<string>('');
   const [newProdIsNewCategory, setNewProdIsNewCategory] = useState<boolean>(false);
   const [newProdCustomCategory, setNewProdCustomCategory] = useState<string>('');
   const [newProdCatDropdownVisible, setNewProdCatDropdownVisible] = useState<boolean>(false);
@@ -1516,8 +1516,10 @@ export default function App() {
       setNewProdSku('');
       setNewProdBarcode('');
       setNewProdStock('20');
+      setNewProdCategory('');
       setNewProdIsNewCategory(false);
       setNewProdCustomCategory('');
+      setNewProdCatDropdownVisible(false);
       await loadProducts();
       showToast({
         id: Date.now().toString(),
@@ -1533,6 +1535,22 @@ export default function App() {
         message: err.message,
       });
     }
+  }
+
+  function handleOpenNewProduct() {
+    setNewProdImage(null);
+    setNewProdName('');
+    setNewProdPrice('');
+    setNewProdCost('');
+    setNewProdSku('');
+    setNewProdBarcode('');
+    setNewProdStock('20');
+    setNewProdUnit('PACK');
+    setNewProdCategory('');
+    setNewProdIsNewCategory(false);
+    setNewProdCustomCategory('');
+    setNewProdCatDropdownVisible(false);
+    setNewProductModalVisible(true);
   }
 
   // Restock Submit
@@ -2112,7 +2130,7 @@ export default function App() {
             isAdmin={activeUserRole === 'OWNER'}
             refreshing={isRefreshing}
             onRefresh={handleUserPullToRefresh}
-            onOpenNewProduct={() => setNewProductModalVisible(true)}
+            onOpenNewProduct={handleOpenNewProduct}
             onOpenRestock={(product) => {
               setSelectedProductToRestock(product);
               setRestockModalVisible(true);
@@ -3742,7 +3760,7 @@ export default function App() {
               style={styles.fabMenuItem}
               onPress={() => {
                 setFabMenuVisible(false);
-                setNewProductModalVisible(true);
+                handleOpenNewProduct();
               }}
             >
               <View style={styles.fabMenuIcon}>
@@ -3979,7 +3997,14 @@ export default function App() {
           <View style={styles.formCard}>
             <View style={styles.formHeader}>
               <Text style={styles.formTitle}>Add Product to Catalog</Text>
-              <TouchableOpacity onPress={() => { setNewProductModalVisible(false); setNewProdImage(null); }}>
+              <TouchableOpacity onPress={() => {
+                setNewProductModalVisible(false);
+                setNewProdImage(null);
+                setNewProdCategory('');
+                setNewProdIsNewCategory(false);
+                setNewProdCustomCategory('');
+                setNewProdCatDropdownVisible(false);
+              }}>
                 <CloseIcon size={20} color={Colors.muted} />
               </TouchableOpacity>
             </View>
@@ -4050,7 +4075,6 @@ export default function App() {
                   styles.formDropdownBtn,
                   isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
                   newProdCatDropdownVisible && { borderColor: isDarkMode ? '#FFFFFF' : '#000000', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-                  newProdIsNewCategory && { borderColor: '#93C5FD', backgroundColor: isDarkMode ? '#1E293B' : '#EFF6FF' },
                 ]}
                 onPress={() => setNewProdCatDropdownVisible(!newProdCatDropdownVisible)}
                 activeOpacity={0.7}
@@ -4059,13 +4083,11 @@ export default function App() {
                   style={[
                     styles.formDropdownBtnText,
                     isDarkMode && { color: '#FFFFFF' },
-                    newProdIsNewCategory && { color: '#2563EB', fontWeight: '700' },
+                    (!newProdCategory || newProdIsNewCategory) && { color: isDarkMode ? '#94A3B8' : Colors.muted },
                   ]}
                   numberOfLines={1}
                 >
-                  {newProdIsNewCategory
-                    ? (newProdCustomCategory.trim() ? `+ ${newProdCustomCategory.trim()}` : '+ New Category (Custom)')
-                    : (newProdCategory || 'Select Category')}
+                  {!newProdIsNewCategory && newProdCategory ? newProdCategory : 'Select Category'}
                 </Text>
                 <ChevronDownIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.muted} strokeWidth={2.2} />
               </TouchableOpacity>
@@ -4078,6 +4100,31 @@ export default function App() {
                   ]}
                 >
                   <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                    <TouchableOpacity
+                      style={[
+                        styles.dropdownMenuItem,
+                        !newProdIsNewCategory && !newProdCategory && styles.dropdownMenuItemActive,
+                        isDarkMode && !newProdIsNewCategory && !newProdCategory && { backgroundColor: '#1E2433' },
+                      ]}
+                      onPress={() => {
+                        setNewProdIsNewCategory(false);
+                        setNewProdCategory('');
+                        setNewProdCatDropdownVisible(false);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.dropdownMenuItemText,
+                          !newProdIsNewCategory && !newProdCategory && styles.dropdownMenuItemTextActive,
+                          isDarkMode && { color: !newProdIsNewCategory && !newProdCategory ? '#FFFFFF' : '#CBD5E1' },
+                        ]}
+                      >
+                        Select Category
+                      </Text>
+                      {!newProdIsNewCategory && !newProdCategory && <CheckCircleIcon size={18} color="#10B981" />}
+                    </TouchableOpacity>
+
                     {existingCategories.map((cat) => {
                       const isSelected = !newProdIsNewCategory && newProdCategory === cat;
                       return (
@@ -4127,7 +4174,7 @@ export default function App() {
                           { color: '#2563EB', fontWeight: '700' },
                         ]}
                       >
-                        + Create New Category
+                        + Or Create Category
                       </Text>
                       {newProdIsNewCategory && <CheckCircleIcon size={18} color="#2563EB" />}
                     </TouchableOpacity>
@@ -4137,13 +4184,14 @@ export default function App() {
 
               {newProdIsNewCategory && (
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={[styles.fieldLabel, { color: '#2563EB' }]}>New Category Name *</Text>
+                  <Text style={[styles.fieldLabel, { color: '#2563EB' }]}>Or Create Category *</Text>
                   <TextInput
                     style={[styles.fieldInput, { borderColor: '#93C5FD', backgroundColor: isDarkMode ? '#1E293B' : '#EFF6FF' }]}
-                    placeholder="Enter new category name..."
+                    placeholder="Enter category name..."
                     placeholderTextColor={Colors.muted}
                     value={newProdCustomCategory}
                     onChangeText={setNewProdCustomCategory}
+                    autoFocus
                   />
                 </View>
               )}
@@ -4394,7 +4442,6 @@ export default function App() {
                   styles.formDropdownBtn,
                   isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
                   editStockCatDropdownVisible && { borderColor: isDarkMode ? '#FFFFFF' : '#000000', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-                  editStockIsNewCategory && { borderColor: '#93C5FD', backgroundColor: isDarkMode ? '#1E293B' : '#EFF6FF' },
                 ]}
                 onPress={() => setEditStockCatDropdownVisible(!editStockCatDropdownVisible)}
                 activeOpacity={0.7}
@@ -4403,13 +4450,11 @@ export default function App() {
                   style={[
                     styles.formDropdownBtnText,
                     isDarkMode && { color: '#FFFFFF' },
-                    editStockIsNewCategory && { color: '#2563EB', fontWeight: '700' },
+                    (!editStockCategory || editStockIsNewCategory) && { color: isDarkMode ? '#94A3B8' : Colors.muted },
                   ]}
                   numberOfLines={1}
                 >
-                  {editStockIsNewCategory
-                    ? (editStockCustomCategory.trim() ? `+ ${editStockCustomCategory.trim()}` : '+ New Category (Custom)')
-                    : (editStockCategory || 'Select Category')}
+                  {!editStockIsNewCategory && editStockCategory ? editStockCategory : 'Select Category'}
                 </Text>
                 <ChevronDownIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.muted} strokeWidth={2.2} />
               </TouchableOpacity>
@@ -4422,6 +4467,31 @@ export default function App() {
                   ]}
                 >
                   <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                    <TouchableOpacity
+                      style={[
+                        styles.dropdownMenuItem,
+                        !editStockIsNewCategory && !editStockCategory && styles.dropdownMenuItemActive,
+                        isDarkMode && !editStockIsNewCategory && !editStockCategory && { backgroundColor: '#1E2433' },
+                      ]}
+                      onPress={() => {
+                        setEditStockIsNewCategory(false);
+                        setEditStockCategory('');
+                        setEditStockCatDropdownVisible(false);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.dropdownMenuItemText,
+                          !editStockIsNewCategory && !editStockCategory && styles.dropdownMenuItemTextActive,
+                          isDarkMode && { color: !editStockIsNewCategory && !editStockCategory ? '#FFFFFF' : '#CBD5E1' },
+                        ]}
+                      >
+                        Select Category
+                      </Text>
+                      {!editStockIsNewCategory && !editStockCategory && <CheckCircleIcon size={18} color="#10B981" />}
+                    </TouchableOpacity>
+
                     {existingCategories.map((cat) => {
                       const isSelected = !editStockIsNewCategory && editStockCategory === cat;
                       return (
@@ -4471,7 +4541,7 @@ export default function App() {
                           { color: '#2563EB', fontWeight: '700' },
                         ]}
                       >
-                        + Create New Category
+                        + Or Create Category
                       </Text>
                       {editStockIsNewCategory && <CheckCircleIcon size={18} color="#2563EB" />}
                     </TouchableOpacity>
@@ -4481,13 +4551,14 @@ export default function App() {
 
               {editStockIsNewCategory && (
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={[styles.fieldLabel, { color: '#2563EB' }]}>New Category Name *</Text>
+                  <Text style={[styles.fieldLabel, { color: '#2563EB' }]}>Or Create Category *</Text>
                   <TextInput
                     style={[styles.fieldInput, { borderColor: '#93C5FD', backgroundColor: isDarkMode ? '#1E293B' : '#EFF6FF' }]}
-                    placeholder="Enter new category name..."
+                    placeholder="Enter category name..."
                     placeholderTextColor={Colors.muted}
                     value={editStockCustomCategory}
                     onChangeText={setEditStockCustomCategory}
+                    autoFocus
                   />
                 </View>
               )}
