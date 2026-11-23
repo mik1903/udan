@@ -81,6 +81,16 @@ function AlertTriangleIcon({ size = 14, color = '#F59E0B' }: { size?: number; co
   );
 }
 
+function ShoppingBagSmallIcon({ size = 15, color = '#111827' }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+      <Line x1="3" y1="6" x2="21" y2="6" />
+      <Path d="M16 10a4 4 0 0 1-8 0" />
+    </Svg>
+  );
+}
+
 // ─── Sparkline Chart Component ────────────────────────────────────────────────
 function Sparkline({
   data,
@@ -229,6 +239,10 @@ export function AnalyzerView({
   }, 0);
   const grossProfit = totalRevenue - totalCOGS;
   const profitMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
+  const totalUnitsSold = paidOrders.reduce(
+    (sum, o) => sum + (o.items?.reduce((acc, it) => acc + (it.quantity || 1), 0) || 1),
+    0
+  );
 
   const cashSales = paidOrders.reduce((s, o) => {
     if (o.paymentMode === 'CASH') return s + o.totalAmount;
@@ -604,95 +618,9 @@ export function AnalyzerView({
 
   return (
     <View style={[styles.root, isDarkMode && { backgroundColor: '#0B0D13' }]}>
-      {/* ── Top Header ─────────────────────────────────────────────── */}
-      <View style={[styles.header, isDarkMode && { backgroundColor: '#12141A', borderBottomColor: '#20232B' }]}>
-        <View>
-          <Text style={[styles.heading, isDarkMode && { color: '#FFFFFF' }]}>Analyser</Text>
-          <Text style={[styles.subheading, isDarkMode && { color: '#94A3B8' }]}>Business intelligence & insights</Text>
-        </View>
-        <View style={styles.headerRight}>
-          {Boolean(onOpenZReport) && (
-            <TouchableOpacity
-              style={[styles.zReportHeaderBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
-              onPress={onOpenZReport}
-              activeOpacity={0.8}
-            >
-              <ReceiptIcon size={14} color={isDarkMode ? '#FFFFFF' : '#000000'} />
-              <Text style={[styles.zReportHeaderBtnText, isDarkMode && { color: '#FFFFFF' }]}>Z-Report</Text>
-            </TouchableOpacity>
-          )}
-          {Boolean(onOpenCustomerDirectory) && (
-            <TouchableOpacity
-              style={[styles.customerDirectoryPill, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
-              onPress={onOpenCustomerDirectory}
-              activeOpacity={0.8}
-            >
-              <UsersIcon size={14} color={isDarkMode ? '#FFFFFF' : '#000000'} />
-              <Text style={[styles.customerDirectoryPillText, isDarkMode && { color: '#FFFFFF' }]}>Customers</Text>
-            </TouchableOpacity>
-          )}
-          {holdOrders.length > 0 && (
-            <View style={styles.queueBadge}>
-              <View style={styles.queueDot} />
-              <Text style={styles.queueBadgeText}>{holdOrders.length} Pending</Text>
-            </View>
-          )}
-        </View>
-      </View>
-
-      {/* ── Period Selector ─────────────────────────────────────────── */}
-      <View style={[styles.periodRow, isDarkMode && { backgroundColor: '#12141A' }]}>
-        {PERIODS.map((p) => (
-          <TouchableOpacity
-            key={p}
-            style={[
-              styles.periodPill,
-              period === p && styles.periodPillActive,
-              isDarkMode && (period === p
-                ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-            ]}
-            onPress={() => setPeriod(p)}
-            activeOpacity={0.75}
-          >
-            <Text style={[
-              styles.periodPillText,
-              period === p && styles.periodPillTextActive,
-              isDarkMode && (period === p ? { color: '#0F1115' } : { color: '#94A3B8' }),
-            ]}>
-              {periodLabel[p]}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* ── Section Tabs ────────────────────────────────────────────── */}
-      <View style={[styles.sectionTabRow, isDarkMode && { backgroundColor: '#12141A', borderBottomColor: '#20232B' }]}>
-        {(['overview', 'sales', 'stock', 'queue'] as const).map((sec) => (
-          <TouchableOpacity
-            key={sec}
-            style={[
-              styles.sectionTab,
-              activeSection === sec && styles.sectionTabActive,
-              isDarkMode && activeSection === sec && { borderBottomColor: '#FFFFFF' },
-            ]}
-            onPress={() => setActiveSection(sec)}
-            activeOpacity={0.75}
-          >
-            <Text style={[
-              styles.sectionTabText,
-              activeSection === sec && styles.sectionTabTextActive,
-              isDarkMode && { color: activeSection === sec ? '#FFFFFF' : '#64748B' },
-            ]}>
-              {sec === 'overview' ? 'Overview' : sec === 'sales' ? 'Sales' : sec === 'stock' ? 'Stock' : `Queue${holdOrders.length > 0 ? ` (${holdOrders.length})` : ''}`}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, isDarkMode && { backgroundColor: '#0B0D13' }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           onRefresh ? (
@@ -705,6 +633,96 @@ export function AnalyzerView({
           ) : undefined
         }
       >
+        {/* ── Top Header ─────────────────────────────────────────────── */}
+        <View style={styles.header}>
+          <View style={{ flex: 1, marginRight: 8 }}>
+            <Text style={[styles.heading, isDarkMode && { color: '#FFFFFF' }]}>Analyser</Text>
+            <Text style={[styles.subheading, isDarkMode && { color: '#94A3B8' }]}>Business intelligence & insights</Text>
+          </View>
+          <View style={styles.headerRight}>
+            {Boolean(onOpenZReport) && (
+              <TouchableOpacity
+                style={[styles.zReportHeaderBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
+                onPress={onOpenZReport}
+                activeOpacity={0.8}
+              >
+                <ReceiptIcon size={13} color={isDarkMode ? '#FFFFFF' : '#000000'} />
+                <Text style={[styles.zReportHeaderBtnText, isDarkMode && { color: '#FFFFFF' }]}>Z-Report</Text>
+              </TouchableOpacity>
+            )}
+            {Boolean(onOpenCustomerDirectory) && (
+              <TouchableOpacity
+                style={[styles.customerDirectoryPill, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
+                onPress={onOpenCustomerDirectory}
+                activeOpacity={0.8}
+              >
+                <UsersIcon size={13} color={isDarkMode ? '#FFFFFF' : '#000000'} />
+                <Text style={[styles.customerDirectoryPillText, isDarkMode && { color: '#FFFFFF' }]}>Customers</Text>
+              </TouchableOpacity>
+            )}
+            {holdOrders.length > 0 && (
+              <View style={styles.queueBadge}>
+                <View style={styles.queueDot} />
+                <Text style={styles.queueBadgeText}>{holdOrders.length} Pending</Text>
+              </View>
+            )}
+          </View>
+        </View>
+
+        {/* ── Period Selector ─────────────────────────────────────────── */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.periodScrollWrapper}
+          contentContainerStyle={styles.periodScrollContent}
+        >
+          {PERIODS.map((p) => (
+            <TouchableOpacity
+              key={p}
+              style={[
+                styles.periodPill,
+                period === p && styles.periodPillActive,
+                isDarkMode && (period === p
+                  ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
+                  : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
+              ]}
+              onPress={() => setPeriod(p)}
+              activeOpacity={0.75}
+            >
+              <Text style={[
+                styles.periodPillText,
+                period === p && styles.periodPillTextActive,
+                isDarkMode && (period === p ? { color: '#0F1115' } : { color: '#94A3B8' }),
+              ]}>
+                {periodLabel[p]}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        {/* ── Section Tabs ────────────────────────────────────────────── */}
+        <View style={[styles.sectionTabRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
+          {(['overview', 'sales', 'stock', 'queue'] as const).map((sec) => (
+            <TouchableOpacity
+              key={sec}
+              style={[
+                styles.sectionTab,
+                activeSection === sec && styles.sectionTabActive,
+                isDarkMode && activeSection === sec && { borderBottomColor: '#FFFFFF' },
+              ]}
+              onPress={() => setActiveSection(sec)}
+              activeOpacity={0.75}
+            >
+              <Text style={[
+                styles.sectionTabText,
+                activeSection === sec && styles.sectionTabTextActive,
+                isDarkMode && { color: activeSection === sec ? '#FFFFFF' : '#64748B' },
+              ]}>
+                {sec === 'overview' ? 'Overview' : sec === 'sales' ? 'Sales' : sec === 'stock' ? 'Stock' : `Queue${holdOrders.length > 0 ? ` (${holdOrders.length})` : ''}`}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
         {/* ════════════════════ OVERVIEW ════════════════════ */}
         {activeSection === 'overview' && (
           <>
@@ -742,22 +760,26 @@ export function AnalyzerView({
             <View style={styles.kpiGrid}>
               {/* Revenue */}
               <View style={[styles.kpiCard, styles.kpiCardPrimary, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-                <Text style={styles.kpiLabelLight}>Total Revenue</Text>
-                <Text style={styles.kpiValueLight}>{fmt(totalRevenue)}</Text>
-                {revenueGrowth !== null && (
-                  <View style={styles.kpiTrendRow}>
-                    {revenueGrowth >= 0 ? (
-                      <TrendUpIcon size={12} color="#A7F3D0" />
-                    ) : (
-                      <TrendDownIcon size={12} color="#FCA5A5" />
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                  <View>
+                    <Text style={styles.kpiLabelLight}>Total Revenue</Text>
+                    <Text style={styles.kpiValueLight}>{fmt(totalRevenue)}</Text>
+                    {revenueGrowth !== null && (
+                      <View style={styles.kpiTrendRow}>
+                        {revenueGrowth >= 0 ? (
+                          <TrendUpIcon size={12} color="#A7F3D0" />
+                        ) : (
+                          <TrendDownIcon size={12} color="#FCA5A5" />
+                        )}
+                        <Text style={styles.kpiTrendTextLight}>
+                          {revenueGrowth >= 0 ? '+' : ''}{revenueGrowth.toFixed(1)}%
+                        </Text>
+                      </View>
                     )}
-                    <Text style={styles.kpiTrendTextLight}>
-                      {revenueGrowth >= 0 ? '+' : ''}{revenueGrowth.toFixed(1)}%
-                    </Text>
                   </View>
-                )}
-                <View style={styles.sparklineWrap}>
-                  <Sparkline data={sparklineData} color="#34D399" width={120} height={36} />
+                  <View style={styles.sparklineWrap}>
+                    <Sparkline data={sparklineData} color="#34D399" width={110} height={28} />
+                  </View>
                 </View>
               </View>
 
@@ -791,6 +813,16 @@ export function AnalyzerView({
                   {fmt(paidOrders.length > 0 ? totalRevenue / paidOrders.length : 0)}
                 </Text>
                 <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>per transaction</Text>
+              </View>
+
+              {/* Items Sold */}
+              <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+                <View style={[styles.kpiIconBox, { backgroundColor: isDarkMode ? '#20232B' : '#FEF3C7' }]}>
+                  <ShoppingBagSmallIcon size={14} color={Colors.amber} />
+                </View>
+                <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>Items Sold</Text>
+                <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>{totalUnitsSold}</Text>
+                <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>units moved</Text>
               </View>
             </View>
 
@@ -1178,12 +1210,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 10,
+    paddingTop: 4,
+    marginBottom: 8,
   },
   heading: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '800',
     color: Colors.textPrimary,
     letterSpacing: -0.5,
@@ -1198,9 +1229,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     backgroundColor: Colors.amberBg,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#FDE68A',
   },
@@ -1211,23 +1242,23 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.amber,
   },
   queueBadgeText: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     color: Colors.amberText,
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   customerDirectoryPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 10,
+    gap: 4,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 8,
     paddingVertical: 5,
-    borderRadius: 20,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
@@ -1239,11 +1270,11 @@ const styles = StyleSheet.create({
   zReportHeaderBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#F1F3F5',
-    paddingHorizontal: 10,
+    gap: 4,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 8,
     paddingVertical: 5,
-    borderRadius: 20,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
@@ -1257,34 +1288,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: Colors.surface,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 16,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: Colors.border,
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.03,
-    shadowRadius: 6,
+    shadowRadius: 4,
     elevation: 1,
   },
   zReportBannerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     flex: 1,
     marginRight: 10,
   },
   zReportBannerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: '#F1F3F5',
     alignItems: 'center',
     justifyContent: 'center',
   },
   zReportBannerTitle: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '800',
     color: Colors.textPrimary,
   },
@@ -1301,62 +1332,77 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   zReportBannerSub: {
-    fontSize: 11.5,
+    fontSize: 10.5,
     color: Colors.textSecondary,
     marginTop: 2,
-    lineHeight: 16,
+    lineHeight: 14,
   },
   zReportBannerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: Colors.black,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
   },
   zReportBannerBtnText: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
     color: '#FFFFFF',
   },
 
   // Period pills
+  periodScrollWrapper: {
+    marginHorizontal: -16,
+    marginBottom: 8,
+  },
+  periodScrollContent: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingBottom: 2,
+  },
   periodRow: {
     flexDirection: 'row',
     paddingHorizontal: 16,
     gap: 6,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   periodPill: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceRaised,
+    paddingVertical: 5.5,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   periodPillActive: {
     backgroundColor: Colors.black,
+    borderColor: Colors.black,
   },
   periodPillText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     color: Colors.textSecondary,
   },
   periodPillTextActive: {
     color: '#fff',
+    fontWeight: '700',
   },
 
   // Section tabs
   sectionTabRow: {
     flexDirection: 'row',
+    marginHorizontal: -16,
     paddingHorizontal: 16,
     gap: 0,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
-    marginBottom: 14,
+    marginBottom: 10,
   },
   sectionTab: {
-    paddingVertical: 8,
+    paddingVertical: 6,
     paddingHorizontal: 10,
     borderBottomWidth: 2,
     borderBottomColor: 'transparent',
@@ -1366,79 +1412,87 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.black,
   },
   sectionTabText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
     color: Colors.textMuted,
   },
   sectionTabTextActive: {
     color: Colors.black,
+    fontWeight: '700',
   },
 
   // Scroll
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 16, paddingBottom: 20 },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 110 },
 
   // KPI Grid
   kpiGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 14,
+    gap: 8,
+    marginBottom: 10,
   },
   kpiCard: {
     flex: 1,
-    minWidth: '45%',
+    minWidth: '47%',
     backgroundColor: Colors.surface,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 14,
+    padding: 12,
     borderWidth: 1,
     borderColor: Colors.border,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 3,
+    elevation: 1,
   },
   kpiCardPrimary: {
     backgroundColor: Colors.black,
     minWidth: '100%',
     borderColor: Colors.black,
+    borderRadius: 14,
+    padding: 14,
   },
   kpiIconBox: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 26,
+    height: 26,
+    borderRadius: 7,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   kpiLabel: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
     color: Colors.textMuted,
-    marginBottom: 4,
+    marginBottom: 2,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   kpiLabelLight: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
     color: 'rgba(255,255,255,0.6)',
-    marginBottom: 4,
+    marginBottom: 2,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   kpiValue: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '800',
     color: Colors.textPrimary,
-    letterSpacing: -0.5,
+    letterSpacing: -0.3,
   },
   kpiValueLight: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '800',
     color: '#fff',
-    letterSpacing: -1,
+    letterSpacing: -0.5,
   },
   kpiSub: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: Colors.textMuted,
-    marginTop: 2,
+    marginTop: 1,
   },
   kpiTrendRow: {
     flexDirection: 'row',
@@ -1452,24 +1506,29 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.75)',
   },
   sparklineWrap: {
-    marginTop: 10,
+    marginTop: 6,
     opacity: 0.7,
   },
 
   // Section cards
   sectionCard: {
     backgroundColor: Colors.surface,
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 14,
+    padding: 12,
     borderWidth: 1,
     borderColor: Colors.border,
-    marginBottom: 14,
+    marginBottom: 10,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 3,
+    elevation: 1,
   },
   cardTitle: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: Colors.textPrimary,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   cardTitleRow: {
     flexDirection: 'row',
