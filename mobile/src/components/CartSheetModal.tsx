@@ -107,6 +107,50 @@ export function CartSheetModal({
   const [gstError, setGstError] = useState<string | null>(null);
   const [isLiveGstVerified, setIsLiveGstVerified] = useState<boolean>(false);
 
+  const [customerSuggestions, setCustomerSuggestions] = useState<
+    Array<{
+      gstNumber: string;
+      tradeName?: string;
+      name?: string;
+      phone?: string;
+      address?: string;
+    }>
+  >([]);
+  const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
+
+  const loadSuggestions = async (q?: string) => {
+    try {
+      const list = await GstinService.getSavedCustomers(q);
+      setCustomerSuggestions(list);
+      setShowSuggestions(list.length > 0);
+    } catch {
+      setCustomerSuggestions([]);
+      setShowSuggestions(false);
+    }
+  };
+
+  const handleSelectCustomer = async (cust: {
+    gstNumber: string;
+    tradeName?: string;
+    name?: string;
+    phone?: string;
+    address?: string;
+  }) => {
+    setShowSuggestions(false);
+    setGstInput(cust.gstNumber);
+    setTradeNameInput(cust.tradeName || '');
+    setNameInput(cust.name || '');
+    const cleanPhone = cust.phone ? cust.phone.replace(/^91/, '').slice(0, 10) : '';
+    setPhoneInput(cleanPhone);
+
+    await handleFetchGst(cust.gstNumber, {
+      tradeName: cust.tradeName,
+      name: cust.name,
+      phone: cleanPhone,
+      address: cust.address,
+    });
+  };
+
   useEffect(() => {
     setGstInput(customerGst || '');
     setTradeNameInput(customerTradeName || '');
@@ -117,7 +161,10 @@ export function CartSheetModal({
     }
   }, [customerGst, customerTradeName, customerName, customerPhone]);
 
-  const handleFetchGst = async (overrideGst?: string) => {
+  const handleFetchGst = async (
+    overrideGst?: string,
+    presetData?: { tradeName?: string; name?: string; phone?: string; address?: string }
+  ) => {
     const target = overrideGst !== undefined ? overrideGst : gstInput;
     const clean = GstinService.sanitize(target);
     if (!clean || clean.length < 15) {
@@ -126,21 +173,28 @@ export function CartSheetModal({
     }
     setGstError(null);
     setIsFetchingGst(true);
+    setShowSuggestions(false);
     try {
       const result = await GstinService.fetchGstinDetails(clean);
       if (result.success) {
         setIsLiveGstVerified(Boolean(result.isLiveFetched));
-        const resolvedTradeName = result.tradeName || tradeNameInput;
+        const resolvedTradeName = result.tradeName || presetData?.tradeName || tradeNameInput;
         const isProprietor = result.pan && result.pan.charAt(3) === 'P';
-        const resolvedName = result.contactName || (isProprietor ? result.legalName : '') || nameInput;
-        const resolvedPhone = result.mobile || phoneInput;
+        const resolvedName =
+          result.contactName ||
+          (isProprietor ? result.legalName : '') ||
+          presetData?.name ||
+          nameInput;
+        const resolvedPhone = presetData?.phone || result.mobile || phoneInput;
+        const resolvedAddress = result.address || presetData?.address || '';
+
         setTradeNameInput(resolvedTradeName);
         setNameInput(resolvedName);
         if (resolvedPhone) setPhoneInput(resolvedPhone);
         onSetCustomerGst?.(
           result.gstin,
           resolvedTradeName,
-          result.address,
+          resolvedAddress,
           resolvedName,
           resolvedPhone
         );
@@ -149,7 +203,7 @@ export function CartSheetModal({
           resolvedTradeName,
           resolvedName,
           resolvedPhone,
-          result.address
+          resolvedAddress
         );
       } else {
         setGstError(result.error || 'Failed to fetch GST details');
@@ -710,38 +764,104 @@ export function CartSheetModal({
                         ) : null}
                       </View>
                     ) : (
-                      <View style={styles.gstInputRow}>
-                        <TextInput
-                          style={[styles.gstTextInput, gstError ? styles.gstTextInputError : null]}
-                          placeholder="Enter 15-digit GSTIN"
-                          placeholderTextColor="#94A3B8"
-                          value={gstInput}
-                          onChangeText={(val) => {
-                            const upper = val.toUpperCase().replace(/[^A-Z0-9]/g, '');
-                            setGstInput(upper);
-                            setGstError(null);
-                            if (upper.length === 15) {
-                              handleFetchGst(upper);
-                            }
-                          }}
-                          autoCapitalize="characters"
-                          maxLength={15}
-                        />
-                        <TouchableOpacity
-                          style={[
-                            styles.gstFetchBtn,
-                            (gstInput.length < 15 || isFetchingGst) && styles.gstFetchBtnDisabled,
-                          ]}
-                          onPress={() => handleFetchGst()}
-                          disabled={gstInput.length < 15 || isFetchingGst}
-                          activeOpacity={0.8}
-                        >
-                          {isFetchingGst ? (
-                            <ActivityIndicator size="small" color="#FFFFFF" />
-                          ) : (
-                            <Text style={styles.gstFetchBtnText}>Fetch Details</Text>
-                          )}
-                        </TouchableOpacity>
+                      <View>
+                        <View style={styles.gstInputRow}>
+                          <TextInput
+                            style={[styles.gstTextInput, gstError ? styles.gstTextInputError : null]}
+                            placeholder="Enter 15-digit GSTIN or name..."
+                            placeholderTextColor="#94A3B8"
+                            value={gstInput}
+                            onChangeText={(val) => {
+                              const upper = val.toUpperCase().replace(/[^A-Z0-9]/g, '');
+                              setGstInput(upper);
+                              setGstError(null);
+                              if (upper.length > 0) {
+                                loadSuggestions(upper);
+                              } else {
+                                setShowSuggestions(false);
+                              }
+                              if (upper.length === 15) {
+                                setShowSuggestions(false);
+                                handleFetchGst(upper);
+                              }
+                            }}
+                            onFocus={() => {
+                              loadSuggestions(gstInput);
+                            }}
+                            autoCapitalize="characters"
+                            maxLength={15}
+                          />
+                          <TouchableOpacity
+                            style={[
+                              styles.gstFetchBtn,
+                              (gstInput.length < 15 || isFetchingGst) && styles.gstFetchBtnDisabled,
+                            ]}
+                            onPress={() => handleFetchGst()}
+                            disabled={gstInput.length < 15 || isFetchingGst}
+                            activeOpacity={0.8}
+                          >
+                            {isFetchingGst ? (
+                              <ActivityIndicator size="small" color="#FFFFFF" />
+                            ) : (
+                              <Text style={styles.gstFetchBtnText}>Fetch Details</Text>
+                            )}
+                          </TouchableOpacity>
+                        </View>
+
+                        {/* Dropdown Suggestions List While Typing */}
+                        {showSuggestions && customerSuggestions.length > 0 && (
+                          <View style={styles.suggestionsContainer}>
+                            <View style={styles.suggestionsHeader}>
+                              <Text style={styles.suggestionsHeaderTitle}>
+                                SAVED B2B CUSTOMERS ({customerSuggestions.length})
+                              </Text>
+                              <TouchableOpacity
+                                onPress={() => setShowSuggestions(false)}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                              >
+                                <CloseIcon size={12} color="#94A3B8" />
+                              </TouchableOpacity>
+                            </View>
+                            <ScrollView
+                              style={styles.suggestionsList}
+                              keyboardShouldPersistTaps="handled"
+                              nestedScrollEnabled
+                            >
+                              {customerSuggestions.map((item) => (
+                                <TouchableOpacity
+                                  key={item.gstNumber}
+                                  style={styles.suggestionItem}
+                                  onPress={() => handleSelectCustomer(item)}
+                                  activeOpacity={0.7}
+                                >
+                                  <View style={styles.suggestionIconWrap}>
+                                    <StoreIcon size={14} color="#2563EB" strokeWidth={2.2} />
+                                  </View>
+                                  <View style={{ flex: 1 }}>
+                                    <View style={styles.suggestionTopRow}>
+                                      <Text style={styles.suggestionTradeName} numberOfLines={1}>
+                                        {item.tradeName || item.name || 'GST Customer'}
+                                      </Text>
+                                      {item.phone ? (
+                                        <View style={styles.suggestionPhoneBadge}>
+                                          <Text style={styles.suggestionPhoneText}>📞 +91 {item.phone}</Text>
+                                        </View>
+                                      ) : null}
+                                    </View>
+                                    <View style={styles.suggestionBottomRow}>
+                                      <Text style={styles.suggestionGstinText}>{item.gstNumber}</Text>
+                                      {item.name && item.tradeName && item.name !== item.tradeName ? (
+                                        <Text style={styles.suggestionContactText} numberOfLines={1}>
+                                          👤 {item.name}
+                                        </Text>
+                                      ) : null}
+                                    </View>
+                                  </View>
+                                </TouchableOpacity>
+                              ))}
+                            </ScrollView>
+                          </View>
+                        )}
                       </View>
                     )}
 
@@ -1481,5 +1601,98 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#1D4ED8',
+  },
+  suggestionsContainer: {
+    marginTop: 8,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 3,
+    maxHeight: 220,
+  },
+  suggestionsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: '#F8FAFC',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  suggestionsHeaderTitle: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.5,
+  },
+  suggestionsList: {
+    maxHeight: 180,
+  },
+  suggestionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    gap: 8,
+  },
+  suggestionIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 6,
+    backgroundColor: '#EFF6FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  suggestionTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  suggestionTradeName: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+    flex: 1,
+  },
+  suggestionPhoneBadge: {
+    backgroundColor: '#F0FDF4',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: '#DCFCE7',
+  },
+  suggestionPhoneText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#166534',
+  },
+  suggestionBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 2,
+    gap: 6,
+  },
+  suggestionGstinText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#2563EB',
+    letterSpacing: 0.3,
+  },
+  suggestionContactText: {
+    fontSize: 10,
+    color: '#64748B',
+    fontWeight: '500',
   },
 });

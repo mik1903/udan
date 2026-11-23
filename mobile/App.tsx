@@ -100,6 +100,7 @@ import { DayEndClosingModal } from './src/components/DayEndClosingModal';
 import { isWeighedOrMeasured, formatQuantityWithUnit } from './src/utils/unitHelper';
 import { GST_SLABS, getGstSlabDisplay } from './src/utils/gstHelper';
 import { ThermalPrinterService } from './src/services/thermalPrinterService';
+import { GstinService } from './src/services/gstinService';
 import { SupabaseAuth, UserProfile, TeamMember } from './src/services/supabaseAuth';
 import { supabase } from './src/services/supabase';
 import { ImageService } from './src/services/imageService';
@@ -1407,6 +1408,16 @@ export default function App() {
         created.customerAddress = activeCartAddress;
         created.customerName = activeCartCustomerName;
         created.customerPhone = activeCartCustomerPhone;
+
+        if (activeCartGst) {
+          GstinService.saveCustomerToDirectory(
+            activeCartGst,
+            activeCartTradeName,
+            activeCartCustomerName,
+            activeCartCustomerPhone,
+            activeCartAddress
+          );
+        }
       }
 
       if (paymentMode === 'CASH') {

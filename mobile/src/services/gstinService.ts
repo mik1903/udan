@@ -502,6 +502,23 @@ export const GstinService = {
       if (!cleanGst || cleanGst.length < 15) return;
       const cleanPhone = phone ? phone.replace(/\D/g, '') : '';
 
+      // Update in-memory cache for immediate session lookup
+      if (DEMO_GST_DIRECTORY[cleanGst]) {
+        if (tradeName) DEMO_GST_DIRECTORY[cleanGst].tradeName = tradeName.trim();
+        if (contactName) DEMO_GST_DIRECTORY[cleanGst].contactName = contactName.trim();
+        if (cleanPhone) DEMO_GST_DIRECTORY[cleanGst].mobile = cleanPhone;
+        if (address) DEMO_GST_DIRECTORY[cleanGst].address = address.trim();
+      } else {
+        DEMO_GST_DIRECTORY[cleanGst] = {
+          tradeName: tradeName?.trim(),
+          contactName: contactName?.trim(),
+          mobile: cleanPhone || undefined,
+          address: address?.trim(),
+          status: 'ACTIVE',
+          taxpayerType: 'Regular',
+        };
+      }
+
       const raw = await AsyncStorage.getItem('@udan_customer_directory');
       const list = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(list)) return;
@@ -538,5 +555,79 @@ export const GstinService = {
       }
       await AsyncStorage.setItem('@udan_customer_directory', JSON.stringify(list));
     } catch {}
+  },
+
+  /**
+   * Returns saved B2B customers matching a search query (GSTIN, trade name, contact name, or phone)
+   */
+  async getSavedCustomers(query?: string): Promise<
+    Array<{
+      gstNumber: string;
+      tradeName?: string;
+      name?: string;
+      phone?: string;
+      address?: string;
+    }>
+  > {
+    try {
+      const raw = await AsyncStorage.getItem('@udan_customer_directory');
+      const list: any[] = raw ? JSON.parse(raw) : [];
+
+      const map = new Map<
+        string,
+        {
+          gstNumber: string;
+          tradeName?: string;
+          name?: string;
+          phone?: string;
+          address?: string;
+        }
+      >();
+
+      // 1. Seed with demo directory entries
+      Object.entries(DEMO_GST_DIRECTORY).forEach(([gst, data]) => {
+        const cleanPhone = data.mobile ? data.mobile.replace(/\D/g, '').replace(/^91/, '') : '';
+        map.set(gst.toUpperCase(), {
+          gstNumber: gst.toUpperCase(),
+          tradeName: data.tradeName,
+          name: data.contactName,
+          phone: cleanPhone,
+          address: data.address,
+        });
+      });
+
+      // 2. Overlay user's saved customers from persistent storage (takes priority)
+      if (Array.isArray(list)) {
+        list.forEach((c) => {
+          if (c.gstNumber) {
+            const cleanGst = c.gstNumber.toUpperCase();
+            const cleanPhone = c.phone ? c.phone.replace(/\D/g, '').replace(/^91/, '') : '';
+            map.set(cleanGst, {
+              gstNumber: cleanGst,
+              tradeName: c.tradeName || map.get(cleanGst)?.tradeName || '',
+              name: c.name || map.get(cleanGst)?.name || '',
+              phone: cleanPhone || map.get(cleanGst)?.phone || '',
+              address: c.address || map.get(cleanGst)?.address || '',
+            });
+          }
+        });
+      }
+
+      const all = Array.from(map.values());
+      if (!query || !query.trim()) {
+        return all;
+      }
+
+      const q = query.trim().toUpperCase();
+      return all.filter(
+        (c) =>
+          (c.gstNumber && c.gstNumber.toUpperCase().includes(q)) ||
+          (c.tradeName && c.tradeName.toUpperCase().includes(q)) ||
+          (c.name && c.name.toUpperCase().includes(q)) ||
+          (c.phone && c.phone.includes(q))
+      );
+    } catch {
+      return [];
+    }
   },
 };
