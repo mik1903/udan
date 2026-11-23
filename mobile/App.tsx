@@ -95,6 +95,7 @@ import { WhatsAppInvoiceModal } from './src/components/WhatsAppInvoiceModal';
 import { CustomerDirectoryModal } from './src/components/CustomerDirectoryModal';
 import { ThermalReceiptModal } from './src/components/ThermalReceiptModal';
 import { ContinuousScannerModal } from './src/components/ContinuousScannerModal';
+import { BarcodeScannerOverlay } from './src/components/BarcodeScannerOverlay';
 import { DayEndClosingModal } from './src/components/DayEndClosingModal';
 import { isWeighedOrMeasured, formatQuantityWithUnit } from './src/utils/unitHelper';
 import { ThermalPrinterService } from './src/services/thermalPrinterService';
@@ -233,6 +234,7 @@ export default function App() {
   const [newProdIsNewCategory, setNewProdIsNewCategory] = useState<boolean>(false);
   const [newProdCustomCategory, setNewProdCustomCategory] = useState<string>('');
   const [newProdCatDropdownVisible, setNewProdCatDropdownVisible] = useState<boolean>(false);
+  const [newProdScannerActive, setNewProdScannerActive] = useState<boolean>(false);
 
   const [restockModalVisible, setRestockModalVisible] = useState<boolean>(false);
   const [selectedProductToRestock, setSelectedProductToRestock] = useState<Product | null>(null);
@@ -249,6 +251,7 @@ export default function App() {
   const [editStockName, setEditStockName] = useState<string>('');
   const [editStockCategory, setEditStockCategory] = useState<string>('');
   const [editStockBarcode, setEditStockBarcode] = useState<string>('');
+  const [editStockScannerActive, setEditStockScannerActive] = useState<boolean>(false);
   const [editStockUnit, setEditStockUnit] = useState<string>('PACK');
   const [editStockTaxRate, setEditStockTaxRate] = useState<string>('0');
   const [editStockIsNewCategory, setEditStockIsNewCategory] = useState<boolean>(false);
@@ -1550,6 +1553,7 @@ export default function App() {
     setNewProdIsNewCategory(false);
     setNewProdCustomCategory('');
     setNewProdCatDropdownVisible(false);
+    setNewProdScannerActive(false);
     setNewProductModalVisible(true);
   }
 
@@ -1749,6 +1753,7 @@ export default function App() {
     setEditStockSellingPrice(product.sellingPrice.toString());
     setEditStockCostPrice(product.costPrice.toString());
     setEditStockSku(product.sku || '');
+    setEditStockScannerActive(false);
     const baseline = product.maxStock && product.maxStock > 0
       ? product.maxStock
       : (product.currentStock > 0 ? product.currentStock : 1);
@@ -4004,6 +4009,7 @@ export default function App() {
                 setNewProdIsNewCategory(false);
                 setNewProdCustomCategory('');
                 setNewProdCatDropdownVisible(false);
+                setNewProdScannerActive(false);
               }}>
                 <CloseIcon size={20} color={Colors.muted} />
               </TouchableOpacity>
@@ -4280,13 +4286,26 @@ export default function App() {
               <View style={styles.rowTwo}>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={styles.fieldLabel}>Barcode (Optional)</Text>
-                  <TextInput
-                    style={styles.fieldInput}
-                    placeholder="e.g. 890123..."
-                    placeholderTextColor={Colors.muted}
-                    value={newProdBarcode}
-                    onChangeText={setNewProdBarcode}
-                  />
+                  <View style={styles.barcodeInputWrapper}>
+                    <TextInput
+                      style={[styles.fieldInput, { paddingRight: 40, marginBottom: 0 }]}
+                      placeholder="e.g. 890123..."
+                      placeholderTextColor={Colors.muted}
+                      value={newProdBarcode}
+                      onChangeText={setNewProdBarcode}
+                    />
+                    <TouchableOpacity
+                      style={[
+                        styles.barcodeInnerScanBtn,
+                        isDarkMode && { backgroundColor: '#1E293B', borderColor: '#334155' },
+                      ]}
+                      onPress={() => setNewProdScannerActive(true)}
+                      activeOpacity={0.7}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    >
+                      <BarcodeIcon size={16} color={isDarkMode ? '#38BDF8' : '#2563EB'} strokeWidth={2.2} />
+                    </TouchableOpacity>
+                  </View>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.fieldLabel}>SKU / Aisle</Text>
@@ -4308,6 +4327,25 @@ export default function App() {
               </TouchableOpacity>
             </ScrollView>
           </View>
+
+          {newProdScannerActive && (
+            <View style={[StyleSheet.absoluteFillObject, { zIndex: 9999, backgroundColor: '#0B0D13' }]}>
+              <BarcodeScannerOverlay
+                title="Scan Barcode for New Product"
+                onClose={() => setNewProdScannerActive(false)}
+                onBarcodeScanned={(code) => {
+                  setNewProdBarcode(code);
+                  setNewProdScannerActive(false);
+                  showToast({
+                    id: Date.now().toString(),
+                    type: 'SUCCESS',
+                    title: 'Barcode Captured',
+                    message: `Code: ${code}`,
+                  });
+                }}
+              />
+            </View>
+          )}
         </KeyboardAvoidingView>
       </Modal>
 
@@ -4653,13 +4691,26 @@ export default function App() {
               <View style={styles.rowTwo}>
                 <View style={{ flex: 1, marginRight: 8 }}>
                   <Text style={styles.fieldLabel}>Barcode (Optional)</Text>
-                  <TextInput
-                    style={styles.fieldInput}
-                    value={editStockBarcode}
-                    onChangeText={setEditStockBarcode}
-                    placeholder="e.g. 890123..."
-                    placeholderTextColor={Colors.muted}
-                  />
+                  <View style={styles.barcodeInputWrapper}>
+                    <TextInput
+                      style={[styles.fieldInput, { paddingRight: 40, marginBottom: 0 }]}
+                      value={editStockBarcode}
+                      onChangeText={setEditStockBarcode}
+                      placeholder="e.g. 890123..."
+                      placeholderTextColor={Colors.muted}
+                    />
+                    <TouchableOpacity
+                      style={[
+                        styles.barcodeInnerScanBtn,
+                        isDarkMode && { backgroundColor: '#1E293B', borderColor: '#334155' },
+                      ]}
+                      onPress={() => setEditStockScannerActive(true)}
+                      activeOpacity={0.7}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    >
+                      <BarcodeIcon size={16} color={isDarkMode ? '#38BDF8' : '#2563EB'} strokeWidth={2.2} />
+                    </TouchableOpacity>
+                  </View>
                 </View>
                 {isGstStore ? (
                   <View style={{ flex: 1 }}>
@@ -4698,6 +4749,25 @@ export default function App() {
               </TouchableOpacity>
             </ScrollView>
           </View>
+
+          {editStockScannerActive && (
+            <View style={[StyleSheet.absoluteFillObject, { zIndex: 9999, backgroundColor: '#0B0D13' }]}>
+              <BarcodeScannerOverlay
+                title="Scan Barcode for Product"
+                onClose={() => setEditStockScannerActive(false)}
+                onBarcodeScanned={(code) => {
+                  setEditStockBarcode(code);
+                  setEditStockScannerActive(false);
+                  showToast({
+                    id: Date.now().toString(),
+                    type: 'SUCCESS',
+                    title: 'Barcode Captured',
+                    message: `Code: ${code}`,
+                  });
+                }}
+              />
+            </View>
+          )}
         </KeyboardAvoidingView>
       </Modal>
 
@@ -6099,6 +6169,38 @@ const styles = StyleSheet.create({
     color: Colors.black,
     fontWeight: '600',
     marginBottom: 12,
+  },
+  fieldScanBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    backgroundColor: '#EFF6FF',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  fieldScanBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#2563EB',
+    letterSpacing: 0.2,
+  },
+  barcodeInputWrapper: {
+    position: 'relative',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  barcodeInnerScanBtn: {
+    position: 'absolute',
+    right: 7,
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+    backgroundColor: '#EFF6FF',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   dialogButtons: {
     flexDirection: 'row',
