@@ -25,6 +25,7 @@ import {
 import { CustomSpinner } from './CustomSpinner';
 import { Colors } from '../theme/colors';
 import { formatQuantityWithUnit } from '../utils/unitHelper';
+import { GstCalculationService } from '../services/gstCalculationService';
 
 interface CartItem {
   product: Product;
@@ -95,41 +96,30 @@ export function CheckoutModal({
   const upiVal = Math.max(0, grandTotal - cashVal);
 
   const itemsList = cart || [];
-  const computedSubtotal =
-    subtotal !== undefined
-      ? subtotal
-      : itemsList.reduce((sum, it) => sum + it.product.sellingPrice * it.quantity, 0);
+  const gstCalculation = GstCalculationService.calculateGst({
+    items: itemsList.map((it) => ({
+      productId: it.product.id,
+      productName: it.product.name,
+      quantity: it.quantity,
+      unitPrice: it.product.sellingPrice,
+      taxRate: it.product.taxRate || 0,
+    })),
+    discount,
+    discountType,
+    storeGstin: organization?.gstNumber,
+    storeState: organization?.address || organization?.state,
+    customerGstin: customerGst,
+    isGstStore,
+  });
 
-  const computedTax =
-    taxAmount !== undefined
-      ? taxAmount
-      : itemsList.reduce(
-          (sum, it) =>
-            sum + ((it.product.sellingPrice * it.quantity) * (it.product.taxRate || 0)) / 100,
-          0
-        );
-
-  const effectiveDiscountVal =
-    discountVal !== undefined
-      ? discountVal
-      : discount
-      ? discountType === 'PERCENT'
-        ? (computedSubtotal * (parseFloat(String(discount)) || 0)) / 100
-        : parseFloat(String(discount)) || 0
-      : 0;
-
-  // Determine State of Supply & Tax Splits
+  const computedSubtotal = subtotal !== undefined ? subtotal : gstCalculation.taxableSubtotal;
+  const computedTax = taxAmount !== undefined ? taxAmount : gstCalculation.totalGst;
+  const effectiveDiscountVal = discountVal !== undefined ? discountVal : gstCalculation.totalDiscount;
+  const isInterState = gstCalculation.isInterState;
+  const cgstAmount = isInterState ? 0 : gstCalculation.totalCgst;
+  const sgstAmount = isInterState ? 0 : gstCalculation.totalSgst;
+  const igstAmount = isInterState ? gstCalculation.totalIgst : 0;
   const storeGst = organization?.gstNumber || '';
-  const storeStateCode = storeGst.length >= 2 ? storeGst.slice(0, 2) : '';
-  const customerStateCode = customerGst && customerGst.length >= 2 ? customerGst.slice(0, 2) : '';
-  const isInterState = Boolean(
-    storeStateCode && customerStateCode && storeStateCode !== customerStateCode
-  );
-
-  const cgstAmount = isInterState ? 0 : computedTax / 2;
-  const sgstAmount = isInterState ? 0 : computedTax / 2;
-  const igstAmount = isInterState ? computedTax : 0;
-
   const totalItemCount = itemsList.reduce((sum, it) => sum + it.quantity, 0);
 
   // Current formatted date/time for the receipt
@@ -422,29 +412,48 @@ export function CheckoutModal({
                     )}
 
                     {isGstStore && computedTax > 0 ? (
-                      isInterState ? (
-                        <View style={styles.billTotalRow}>
-                          <Text style={styles.billTotalLabel}>Integrated GST (IGST)</Text>
-                          <Text style={styles.billTotalValue}>
-                            ₹{igstAmount.toFixed(2)}
+                      <>
+                        {isInterState ? (
+                          <View style={styles.billTotalRow}>
+                            <Text style={styles.billTotalLabel}>Integrated GST (IGST)</Text>
+                            <Text style={styles.billTotalValue}>
+                              ₹{igstAmount.toFixed(2)}
+                            </Text>
+                          </View>
+                        ) : (
+                          <>
+                            <View style={styles.billTotalRow}>
+                              <Text style={styles.billTotalLabel}>Central GST (CGST)</Text>
+                              <Text style={styles.billTotalValue}>
+                                ₹{cgstAmount.toFixed(2)}
+                              </Text>
+                            </View>
+                            <View style={styles.billTotalRow}>
+                              <Text style={styles.billTotalLabel}>State GST (SGST)</Text>
+                              <Text style={styles.billTotalValue}>
+                                ₹{sgstAmount.toFixed(2)}
+                              </Text>
+                            </View>
+                          </>
+                        )}
+                        <View style={[styles.billTotalRow, { marginTop: 2 }]}>
+                          <Text style={[styles.billTotalLabel, { fontWeight: '700', color: '#0F172A' }]}>Total GST</Text>
+                          <Text style={[styles.billTotalValue, { fontWeight: '700', color: '#0F172A' }]}>
+                            ₹{computedTax.toFixed(2)}
                           </Text>
                         </View>
-                      ) : (
-                        <>
-                          <View style={styles.billTotalRow}>
-                            <Text style={styles.billTotalLabel}>Central GST (CGST)</Text>
-                            <Text style={styles.billTotalValue}>
-                              ₹{cgstAmount.toFixed(2)}
-                            </Text>
+                        {gstCalculation.slabSummaries.length > 1 && (
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 4 }}>
+                            {gstCalculation.slabSummaries.map((slab) => (
+                              <View key={slab.taxRate} style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                                <Text style={{ fontSize: 10, color: '#475569', fontWeight: '600' }}>
+                                  {slab.taxRate}% Slab: Tax ₹{slab.totalTax.toFixed(2)} (Taxable ₹{slab.taxableAmount.toFixed(0)})
+                                </Text>
+                              </View>
+                            ))}
                           </View>
-                          <View style={styles.billTotalRow}>
-                            <Text style={styles.billTotalLabel}>State GST (SGST)</Text>
-                            <Text style={styles.billTotalValue}>
-                              ₹{sgstAmount.toFixed(2)}
-                            </Text>
-                          </View>
-                        </>
-                      )
+                        )}
+                      </>
                     ) : null}
 
                     {/* Net Grand Total Highlight Row */}

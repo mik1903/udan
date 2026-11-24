@@ -129,14 +129,25 @@ export const ThermalPrinterService = {
     lines.push(this.divider('-', width));
 
     // Financial Breakdown
-    const subtotal = (order.subtotal || order.totalAmount).toFixed(2);
-    lines.push(this.padLine('Subtotal:', `₹${subtotal}`, width));
+    const subtotal = (order.taxableSubtotal || order.subtotal || order.totalAmount).toFixed(2);
+    lines.push(this.padLine('Taxable Amount:', `₹${subtotal}`, width));
 
-    if (order.taxAmount && order.taxAmount > 0) {
-      lines.push(this.padLine('GST / Taxes:', `₹${order.taxAmount.toFixed(2)}`, width));
-    }
     if (order.discount && order.discount > 0) {
       lines.push(this.padLine('Discount:', `-₹${order.discount.toFixed(2)}`, width));
+    }
+
+    if (order.taxAmount && order.taxAmount > 0) {
+      if (order.isInterState || (order.igstAmount && order.igstAmount > 0)) {
+        lines.push(this.padLine('IGST:', `₹${(order.igstAmount || order.taxAmount).toFixed(2)}`, width));
+      } else if (order.cgstAmount !== undefined && order.sgstAmount !== undefined) {
+        lines.push(this.padLine('CGST:', `₹${order.cgstAmount.toFixed(2)}`, width));
+        lines.push(this.padLine('SGST:', `₹${order.sgstAmount.toFixed(2)}`, width));
+      } else {
+        const half = (order.taxAmount / 2).toFixed(2);
+        lines.push(this.padLine('CGST:', `₹${half}`, width));
+        lines.push(this.padLine('SGST:', `₹${half}`, width));
+      }
+      lines.push(this.padLine('Total GST:', `₹${order.taxAmount.toFixed(2)}`, width));
     }
 
     lines.push(this.divider('=', width));

@@ -78,11 +78,18 @@ export const WhatsAppService = {
       itemsList = `• *1x* Quick Sale = *₹${order.totalAmount.toFixed(2)}*`;
     }
 
-    const subtotal = (order.subtotal || order.totalAmount).toFixed(2);
-    const taxSection =
-      order.taxAmount && order.taxAmount > 0
-        ? `GST / Taxes: ₹${order.taxAmount.toFixed(2)}\n`
-        : '';
+    const subtotal = (order.taxableSubtotal || order.subtotal || order.totalAmount).toFixed(2);
+    let taxSection = '';
+    if (order.taxAmount && order.taxAmount > 0) {
+      if (order.isInterState || (order.igstAmount && order.igstAmount > 0)) {
+        taxSection = `IGST: ₹${(order.igstAmount || order.taxAmount).toFixed(2)}\nTotal GST: ₹${order.taxAmount.toFixed(2)}\n`;
+      } else if (order.cgstAmount !== undefined && order.sgstAmount !== undefined) {
+        taxSection = `CGST: ₹${order.cgstAmount.toFixed(2)}\nSGST: ₹${order.sgstAmount.toFixed(2)}\nTotal GST: ₹${order.taxAmount.toFixed(2)}\n`;
+      } else {
+        const half = (order.taxAmount / 2).toFixed(2);
+        taxSection = `CGST: ₹${half}\nSGST: ₹${half}\nTotal GST: ₹${order.taxAmount.toFixed(2)}\n`;
+      }
+    }
     const discountSection =
       order.discount && order.discount > 0
         ? `Discount Applied: -₹${order.discount.toFixed(2)}\n`

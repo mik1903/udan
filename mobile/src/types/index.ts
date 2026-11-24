@@ -56,6 +56,10 @@ export interface OrderItem {
   unitPrice: number;
   taxRate: number;
   totalPrice: number;
+  taxableAmount?: number;
+  cgstAmount?: number;
+  sgstAmount?: number;
+  igstAmount?: number;
 }
 
 export interface CartItem {
@@ -100,6 +104,20 @@ export interface Order {
   customerGst?: string;
   customerTradeName?: string;
   customerAddress?: string;
+  taxableSubtotal?: number;
+  cgstAmount?: number;
+  sgstAmount?: number;
+  igstAmount?: number;
+  isInterState?: boolean;
+  placeOfSupply?: string;
+  gstSlabSummaries?: Array<{
+    taxRate: number;
+    taxableAmount: number;
+    cgstAmount: number;
+    sgstAmount: number;
+    igstAmount: number;
+    totalTax: number;
+  }>;
   createdAt: string;
   paidAt?: string;
   deletedAt?: string;

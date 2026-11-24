@@ -31,6 +31,7 @@ import {
 import { Colors } from '../theme/colors';
 import { isWeighedOrMeasured, formatQuantityWithUnit } from '../utils/unitHelper';
 import { GstinService, STATE_CODE_MAP, PAN_CONSTITUTION_MAP } from '../services/gstinService';
+import { GstCalculationService } from '../services/gstCalculationService';
 
 interface CartItem {
   product: Product;
@@ -54,6 +55,8 @@ interface CartSheetModalProps {
   onProceedToCheckout: () => void;
   onParkCart?: () => void;
   isGstStore?: boolean;
+  storeGstin?: string | null;
+  storeState?: string | null;
   customerName?: string;
   customerPhone?: string;
   customerGst?: string;
@@ -85,6 +88,8 @@ export function CartSheetModal({
   onProceedToCheckout,
   onParkCart,
   isGstStore,
+  storeGstin,
+  storeState,
   customerName,
   customerPhone,
   customerGst,
@@ -158,6 +163,8 @@ export function CartSheetModal({
     setPhoneInput(customerPhone || '');
     if (customerGst) {
       setGstExpanded(true);
+    } else {
+      setGstExpanded(false);
     }
   }, [customerGst, customerTradeName, customerName, customerPhone]);
 
@@ -318,17 +325,33 @@ export function CartSheetModal({
     }
   };
 
-  const subtotal = cart.reduce((sum, item) => sum + item.product.sellingPrice * item.quantity, 0);
-  const taxAmount = cart.reduce(
-    (sum, item) => sum + ((item.product.sellingPrice * item.quantity) * item.product.taxRate) / 100,
-    0
-  );
+  const gstCalculation = GstCalculationService.calculateGst({
+    items: cart.map((it) => ({
+      productId: it.product.id,
+      productName: it.product.name,
+      quantity: it.quantity,
+      unitPrice: it.product.sellingPrice,
+      taxRate: it.product.taxRate || 0,
+    })),
+    discount,
+    discountType: activeDiscountType,
+    storeGstin,
+    storeState,
+    customerGstin: customerGst,
+    isGstStore,
+  });
+
+  const taxableAmount = gstCalculation.taxableSubtotal;
+  const totalTax = gstCalculation.totalGst;
+  const totalCgst = gstCalculation.totalCgst;
+  const totalSgst = gstCalculation.totalSgst;
+  const totalIgst = gstCalculation.totalIgst;
+  const isInterState = gstCalculation.isInterState;
   const discountNum = parseFloat(discount) || 0;
-  const discountVal =
-    activeDiscountType === 'PERCENT'
-      ? (subtotal * discountNum) / 100
-      : discountNum;
-  const grandTotal = Math.max(0, subtotal + taxAmount - discountVal);
+  const discountVal = gstCalculation.totalDiscount;
+  const grandTotal = gstCalculation.grandTotal;
+  const subtotal = taxableAmount;
+  const taxAmount = totalTax;
 
   const isKeyboardOpen = keyboardHeight > 0;
 
@@ -875,32 +898,65 @@ export function CartSheetModal({
           {/* Summary Breakdown Footer */}
           {cart.length > 0 && (
             <View style={styles.footerSummary}>
-              {customerGst && isGstStore ? (
-                <View style={styles.summaryB2bBadge}>
-                  <Text style={styles.summaryB2bBadgeText} numberOfLines={1}>
-                    🏢 B2B Invoice · {nameInput ? `${nameInput} (${customerTradeName})` : customerTradeName || customerGst}
-                    {phoneInput ? ` • 📞 +91 ${phoneInput}` : ''}
-                  </Text>
-                </View>
-              ) : null}
               <View style={styles.summaryLine}>
-                <Text style={styles.summaryLabel}>Subtotal</Text>
-                <Text style={styles.summaryVal}>₹{subtotal.toFixed(2)}</Text>
+                <Text style={styles.summaryLabel}>Taxable Amount</Text>
+                <Text style={styles.summaryVal}>₹{taxableAmount.toFixed(2)}</Text>
               </View>
-              {taxAmount > 0 ? (
-                <View style={styles.summaryLine}>
-                  <Text style={styles.summaryLabel}>Tax & GST</Text>
-                  <Text style={styles.summaryVal}>+₹{taxAmount.toFixed(2)}</Text>
-                </View>
-              ) : null}
+
               {discountVal > 0 && (
                 <View style={styles.summaryLine}>
                   <Text style={[styles.summaryLabel, { color: Colors.greenText }]}>
-                    Discount {activeDiscountType === 'PERCENT' ? `(${discountNum}%)` : `(₹)`}
+                    Discount {activeDiscountType === 'PERCENT' ? `(${discountNum}%)` : `(Flat)`}
                   </Text>
                   <Text style={[styles.summaryVal, { color: Colors.greenText }]}>
                     -₹{discountVal.toFixed(2)}
                   </Text>
+                </View>
+              )}
+
+              {isGstStore && totalTax > 0 ? (
+                isInterState ? (
+                  <View style={styles.summaryLine}>
+                    <Text style={styles.summaryLabel}>
+                      IGST {gstCalculation.slabSummaries.length === 1 ? `(${gstCalculation.slabSummaries[0].taxRate}%)` : ''}
+                    </Text>
+                    <Text style={styles.summaryVal}>+₹{totalIgst.toFixed(2)}</Text>
+                  </View>
+                ) : (
+                  <>
+                    <View style={styles.summaryLine}>
+                      <Text style={styles.summaryLabel}>
+                        CGST {gstCalculation.slabSummaries.length === 1 ? `(${gstCalculation.slabSummaries[0].taxRate / 2}%)` : ''}
+                      </Text>
+                      <Text style={styles.summaryVal}>+₹{totalCgst.toFixed(2)}</Text>
+                    </View>
+                    <View style={styles.summaryLine}>
+                      <Text style={styles.summaryLabel}>
+                        SGST {gstCalculation.slabSummaries.length === 1 ? `(${gstCalculation.slabSummaries[0].taxRate / 2}%)` : ''}
+                      </Text>
+                      <Text style={styles.summaryVal}>+₹{totalSgst.toFixed(2)}</Text>
+                    </View>
+                  </>
+                )
+              ) : null}
+
+              {isGstStore && totalTax > 0 && (
+                <View style={[styles.summaryLine, { marginTop: 2 }]}>
+                  <Text style={[styles.summaryLabel, { fontWeight: '700', color: Colors.textPrimary }]}>Total GST</Text>
+                  <Text style={[styles.summaryVal, { fontWeight: '700', color: Colors.textPrimary }]}>₹{totalTax.toFixed(2)}</Text>
+                </View>
+              )}
+
+              {/* Multi-slab breakdown pills if mixed rates */}
+              {isGstStore && gstCalculation.slabSummaries.length > 1 && (
+                <View style={styles.multiSlabRow}>
+                  {gstCalculation.slabSummaries.map((slab) => (
+                    <View key={slab.taxRate} style={styles.slabPill}>
+                      <Text style={styles.slabPillText}>
+                        {slab.taxRate}% GST: ₹{slab.totalTax.toFixed(2)} (Taxable ₹{slab.taxableAmount.toFixed(0)})
+                      </Text>
+                    </View>
+                  ))}
                 </View>
               )}
 
@@ -1694,5 +1750,25 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#64748B',
     fontWeight: '500',
+  },
+  multiSlabRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 6,
+    marginBottom: 4,
+  },
+  slabPill: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  slabPillText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#475569',
   },
 });

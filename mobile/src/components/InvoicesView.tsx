@@ -597,8 +597,8 @@ export function InvoicesView({
               {/* Bill Totals Summary */}
               <View style={[styles.modalBillSummary, isDarkMode && { backgroundColor: '#20232B' }]}>
                 <View style={styles.summaryLine}>
-                  <Text style={[styles.summaryLabel, isDarkMode && { color: '#94A3B8' }]}>Subtotal</Text>
-                  <Text style={[styles.summaryVal, isDarkMode && { color: '#FFFFFF' }]}>₹{(selectedOrder?.subtotal || selectedOrder?.totalAmount || 0).toFixed(2)}</Text>
+                  <Text style={[styles.summaryLabel, isDarkMode && { color: '#94A3B8' }]}>Taxable Amount</Text>
+                  <Text style={[styles.summaryVal, isDarkMode && { color: '#FFFFFF' }]}>₹{(selectedOrder?.taxableSubtotal || selectedOrder?.subtotal || selectedOrder?.totalAmount || 0).toFixed(2)}</Text>
                 </View>
                 {selectedOrder?.discount ? (
                   <View style={styles.summaryLine}>
@@ -607,10 +607,46 @@ export function InvoicesView({
                   </View>
                 ) : null}
                 {selectedOrder?.taxAmount ? (
-                  <View style={styles.summaryLine}>
-                    <Text style={[styles.summaryLabel, isDarkMode && { color: '#94A3B8' }]}>GST / Tax</Text>
-                    <Text style={[styles.summaryVal, isDarkMode && { color: '#FFFFFF' }]}>₹{selectedOrder.taxAmount.toFixed(2)}</Text>
-                  </View>
+                  <>
+                    {selectedOrder.isInterState || (selectedOrder.igstAmount && selectedOrder.igstAmount > 0) ? (
+                      <View style={styles.summaryLine}>
+                        <Text style={[styles.summaryLabel, isDarkMode && { color: '#94A3B8' }]}>Integrated GST (IGST)</Text>
+                        <Text style={[styles.summaryVal, isDarkMode && { color: '#FFFFFF' }]}>
+                          ₹{(selectedOrder.igstAmount || selectedOrder.taxAmount).toFixed(2)}
+                        </Text>
+                      </View>
+                    ) : (
+                      <>
+                        <View style={styles.summaryLine}>
+                          <Text style={[styles.summaryLabel, isDarkMode && { color: '#94A3B8' }]}>Central GST (CGST)</Text>
+                          <Text style={[styles.summaryVal, isDarkMode && { color: '#FFFFFF' }]}>
+                            ₹{(selectedOrder.cgstAmount !== undefined ? selectedOrder.cgstAmount : selectedOrder.taxAmount / 2).toFixed(2)}
+                          </Text>
+                        </View>
+                        <View style={styles.summaryLine}>
+                          <Text style={[styles.summaryLabel, isDarkMode && { color: '#94A3B8' }]}>State GST (SGST)</Text>
+                          <Text style={[styles.summaryVal, isDarkMode && { color: '#FFFFFF' }]}>
+                            ₹{(selectedOrder.sgstAmount !== undefined ? selectedOrder.sgstAmount : selectedOrder.taxAmount / 2).toFixed(2)}
+                          </Text>
+                        </View>
+                      </>
+                    )}
+                    <View style={[styles.summaryLine, { marginTop: 2 }]}>
+                      <Text style={[styles.summaryLabel, { fontWeight: '700' }, isDarkMode && { color: '#FFFFFF' }]}>Total GST</Text>
+                      <Text style={[styles.summaryVal, { fontWeight: '700' }, isDarkMode && { color: '#FFFFFF' }]}>₹{selectedOrder.taxAmount.toFixed(2)}</Text>
+                    </View>
+                    {selectedOrder.gstSlabSummaries && selectedOrder.gstSlabSummaries.length > 1 && (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 4 }}>
+                        {selectedOrder.gstSlabSummaries.map((slab) => (
+                          <View key={slab.taxRate} style={{ backgroundColor: isDarkMode ? '#1E2433' : '#F1F5F9', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                            <Text style={{ fontSize: 10, color: isDarkMode ? '#CBD5E1' : '#475569', fontWeight: '600' }}>
+                              {slab.taxRate}% Slab: Tax ₹{slab.totalTax.toFixed(2)}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </>
                 ) : null}
                 <View style={[styles.summaryLine, styles.summaryTotalLine, isDarkMode && { borderTopColor: '#2E3544' }]}>
                   <Text style={[styles.summaryTotalLabel, isDarkMode && { color: '#FFFFFF' }]}>Grand Total</Text>
@@ -625,9 +661,15 @@ export function InvoicesView({
                   {selectedOrder?.paymentMode}
                   {selectedOrder?.paymentReference ? ` · Ref: ${selectedOrder.paymentReference}` : ''}
                 </Text>
-                {selectedOrder?.holdNote && !selectedOrder.holdNote.startsWith('DELETED_BACKUP:') ? (
-                  <Text style={[styles.paymentNoteVal, isDarkMode && { color: '#FBBF24' }]}>Note: {selectedOrder.holdNote}</Text>
-                ) : null}
+                {(() => {
+                  const cleanNote = selectedOrder?.holdNote
+                    ?.replace(/GST_META:.*$/, '')
+                    ?.replace(/DELETED_BACKUP:.*$/, '')
+                    ?.trim();
+                  return cleanNote ? (
+                    <Text style={[styles.paymentNoteVal, isDarkMode && { color: '#FBBF24' }]}>Note: {cleanNote}</Text>
+                  ) : null;
+                })()}
               </View>
             </ScrollView>
 

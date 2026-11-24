@@ -101,6 +101,7 @@ import { isWeighedOrMeasured, formatQuantityWithUnit } from './src/utils/unitHel
 import { GST_SLABS, getGstSlabDisplay } from './src/utils/gstHelper';
 import { ThermalPrinterService } from './src/services/thermalPrinterService';
 import { GstinService } from './src/services/gstinService';
+import { GstCalculationService } from './src/services/gstCalculationService';
 import { SupabaseAuth, UserProfile, TeamMember } from './src/services/supabaseAuth';
 import { supabase } from './src/services/supabase';
 import { ImageService } from './src/services/imageService';
@@ -368,21 +369,44 @@ export default function App() {
         if (saved) {
           const parsed = JSON.parse(saved);
           if (parsed && Array.isArray(parsed.carts) && parsed.carts.length > 0) {
-            setParkedCarts(parsed.carts);
-            const validActive = parsed.activeId && parsed.carts.some((c: ParkedCart) => c.id === parsed.activeId)
+            // Sanitize carts so empty carts never carry stale customer details
+            const sanitizedCarts = parsed.carts.map((c: ParkedCart) => {
+              if (!c.items || c.items.length === 0) {
+                return {
+                  ...c,
+                  customerGst: '',
+                  customerTradeName: '',
+                  customerAddress: '',
+                  customerName: '',
+                  customerPhone: '',
+                };
+              }
+              return c;
+            });
+            setParkedCarts(sanitizedCarts);
+            const validActive = parsed.activeId && sanitizedCarts.some((c: ParkedCart) => c.id === parsed.activeId)
               ? parsed.activeId
-              : parsed.carts[0].id;
+              : sanitizedCarts[0].id;
             setActiveCartId(validActive);
-            const active = parsed.carts.find((c: ParkedCart) => c.id === validActive) || parsed.carts[0];
+            const active = sanitizedCarts.find((c: ParkedCart) => c.id === validActive) || sanitizedCarts[0];
             if (active) {
               setCart(active.items || []);
               setDiscount(active.discount || '0');
               setDiscountType(active.discountType || 'PERCENT');
-              setActiveCartGst(active.customerGst || '');
-              setActiveCartTradeName(active.customerTradeName || '');
-              setActiveCartAddress(active.customerAddress || '');
-              setActiveCartCustomerName(active.customerName || '');
-              setActiveCartCustomerPhone(active.customerPhone || '');
+              // Only restore customer if cart actually has items, otherwise leave blank
+              if (active.items && active.items.length > 0) {
+                setActiveCartGst(active.customerGst || '');
+                setActiveCartTradeName(active.customerTradeName || '');
+                setActiveCartAddress(active.customerAddress || '');
+                setActiveCartCustomerName(active.customerName || '');
+                setActiveCartCustomerPhone(active.customerPhone || '');
+              } else {
+                setActiveCartGst('');
+                setActiveCartTradeName('');
+                setActiveCartAddress('');
+                setActiveCartCustomerName('');
+                setActiveCartCustomerPhone('');
+              }
             }
           }
         }
@@ -1061,6 +1085,23 @@ export default function App() {
     setActiveCartAddress('');
     setActiveCartCustomerName('');
     setActiveCartCustomerPhone('');
+    setParkedCarts((prev) =>
+      prev.map((c) =>
+        c.id === activeCartId
+          ? {
+              ...c,
+              items: [],
+              discount: '0',
+              customerGst: '',
+              customerTradeName: '',
+              customerAddress: '',
+              customerName: '',
+              customerPhone: '',
+              updatedAt: new Date().toISOString(),
+            }
+          : c
+      )
+    );
   }
 
   function handleSetCustomerGst(
@@ -1355,31 +1396,41 @@ export default function App() {
     });
   }
 
-  // Price Computations
-  const subtotal = cart.reduce((sum, item) => sum + item.product.sellingPrice * item.quantity, 0);
-  const taxAmount = cart.reduce(
-    (sum, item) => sum + ((item.product.sellingPrice * item.quantity) * item.product.taxRate) / 100,
-    0
-  );
+  // Price Computations with GST Calculation Service
+  const gstCalculation = GstCalculationService.calculateGst({
+    items: cart.map((it) => ({
+      productId: it.product.id,
+      productName: it.product.name,
+      quantity: it.quantity,
+      unitPrice: it.product.sellingPrice,
+      taxRate: it.product.taxRate || 0,
+    })),
+    discount,
+    discountType,
+    storeGstin: organization?.gstNumber,
+    storeState: organization?.address || organization?.state,
+    customerGstin: activeCartGst,
+    isGstStore,
+  });
+
+  const subtotal = gstCalculation.taxableSubtotal;
+  const taxAmount = gstCalculation.totalGst;
   const discountNum = parseFloat(discount) || 0;
-  const discountVal =
-    discountType === 'PERCENT'
-      ? (subtotal * discountNum) / 100
-      : discountNum;
-  const grandTotal = Math.max(0, subtotal + taxAmount - discountVal);
+  const discountVal = gstCalculation.totalDiscount;
+  const grandTotal = gstCalculation.grandTotal;
   const totalItemCount = cart.reduce((sum, item) => sum + (isWeighedOrMeasured(item.product.unit) ? 1 : item.quantity), 0);
 
   // Order & Payment Handlers
   async function handleConfirmOrder(putOnHold = false) {
     try {
       setIsProcessingOrder(true);
-      const itemsPayload = cart.map((i) => ({
-        productId: i.product.id,
-        productName: i.product.name,
+      const itemsPayload = gstCalculation.items.map((i) => ({
+        productId: i.productId,
+        productName: i.productName,
         quantity: i.quantity,
-        unitPrice: i.product.sellingPrice,
-        taxRate: i.product.taxRate,
-        totalPrice: i.product.sellingPrice * i.quantity,
+        unitPrice: i.unitPrice,
+        taxRate: i.taxRate,
+        totalPrice: i.totalAmount,
       }));
 
       const cashNum = parseFloat(splitCashAmount) || 0;
@@ -1397,6 +1448,18 @@ export default function App() {
           cashAmount: cashVal,
           upiAmount: upiVal,
           assignedUpiId: paymentMode !== 'CASH' ? selectedUpiId : undefined,
+          customerGst: activeCartGst,
+          customerTradeName: activeCartTradeName,
+          customerAddress: activeCartAddress,
+          customerName: activeCartCustomerName,
+          customerPhone: activeCartCustomerPhone,
+          taxableSubtotal: gstCalculation.taxableSubtotal,
+          cgstAmount: gstCalculation.totalCgst,
+          sgstAmount: gstCalculation.totalSgst,
+          igstAmount: gstCalculation.totalIgst,
+          isInterState: gstCalculation.isInterState,
+          placeOfSupply: gstCalculation.placeOfSupplyName,
+          gstSlabSummaries: gstCalculation.slabSummaries,
         },
         organization?.id,
         user?.id
@@ -3940,6 +4003,8 @@ export default function App() {
         }}
         onParkCart={handleParkCurrentCart}
         isGstStore={isGstStore}
+        storeGstin={organization?.gstNumber}
+        storeState={organization?.address || organization?.state}
         customerGst={activeCartGst}
         customerTradeName={activeCartTradeName}
         customerAddress={activeCartAddress}

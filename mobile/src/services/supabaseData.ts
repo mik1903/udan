@@ -339,12 +339,25 @@ export const SupabaseData = {
       }
 
       let deletedAt: string | undefined = undefined;
-      if (o.payment_status === 'DELETED' && o.hold_note && o.hold_note.startsWith('DELETED_BACKUP:')) {
-        try {
-          const parsed = JSON.parse(o.hold_note.replace('DELETED_BACKUP:', ''));
-          deletedAt = parsed.deletedAt;
-        } catch {
-          // ignore parsing error
+      let gstMeta: any = null;
+
+      if (o.hold_note) {
+        if (o.hold_note.includes('DELETED_BACKUP:')) {
+          try {
+            const rawBackup = o.hold_note.split('DELETED_BACKUP:')[1]?.split('\n')[0];
+            const parsed = JSON.parse(rawBackup);
+            deletedAt = parsed.deletedAt;
+          } catch {
+            // ignore parsing error
+          }
+        }
+        if (o.hold_note.includes('GST_META:')) {
+          try {
+            const rawGst = o.hold_note.split('GST_META:')[1];
+            gstMeta = JSON.parse(rawGst);
+          } catch {
+            // ignore parsing error
+          }
         }
       }
 
@@ -364,6 +377,18 @@ export const SupabaseData = {
         dynamicUpiUri,
         paymentReference: o.payment_reference,
         holdNote: o.hold_note,
+        customerGst: gstMeta?.custGst,
+        customerTradeName: gstMeta?.custTrade,
+        customerAddress: gstMeta?.custAddr,
+        customerName: gstMeta?.custName,
+        customerPhone: gstMeta?.custPhone,
+        taxableSubtotal: gstMeta?.taxableSubtotal !== undefined ? parseFloat(gstMeta.taxableSubtotal) : undefined,
+        cgstAmount: gstMeta?.cgst !== undefined ? parseFloat(gstMeta.cgst) : undefined,
+        sgstAmount: gstMeta?.sgst !== undefined ? parseFloat(gstMeta.sgst) : undefined,
+        igstAmount: gstMeta?.igst !== undefined ? parseFloat(gstMeta.igst) : undefined,
+        isInterState: gstMeta?.isInterState,
+        placeOfSupply: gstMeta?.pos,
+        gstSlabSummaries: gstMeta?.slabs,
         createdAt: o.created_at,
         paidAt: o.paid_at,
         deletedAt,
@@ -383,6 +408,18 @@ export const SupabaseData = {
       cashAmount?: number;
       upiAmount?: number;
       assignedUpiId?: string;
+      customerGst?: string;
+      customerTradeName?: string;
+      customerAddress?: string;
+      customerName?: string;
+      customerPhone?: string;
+      taxableSubtotal?: number;
+      cgstAmount?: number;
+      sgstAmount?: number;
+      igstAmount?: number;
+      isInterState?: boolean;
+      placeOfSupply?: string;
+      gstSlabSummaries?: any[];
       items: Array<{
         productId?: string;
         productName: string;
@@ -404,6 +441,31 @@ export const SupabaseData = {
       ? 'CASH_TERMINAL'
       : null;
 
+    let holdNote: string | null = null;
+    if (
+      payload.customerGst ||
+      payload.cgstAmount !== undefined ||
+      payload.igstAmount !== undefined ||
+      payload.customerPhone ||
+      payload.customerName
+    ) {
+      const gstMeta = {
+        custGst: payload.customerGst,
+        custTrade: payload.customerTradeName,
+        custAddr: payload.customerAddress,
+        custName: payload.customerName,
+        custPhone: payload.customerPhone,
+        taxableSubtotal: payload.taxableSubtotal,
+        cgst: payload.cgstAmount,
+        sgst: payload.sgstAmount,
+        igst: payload.igstAmount,
+        isInterState: payload.isInterState,
+        pos: payload.placeOfSupply,
+        slabs: payload.gstSlabSummaries,
+      };
+      holdNote = `GST_META:${JSON.stringify(gstMeta)}`;
+    }
+
     // 1. Insert order
     const { data: order, error: orderErr } = await supabase
       .from('orders')
@@ -420,6 +482,7 @@ export const SupabaseData = {
         assigned_upi_id: payload.assignedUpiId || null,
         paid_at: isCash ? new Date().toISOString() : null,
         payment_reference: paymentRef,
+        hold_note: holdNote,
       })
       .select()
       .single();
@@ -526,6 +589,18 @@ export const SupabaseData = {
       assignedUpi,
       dynamicUpiUri,
       paymentReference: order.payment_reference,
+      customerGst: payload.customerGst,
+      customerTradeName: payload.customerTradeName,
+      customerAddress: payload.customerAddress,
+      customerName: payload.customerName,
+      customerPhone: payload.customerPhone,
+      taxableSubtotal: payload.taxableSubtotal,
+      cgstAmount: payload.cgstAmount,
+      sgstAmount: payload.sgstAmount,
+      igstAmount: payload.igstAmount,
+      isInterState: payload.isInterState,
+      placeOfSupply: payload.placeOfSupply,
+      gstSlabSummaries: payload.gstSlabSummaries,
       createdAt: order.created_at,
       paidAt: order.paid_at,
       items: payload.items.map((it, idx) => ({
@@ -536,11 +611,23 @@ export const SupabaseData = {
   },
 
   async holdOrder(orderId: string, note?: string): Promise<void> {
+    const { data: existing } = await supabase
+      .from('orders')
+      .select('hold_note')
+      .eq('id', orderId)
+      .single();
+
+    let combinedNote = note || 'Customer payment pending';
+    if (existing?.hold_note && existing.hold_note.includes('GST_META:')) {
+      const gstPart = existing.hold_note.split('GST_META:')[1];
+      combinedNote = `${combinedNote}\nGST_META:${gstPart}`;
+    }
+
     const { error } = await supabase
       .from('orders')
       .update({
         payment_status: 'HOLD',
-        hold_note: note || 'Customer payment pending',
+        hold_note: combinedNote,
         updated_at: new Date().toISOString(),
       })
       .eq('id', orderId);
