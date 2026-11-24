@@ -4146,6 +4146,16 @@ export default function App() {
               keyboardShouldPersistTaps="handled"
               bounces={false}
             >
+              {(newProdCatDropdownVisible || newProdGstDropdownVisible) && (
+                <TouchableOpacity
+                  style={[StyleSheet.absoluteFillObject, { zIndex: 70 }]}
+                  onPress={() => {
+                    setNewProdCatDropdownVisible(false);
+                    setNewProdGstDropdownVisible(false);
+                  }}
+                  activeOpacity={1}
+                />
+              )}
               {/* Product Image Selection */}
               <View style={styles.imagePickerCard}>
                 {newProdImage ? (
@@ -4199,97 +4209,104 @@ export default function App() {
                 onChangeText={setNewProdName}
               />
 
-              <Text style={styles.fieldLabel}>Category *</Text>
-              <TouchableOpacity
-                style={[
-                  styles.formDropdownBtn,
-                  isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
-                  newProdCatDropdownVisible && { borderColor: isDarkMode ? '#FFFFFF' : '#000000', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-                ]}
-                onPress={() => setNewProdCatDropdownVisible(!newProdCatDropdownVisible)}
-                activeOpacity={0.7}
-              >
-                <Text
+              {/* Category Selection with Floating Dropdown (Zero Layout Shift) */}
+              <View style={{ position: 'relative', zIndex: 100, marginBottom: 12 }}>
+                <Text style={styles.fieldLabel}>Category *</Text>
+                <TouchableOpacity
                   style={[
-                    styles.formDropdownBtnText,
-                    isDarkMode && { color: '#FFFFFF' },
-                    !newProdCategory && { color: isDarkMode ? '#94A3B8' : Colors.muted },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {newProdCategory || 'Select Category'}
-                </Text>
-                <ChevronDownIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.muted} strokeWidth={2.2} />
-              </TouchableOpacity>
-
-              {newProdCatDropdownVisible && (
-                <View
-                  style={[
-                    styles.inlineDropdownMenu,
+                    styles.formDropdownBtn,
+                    { marginBottom: 0 },
                     isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
+                    newProdCatDropdownVisible && { borderColor: isDarkMode ? '#FFFFFF' : '#000000', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
                   ]}
+                  onPress={() => {
+                    setNewProdCatDropdownVisible(!newProdCatDropdownVisible);
+                    setNewProdGstDropdownVisible(false);
+                  }}
+                  activeOpacity={0.7}
                 >
-                  <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
-                    <TouchableOpacity
-                      style={[
-                        styles.dropdownMenuItem,
-                        !newProdCategory && styles.dropdownMenuItemActive,
-                        isDarkMode && !newProdCategory && { backgroundColor: '#1E2433' },
-                      ]}
-                      onPress={() => {
-                        setNewProdCategory('');
-                        setNewProdCatDropdownVisible(false);
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      <Text
+                  <Text
+                    style={[
+                      styles.formDropdownBtnText,
+                      isDarkMode && { color: '#FFFFFF' },
+                      !newProdCategory && { color: isDarkMode ? '#94A3B8' : Colors.muted },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {newProdCategory || 'Select Category'}
+                  </Text>
+                  <ChevronDownIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.muted} strokeWidth={2.2} />
+                </TouchableOpacity>
+
+                {newProdCatDropdownVisible && (
+                  <View
+                    style={[
+                      styles.floatingDropdownMenu,
+                      isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
+                    ]}
+                  >
+                    <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                      <TouchableOpacity
                         style={[
-                          styles.dropdownMenuItemText,
-                          !newProdCategory && styles.dropdownMenuItemTextActive,
-                          isDarkMode && { color: !newProdCategory ? '#FFFFFF' : '#CBD5E1' },
+                          styles.dropdownMenuItem,
+                          !newProdCategory && styles.dropdownMenuItemActive,
+                          isDarkMode && !newProdCategory && { backgroundColor: '#1E2433' },
                         ]}
+                        onPress={() => {
+                          setNewProdCategory('');
+                          setNewProdCatDropdownVisible(false);
+                        }}
+                        activeOpacity={0.7}
                       >
-                        Select Category
-                      </Text>
-                      {!newProdCategory && <CheckCircleIcon size={18} color="#10B981" />}
-                    </TouchableOpacity>
-
-                    {existingCategories.map((cat) => {
-                      const isSelected = newProdCategory === cat;
-                      return (
-                        <TouchableOpacity
-                          key={cat}
+                        <Text
                           style={[
-                            styles.dropdownMenuItem,
-                            isSelected && styles.dropdownMenuItemActive,
-                            isDarkMode && isSelected && { backgroundColor: '#1E2433' },
+                            styles.dropdownMenuItemText,
+                            !newProdCategory && styles.dropdownMenuItemTextActive,
+                            isDarkMode && { color: !newProdCategory ? '#FFFFFF' : '#CBD5E1' },
                           ]}
-                          onPress={() => {
-                            setNewProdCategory(cat);
-                            setNewProdCustomCategory('');
-                            setNewProdCatDropdownVisible(false);
-                          }}
-                          activeOpacity={0.7}
                         >
-                          <Text
-                            style={[
-                              styles.dropdownMenuItemText,
-                              isSelected && styles.dropdownMenuItemTextActive,
-                              isDarkMode && { color: isSelected ? '#FFFFFF' : '#CBD5E1' },
-                            ]}
-                          >
-                            {cat}
-                          </Text>
-                          {isSelected && <CheckCircleIcon size={18} color="#10B981" />}
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              )}
+                          Select Category
+                        </Text>
+                        {!newProdCategory && <CheckCircleIcon size={18} color="#10B981" />}
+                      </TouchableOpacity>
 
-              {/* Or Add Category Input - Always Available */}
-              <View style={{ marginTop: newProdCatDropdownVisible ? 8 : 0, marginBottom: 12 }}>
+                      {existingCategories.map((cat) => {
+                        const isSelected = newProdCategory === cat;
+                        return (
+                          <TouchableOpacity
+                            key={cat}
+                            style={[
+                              styles.dropdownMenuItem,
+                              isSelected && styles.dropdownMenuItemActive,
+                              isDarkMode && isSelected && { backgroundColor: '#1E2433' },
+                            ]}
+                            onPress={() => {
+                              setNewProdCategory(cat);
+                              setNewProdCustomCategory('');
+                              setNewProdCatDropdownVisible(false);
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <Text
+                              style={[
+                                styles.dropdownMenuItemText,
+                                isSelected && styles.dropdownMenuItemTextActive,
+                                isDarkMode && { color: isSelected ? '#FFFFFF' : '#CBD5E1' },
+                              ]}
+                            >
+                              {cat}
+                            </Text>
+                            {isSelected && <CheckCircleIcon size={18} color="#10B981" />}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                )}
+              </View>
+
+              {/* Or Add Category Input - Stays Fixed Without Shifting */}
+              <View style={{ marginBottom: 12 }}>
                 <Text style={styles.fieldLabel}>Or Add Category</Text>
                 <TextInput
                   style={[
@@ -4353,12 +4370,12 @@ export default function App() {
               </View>
 
               {isGstStore ? (
-                <View>
-                  <View style={styles.rowTwo}>
+                <View style={{ position: 'relative', zIndex: 90, marginBottom: 12 }}>
+                  <View style={[styles.rowTwo, { marginBottom: 0 }]}>
                     <View style={{ flex: 1, marginRight: 8 }}>
                       <Text style={styles.fieldLabel}>Opening Stock</Text>
                       <TextInput
-                        style={styles.fieldInput}
+                        style={[styles.fieldInput, { marginBottom: 0 }]}
                         placeholder="20"
                         placeholderTextColor={Colors.muted}
                         value={newProdStock}
@@ -4371,10 +4388,14 @@ export default function App() {
                       <TouchableOpacity
                         style={[
                           styles.formDropdownBtn,
+                          { marginBottom: 0 },
                           isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
-                          newProdGstDropdownVisible && { borderColor: isDarkMode ? '#FFFFFF' : '#000000', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+                          newProdGstDropdownVisible && { borderColor: isDarkMode ? '#FFFFFF' : '#000000', borderTopLeftRadius: 0, borderTopRightRadius: 0 },
                         ]}
-                        onPress={() => setNewProdGstDropdownVisible(!newProdGstDropdownVisible)}
+                        onPress={() => {
+                          setNewProdGstDropdownVisible(!newProdGstDropdownVisible);
+                          setNewProdCatDropdownVisible(false);
+                        }}
                         activeOpacity={0.7}
                       >
                         <Text
@@ -4395,7 +4416,7 @@ export default function App() {
                   {newProdGstDropdownVisible && (
                     <View
                       style={[
-                        styles.inlineDropdownMenu,
+                        styles.floatingDropdownMenuUpward,
                         isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
                       ]}
                     >
@@ -4629,6 +4650,16 @@ export default function App() {
               keyboardShouldPersistTaps="handled"
               bounces={false}
             >
+              {(editStockCatDropdownVisible || editStockGstDropdownVisible) && (
+                <TouchableOpacity
+                  style={[StyleSheet.absoluteFillObject, { zIndex: 70 }]}
+                  onPress={() => {
+                    setEditStockCatDropdownVisible(false);
+                    setEditStockGstDropdownVisible(false);
+                  }}
+                  activeOpacity={1}
+                />
+              )}
               {/* Product Image Selection */}
               <View style={styles.imagePickerCard}>
                 {editStockImage ? (
@@ -4682,97 +4713,104 @@ export default function App() {
                 placeholderTextColor={Colors.muted}
               />
 
-              <Text style={styles.fieldLabel}>Category *</Text>
-              <TouchableOpacity
-                style={[
-                  styles.formDropdownBtn,
-                  isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
-                  editStockCatDropdownVisible && { borderColor: isDarkMode ? '#FFFFFF' : '#000000', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-                ]}
-                onPress={() => setEditStockCatDropdownVisible(!editStockCatDropdownVisible)}
-                activeOpacity={0.7}
-              >
-                <Text
+              {/* Category Selection with Floating Dropdown (Zero Layout Shift) */}
+              <View style={{ position: 'relative', zIndex: 100, marginBottom: 12 }}>
+                <Text style={styles.fieldLabel}>Category *</Text>
+                <TouchableOpacity
                   style={[
-                    styles.formDropdownBtnText,
-                    isDarkMode && { color: '#FFFFFF' },
-                    !editStockCategory && { color: isDarkMode ? '#94A3B8' : Colors.muted },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {editStockCategory || 'Select Category'}
-                </Text>
-                <ChevronDownIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.muted} strokeWidth={2.2} />
-              </TouchableOpacity>
-
-              {editStockCatDropdownVisible && (
-                <View
-                  style={[
-                    styles.inlineDropdownMenu,
+                    styles.formDropdownBtn,
+                    { marginBottom: 0 },
                     isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
+                    editStockCatDropdownVisible && { borderColor: isDarkMode ? '#FFFFFF' : '#000000', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
                   ]}
+                  onPress={() => {
+                    setEditStockCatDropdownVisible(!editStockCatDropdownVisible);
+                    setEditStockGstDropdownVisible(false);
+                  }}
+                  activeOpacity={0.7}
                 >
-                  <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
-                    <TouchableOpacity
-                      style={[
-                        styles.dropdownMenuItem,
-                        !editStockCategory && styles.dropdownMenuItemActive,
-                        isDarkMode && !editStockCategory && { backgroundColor: '#1E2433' },
-                      ]}
-                      onPress={() => {
-                        setEditStockCategory('');
-                        setEditStockCatDropdownVisible(false);
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      <Text
+                  <Text
+                    style={[
+                      styles.formDropdownBtnText,
+                      isDarkMode && { color: '#FFFFFF' },
+                      !editStockCategory && { color: isDarkMode ? '#94A3B8' : Colors.muted },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {editStockCategory || 'Select Category'}
+                  </Text>
+                  <ChevronDownIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.muted} strokeWidth={2.2} />
+                </TouchableOpacity>
+
+                {editStockCatDropdownVisible && (
+                  <View
+                    style={[
+                      styles.floatingDropdownMenu,
+                      isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
+                    ]}
+                  >
+                    <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                      <TouchableOpacity
                         style={[
-                          styles.dropdownMenuItemText,
-                          !editStockCategory && styles.dropdownMenuItemTextActive,
-                          isDarkMode && { color: !editStockCategory ? '#FFFFFF' : '#CBD5E1' },
+                          styles.dropdownMenuItem,
+                          !editStockCategory && styles.dropdownMenuItemActive,
+                          isDarkMode && !editStockCategory && { backgroundColor: '#1E2433' },
                         ]}
+                        onPress={() => {
+                          setEditStockCategory('');
+                          setEditStockCatDropdownVisible(false);
+                        }}
+                        activeOpacity={0.7}
                       >
-                        Select Category
-                      </Text>
-                      {!editStockCategory && <CheckCircleIcon size={18} color="#10B981" />}
-                    </TouchableOpacity>
-
-                    {existingCategories.map((cat) => {
-                      const isSelected = editStockCategory === cat;
-                      return (
-                        <TouchableOpacity
-                          key={cat}
+                        <Text
                           style={[
-                            styles.dropdownMenuItem,
-                            isSelected && styles.dropdownMenuItemActive,
-                            isDarkMode && isSelected && { backgroundColor: '#1E2433' },
+                            styles.dropdownMenuItemText,
+                            !editStockCategory && styles.dropdownMenuItemTextActive,
+                            isDarkMode && { color: !editStockCategory ? '#FFFFFF' : '#CBD5E1' },
                           ]}
-                          onPress={() => {
-                            setEditStockCategory(cat);
-                            setEditStockCustomCategory('');
-                            setEditStockCatDropdownVisible(false);
-                          }}
-                          activeOpacity={0.7}
                         >
-                          <Text
-                            style={[
-                              styles.dropdownMenuItemText,
-                              isSelected && styles.dropdownMenuItemTextActive,
-                              isDarkMode && { color: isSelected ? '#FFFFFF' : '#CBD5E1' },
-                            ]}
-                          >
-                            {cat}
-                          </Text>
-                          {isSelected && <CheckCircleIcon size={18} color="#10B981" />}
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              )}
+                          Select Category
+                        </Text>
+                        {!editStockCategory && <CheckCircleIcon size={18} color="#10B981" />}
+                      </TouchableOpacity>
 
-              {/* Or Add Category Input - Always Available */}
-              <View style={{ marginTop: editStockCatDropdownVisible ? 8 : 0, marginBottom: 12 }}>
+                      {existingCategories.map((cat) => {
+                        const isSelected = editStockCategory === cat;
+                        return (
+                          <TouchableOpacity
+                            key={cat}
+                            style={[
+                              styles.dropdownMenuItem,
+                              isSelected && styles.dropdownMenuItemActive,
+                              isDarkMode && isSelected && { backgroundColor: '#1E2433' },
+                            ]}
+                            onPress={() => {
+                              setEditStockCategory(cat);
+                              setEditStockCustomCategory('');
+                              setEditStockCatDropdownVisible(false);
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <Text
+                              style={[
+                                styles.dropdownMenuItemText,
+                                isSelected && styles.dropdownMenuItemTextActive,
+                                isDarkMode && { color: isSelected ? '#FFFFFF' : '#CBD5E1' },
+                              ]}
+                            >
+                              {cat}
+                            </Text>
+                            {isSelected && <CheckCircleIcon size={18} color="#10B981" />}
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                )}
+              </View>
+
+              {/* Or Add Category Input - Stays Fixed Without Shifting */}
+              <View style={{ marginBottom: 12 }}>
                 <Text style={styles.fieldLabel}>Or Add Category</Text>
                 <TextInput
                   style={[
@@ -4880,127 +4918,134 @@ export default function App() {
                 </View>
               </View>
 
-              <View style={styles.rowTwo}>
-                <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={styles.fieldLabel}>Barcode (Optional)</Text>
-                  <View style={styles.barcodeInputWrapper}>
-                    <TextInput
-                      style={[styles.fieldInput, { paddingRight: 40, marginBottom: 0 }]}
-                      value={editStockBarcode}
-                      onChangeText={setEditStockBarcode}
-                      placeholder="e.g. 890123..."
-                      placeholderTextColor={Colors.muted}
-                    />
-                    <TouchableOpacity
-                      style={[
-                        styles.barcodeInnerScanBtn,
-                        isDarkMode && { backgroundColor: '#1E293B', borderColor: '#334155' },
-                      ]}
-                      onPress={() => setEditStockScannerActive(true)}
-                      activeOpacity={0.7}
-                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                    >
-                      <BarcodeIcon size={16} color={isDarkMode ? '#38BDF8' : '#2563EB'} strokeWidth={2.2} />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-                {isGstStore ? (
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.fieldLabel}>GST Category / Slab *</Text>
-                    <TouchableOpacity
-                      style={[
-                        styles.formDropdownBtn,
-                        isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
-                        editStockGstDropdownVisible && { borderColor: isDarkMode ? '#FFFFFF' : '#000000', borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-                      ]}
-                      onPress={() => setEditStockGstDropdownVisible(!editStockGstDropdownVisible)}
-                      activeOpacity={0.7}
-                    >
-                      <Text
+              {/* Row: Barcode & GST Category with Floating Dropdown (Zero Layout Shift) */}
+              <View style={{ position: 'relative', zIndex: 90, marginBottom: 12 }}>
+                <View style={[styles.rowTwo, { marginBottom: 0 }]}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={styles.fieldLabel}>Barcode (Optional)</Text>
+                    <View style={styles.barcodeInputWrapper}>
+                      <TextInput
+                        style={[styles.fieldInput, { paddingRight: 40, marginBottom: 0 }]}
+                        value={editStockBarcode}
+                        onChangeText={setEditStockBarcode}
+                        placeholder="e.g. 890123..."
+                        placeholderTextColor={Colors.muted}
+                      />
+                      <TouchableOpacity
                         style={[
-                          styles.formDropdownBtnText,
-                          isDarkMode && { color: '#FFFFFF' },
-                          (!editStockTaxRate && editStockTaxRate !== '0') && { color: isDarkMode ? '#94A3B8' : Colors.muted },
+                          styles.barcodeInnerScanBtn,
+                          isDarkMode && { backgroundColor: '#1E293B', borderColor: '#334155' },
                         ]}
-                        numberOfLines={1}
+                        onPress={() => setEditStockScannerActive(true)}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                       >
-                        {getGstSlabDisplay(editStockTaxRate)}
-                      </Text>
-                      <ChevronDownIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.muted} strokeWidth={2.2} />
-                    </TouchableOpacity>
+                        <BarcodeIcon size={16} color={isDarkMode ? '#38BDF8' : '#2563EB'} strokeWidth={2.2} />
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                ) : null}
-              </View>
-
-              {isGstStore && editStockGstDropdownVisible && (
-                <View
-                  style={[
-                    styles.inlineDropdownMenu,
-                    isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
-                  ]}
-                >
-                  <ScrollView style={{ maxHeight: 220 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
-                    {GST_SLABS.map((slab) => {
-                      const isSelected = !editStockIsCustomGst && parseFloat(editStockTaxRate) === slab.rate;
-                      return (
-                        <TouchableOpacity
-                          key={slab.rate.toString()}
+                  {isGstStore ? (
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.fieldLabel}>GST Category / Slab *</Text>
+                      <TouchableOpacity
+                        style={[
+                          styles.formDropdownBtn,
+                          { marginBottom: 0 },
+                          isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
+                          editStockGstDropdownVisible && { borderColor: isDarkMode ? '#FFFFFF' : '#000000', borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+                        ]}
+                        onPress={() => {
+                          setEditStockGstDropdownVisible(!editStockGstDropdownVisible);
+                          setEditStockCatDropdownVisible(false);
+                        }}
+                        activeOpacity={0.7}
+                      >
+                        <Text
                           style={[
-                            styles.dropdownMenuItem,
-                            isSelected && styles.dropdownMenuItemActive,
-                            isDarkMode && isSelected && { backgroundColor: '#1E2433' },
+                            styles.formDropdownBtnText,
+                            isDarkMode && { color: '#FFFFFF' },
+                            (!editStockTaxRate && editStockTaxRate !== '0') && { color: isDarkMode ? '#94A3B8' : Colors.muted },
                           ]}
-                          onPress={() => {
-                            setEditStockTaxRate(slab.rate.toString());
-                            setEditStockIsCustomGst(false);
-                            setEditStockGstDropdownVisible(false);
-                          }}
-                          activeOpacity={0.7}
+                          numberOfLines={1}
                         >
-                          <View style={{ flex: 1 }}>
-                            <Text
-                              style={[
-                                styles.dropdownMenuItemText,
-                                isSelected && styles.dropdownMenuItemTextActive,
-                                isDarkMode && { color: isSelected ? '#FFFFFF' : '#CBD5E1' },
-                              ]}
-                            >
-                              {slab.label}
-                            </Text>
-                            <Text style={{ fontSize: 10.5, color: isDarkMode ? '#64748B' : '#94A3B8', marginTop: 1 }}>
-                              {slab.description}
-                            </Text>
-                          </View>
-                          {isSelected && <CheckCircleIcon size={18} color="#10B981" />}
-                        </TouchableOpacity>
-                      );
-                    })}
-
-                    <TouchableOpacity
-                      style={[
-                        styles.dropdownMenuItem,
-                        editStockIsCustomGst && styles.dropdownMenuItemActive,
-                        { borderTopWidth: 1, borderTopColor: isDarkMode ? '#262D3D' : '#F1F5F9', marginTop: 4 },
-                      ]}
-                      onPress={() => {
-                        setEditStockIsCustomGst(true);
-                        setEditStockGstDropdownVisible(false);
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        style={[
-                          styles.dropdownMenuItemText,
-                          { color: '#2563EB', fontWeight: '700' },
-                        ]}
-                      >
-                        + Custom GST Rate...
-                      </Text>
-                      {editStockIsCustomGst && <CheckCircleIcon size={18} color="#2563EB" />}
-                    </TouchableOpacity>
-                  </ScrollView>
+                          {getGstSlabDisplay(editStockTaxRate)}
+                        </Text>
+                        <ChevronDownIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.muted} strokeWidth={2.2} />
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
                 </View>
-              )}
+
+                {isGstStore && editStockGstDropdownVisible && (
+                  <View
+                    style={[
+                      styles.floatingDropdownMenuUpward,
+                      isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
+                    ]}
+                  >
+                    <ScrollView style={{ maxHeight: 220 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                      {GST_SLABS.map((slab) => {
+                        const isSelected = !editStockIsCustomGst && parseFloat(editStockTaxRate) === slab.rate;
+                        return (
+                          <TouchableOpacity
+                            key={slab.rate.toString()}
+                            style={[
+                              styles.dropdownMenuItem,
+                              isSelected && styles.dropdownMenuItemActive,
+                              isDarkMode && isSelected && { backgroundColor: '#1E2433' },
+                            ]}
+                            onPress={() => {
+                              setEditStockTaxRate(slab.rate.toString());
+                              setEditStockIsCustomGst(false);
+                              setEditStockGstDropdownVisible(false);
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <View style={{ flex: 1 }}>
+                              <Text
+                                style={[
+                                  styles.dropdownMenuItemText,
+                                  isSelected && styles.dropdownMenuItemTextActive,
+                                  isDarkMode && { color: isSelected ? '#FFFFFF' : '#CBD5E1' },
+                                ]}
+                              >
+                                {slab.label}
+                              </Text>
+                              <Text style={{ fontSize: 10.5, color: isDarkMode ? '#64748B' : '#94A3B8', marginTop: 1 }}>
+                                {slab.description}
+                              </Text>
+                            </View>
+                            {isSelected && <CheckCircleIcon size={18} color="#10B981" />}
+                          </TouchableOpacity>
+                        );
+                      })}
+
+                      <TouchableOpacity
+                        style={[
+                          styles.dropdownMenuItem,
+                          editStockIsCustomGst && styles.dropdownMenuItemActive,
+                          { borderTopWidth: 1, borderTopColor: isDarkMode ? '#262D3D' : '#F1F5F9', marginTop: 4 },
+                        ]}
+                        onPress={() => {
+                          setEditStockIsCustomGst(true);
+                          setEditStockGstDropdownVisible(false);
+                        }}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.dropdownMenuItemText,
+                            { color: '#2563EB', fontWeight: '700' },
+                          ]}
+                        >
+                          + Custom GST Rate...
+                        </Text>
+                        {editStockIsCustomGst && <CheckCircleIcon size={18} color="#2563EB" />}
+                      </TouchableOpacity>
+                    </ScrollView>
+                  </View>
+                )}
+              </View>
 
               {isGstStore && editStockIsCustomGst && (
                 <View style={{ marginBottom: 12 }}>
@@ -7218,5 +7263,43 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 3,
+  },
+  floatingDropdownMenu: {
+    position: 'absolute',
+    top: 68,
+    left: 0,
+    right: 0,
+    zIndex: 9999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderTopWidth: 0,
+    borderColor: '#000000',
+    borderBottomLeftRadius: 14,
+    borderBottomRightRadius: 14,
+    paddingVertical: 4,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    elevation: 12,
+  },
+  floatingDropdownMenuUpward: {
+    position: 'absolute',
+    bottom: 48,
+    left: 0,
+    right: 0,
+    zIndex: 9999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: '#000000',
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+    paddingVertical: 4,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -6 },
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
+    elevation: 12,
   },
 });
