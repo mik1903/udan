@@ -12,6 +12,8 @@ import {
   Keyboard,
   Image,
   ActivityIndicator,
+  StatusBar,
+  SafeAreaView,
 } from 'react-native';
 import { Product } from '../types';
 import {
@@ -357,30 +359,20 @@ export function CartSheetModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
-        style={styles.backdrop}
-      >
-        <TouchableOpacity
-          style={styles.dismissOverlay}
-          onPress={() => {
-            if (isKeyboardOpen) {
-              Keyboard.dismiss();
-            } else {
-              onClose();
-            }
-          }}
-          activeOpacity={1}
-        />
+      <SafeAreaView style={styles.fullScreenBackdrop}>
+        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
+          style={styles.keyboardContainer}
+        >
+          <View style={[styles.sheetContent, isKeyboardOpen && styles.sheetContentKeyboard]}>
+            {/* Handle bar */}
+            <View style={styles.handleContainer}>
+              <View style={styles.handleBar} />
+            </View>
 
-        <View style={[styles.sheetContent, isKeyboardOpen && styles.sheetContentKeyboard]}>
-          {/* Handle bar */}
-          <View style={styles.handleContainer}>
-            <View style={styles.handleBar} />
-          </View>
-
-          {/* Header */}
+            {/* Header */}
           <View style={styles.sheetHeader}>
             <View style={styles.titleRow}>
               <ReceiptIcon size={20} color={Colors.black} />
@@ -963,79 +955,54 @@ export function CartSheetModal({
               <View style={styles.divider} />
 
               <View style={styles.totalLine}>
-                <View>
+                <View style={styles.totalInfoBlock}>
                   <Text style={styles.totalHeading}>Net Payable Amount</Text>
-                  <Text style={styles.totalNumber}>₹{grandTotal.toFixed(2)}</Text>
+                  <Text style={styles.totalNumber} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                    ₹{grandTotal.toFixed(2)}
+                  </Text>
                 </View>
 
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  {onParkCart && (
-                    <TouchableOpacity
-                      style={styles.parkActionBtn}
-                      onPress={() => {
-                        Keyboard.dismiss();
-                        onClose();
-                        onParkCart();
-                      }}
-                      activeOpacity={0.85}
-                    >
-                      <PauseIcon size={15} color="#92400E" strokeWidth={2.4} />
-                      <Text style={styles.parkActionBtnText}>HOLD</Text>
-                    </TouchableOpacity>
-                  )}
-
-                  <TouchableOpacity
-                    style={styles.proceedBtn}
-                    onPress={() => {
-                      Keyboard.dismiss();
-                      onClose();
-                      onProceedToCheckout();
-                    }}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={styles.proceedBtnText}>TENDER & PAY</Text>
-                    <ArrowRightIcon size={16} color="#FFFFFF" strokeWidth={2.8} />
-                  </TouchableOpacity>
-                </View>
+                <TouchableOpacity
+                  style={styles.proceedBtn}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    onClose();
+                    onProceedToCheckout();
+                  }}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.proceedBtnText}>TENDER & PAY</Text>
+                  <ArrowRightIcon size={16} color="#FFFFFF" strokeWidth={2.8} />
+                </TouchableOpacity>
               </View>
             </View>
           )}
         </View>
       </KeyboardAvoidingView>
-    </Modal>
+    </SafeAreaView>
+  </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
+  fullScreenBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 17, 21, 0.65)',
-    justifyContent: 'flex-end',
+    backgroundColor: '#FFFFFF',
   },
-  dismissOverlay: {
+  keyboardContainer: {
     flex: 1,
+    backgroundColor: '#FFFFFF',
   },
   sheetContent: {
+    flex: 1,
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    maxHeight: '85%',
-    paddingBottom: 24,
-    borderWidth: 1,
-    borderColor: '#ECEFF2',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 12,
   },
   sheetContentKeyboard: {
-    maxHeight: '92%',
-    paddingBottom: 10,
+    paddingBottom: 6,
   },
   handleContainer: {
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
   handleBar: {
     width: 38,
@@ -1125,13 +1092,13 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   itemsScroll: {
+    flex: 1,
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 16,
-    maxHeight: 440,
   },
   itemsScrollKeyboard: {
-    maxHeight: 260,
+    flex: 1,
   },
   itemsScrollContent: {
     paddingBottom: 16,
@@ -1394,6 +1361,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingTop: 4,
+    paddingBottom: Platform.OS === 'ios' ? 8 : 4,
+  },
+  totalInfoBlock: {
+    flex: 1,
+    marginRight: 14,
+    justifyContent: 'center',
   },
   totalHeading: {
     fontSize: 10.5,
@@ -1411,22 +1385,24 @@ const styles = StyleSheet.create({
   proceedBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
+    gap: 8,
     backgroundColor: Colors.black,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 22,
+    paddingVertical: 14,
     borderRadius: 14,
     shadowColor: Colors.black,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
     elevation: 3,
+    flexShrink: 0,
   },
   proceedBtnText: {
     color: '#FFFFFF',
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
   },
   parkBtn: {
     flexDirection: 'row',
@@ -1443,23 +1419,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#92400E',
-  },
-  parkActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-  },
-  parkActionBtnText: {
-    color: '#92400E',
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.4,
   },
   gstCard: {
     backgroundColor: '#F8FAFC',
