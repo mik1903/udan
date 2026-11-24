@@ -15,6 +15,9 @@ export interface Organization {
   gstNumber?: string;
   currency: string;
   orgImage?: string;
+  legalName?: string;
+  constitution?: string;
+  owners?: string[];
 }
 
 export interface UpiAccount {

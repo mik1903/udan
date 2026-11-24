@@ -509,6 +509,9 @@ export default function App() {
     address?: string;
     phone?: string;
     orgImage?: string | null;
+    legalName?: string;
+    constitution?: string;
+    owners?: string[];
   }) => {
     const orgId = organization?.id || user?.id;
     if (!orgId) return;
@@ -519,6 +522,9 @@ export default function App() {
         gstNumber: targetGst,
         address: updates.address,
         phone: updates.phone,
+        legalName: updates.legalName,
+        constitution: updates.constitution,
+        owners: updates.owners,
       });
 
       if (updates.orgImage !== undefined) {
@@ -534,6 +540,9 @@ export default function App() {
         address: updated.address,
         phone: updated.phone,
         orgImage: updates.orgImage !== undefined ? updates.orgImage : prev?.orgImage,
+        legalName: updated.legalName || updates.legalName,
+        constitution: updated.constitution || updates.constitution,
+        owners: updated.owners || updates.owners,
       }));
 
       setUser((prev: any) => (prev ? { ...prev, orgName: updated.name } : prev));
@@ -704,6 +713,9 @@ export default function App() {
             address: org.address || prev?.address,
             gstNumber: org.gstNumber || prev?.gstNumber,
             currency: org.currency || 'INR',
+            legalName: org.legalName || prev?.legalName,
+            constitution: org.constitution || prev?.constitution,
+            owners: org.owners || prev?.owners,
           };
         });
       }

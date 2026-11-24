@@ -12,10 +12,21 @@ import {
   Platform,
   Image,
 } from 'react-native';
-import { CloseIcon, StoreIcon, ShieldCheckIcon, CameraIcon, TrashIcon } from './Icons';
+import {
+  CloseIcon,
+  StoreIcon,
+  ShieldCheckIcon,
+  CameraIcon,
+  TrashIcon,
+  CheckCircleIcon,
+  SparklesIcon,
+  PlusIcon,
+  UsersIcon,
+} from './Icons';
 import { Colors } from '../theme/colors';
 import { Organization } from '../types';
 import { ImageService } from '../services/imageService';
+import { GstinService } from '../services/gstinService';
 
 interface EditOrganizationModalProps {
   visible: boolean;
@@ -28,7 +39,48 @@ interface EditOrganizationModalProps {
     address?: string;
     phone?: string;
     orgImage?: string | null;
+    legalName?: string;
+    constitution?: string;
+    owners?: string[];
   }) => Promise<void>;
+}
+
+interface GstVerifiedInfo {
+  tradeName: string;
+  legalName?: string;
+  state?: string;
+  constitution?: string;
+  taxpayerType?: string;
+  status: string;
+}
+
+const CONSTITUTION_OPTIONS = [
+  'Individual / Proprietorship',
+  'Partnership Firm / LLP',
+  'Company (Pvt Ltd / Ltd)',
+  'Hindu Undivided Family (HUF)',
+];
+
+function getConstitutionFromGstin(gstin: string, fetchedConstitution?: string): string {
+  if (fetchedConstitution) {
+    const fc = fetchedConstitution.toLowerCase();
+    if (fc.includes('partner') || fc.includes('llp')) return 'Partnership Firm / LLP';
+    if (fc.includes('private') || fc.includes('ltd') || fc.includes('company')) return 'Company (Pvt Ltd / Ltd)';
+    if (fc.includes('huf') || fc.includes('hindu')) return 'Hindu Undivided Family (HUF)';
+    if (fc.includes('trust')) return 'Trust';
+    if (fc.includes('proprietor') || fc.includes('individual')) return 'Individual / Proprietorship';
+    return fetchedConstitution;
+  }
+  const clean = (gstin || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  if (clean.length >= 6) {
+    const constChar = clean.charAt(5); // 4th character of PAN (6th char of GSTIN)
+    if (constChar === 'F') return 'Partnership Firm / LLP';
+    if (constChar === 'C') return 'Company (Pvt Ltd / Ltd)';
+    if (constChar === 'H') return 'Hindu Undivided Family (HUF)';
+    if (constChar === 'T') return 'Trust';
+    if (constChar === 'P') return 'Individual / Proprietorship';
+  }
+  return 'Individual / Proprietorship';
 }
 
 export function EditOrganizationModal({
@@ -43,6 +95,11 @@ export function EditOrganizationModal({
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
   const [orgImage, setOrgImage] = useState<string | null>(null);
+  const [legalName, setLegalName] = useState('');
+  const [constitution, setConstitution] = useState('Individual / Proprietorship');
+  const [owners, setOwners] = useState<string[]>(['']);
+  const [isFetchingGst, setIsFetchingGst] = useState(false);
+  const [gstVerifiedInfo, setGstVerifiedInfo] = useState<GstVerifiedInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,10 +108,41 @@ export function EditOrganizationModal({
       setName(organization.name || '');
       const existingGst = organization.gstNumber && organization.gstNumber !== 'Not Registered';
       setHasGst(!!existingGst);
-      setGstNumber(existingGst ? organization.gstNumber! : '');
+      const cleanGst = existingGst ? organization.gstNumber! : '';
+      setGstNumber(cleanGst);
       setAddress(organization.address && organization.address !== 'Not Configured' ? organization.address : '');
       setPhone(organization.phone || '');
       setOrgImage(organization.orgImage || null);
+      setLegalName(organization.legalName || '');
+
+      const initConst =
+        organization.constitution ||
+        (existingGst ? getConstitutionFromGstin(cleanGst) : 'Individual / Proprietorship');
+      setConstitution(initConst);
+
+      if (organization.owners && organization.owners.length > 0) {
+        setOwners(organization.owners);
+      } else if (initConst.includes('Partnership')) {
+        setOwners(['', '']);
+      } else if (initConst.includes('Company')) {
+        setOwners(['']);
+      } else {
+        setOwners([organization.legalName || '']);
+      }
+
+      if (existingGst && cleanGst.length === 15) {
+        const parsed = GstinService.parseOffline(cleanGst);
+        setGstVerifiedInfo({
+          tradeName: organization.name || 'Registered Taxpayer',
+          legalName: organization.legalName,
+          state: parsed?.state || 'India',
+          constitution: initConst,
+          status: 'ACTIVE',
+        });
+      } else {
+        setGstVerifiedInfo(null);
+      }
+
       setError(null);
     }
   }, [visible, organization]);
@@ -62,6 +150,131 @@ export function EditOrganizationModal({
   const handlePickOrgImage = async () => {
     const uri = await ImageService.pickImage();
     if (uri) setOrgImage(uri);
+  };
+
+  const fetchGstDetails = async (inputGstin: string) => {
+    const clean = inputGstin.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().trim();
+    if (clean.length !== 15) {
+      setError('GSTIN must be exactly 15 characters.');
+      return;
+    }
+
+    try {
+      setIsFetchingGst(true);
+      setError(null);
+      const result = await GstinService.fetchGstinDetails(clean);
+      const detectedConst = getConstitutionFromGstin(clean, result?.constitution);
+      setConstitution(detectedConst);
+
+      if (result && (result.success || result.tradeName || result.legalName || result.state)) {
+        const detectedTrade = result.tradeName || result.legalName || '';
+        if (detectedTrade) {
+          setName(detectedTrade);
+        }
+        if (result.legalName) {
+          setLegalName(result.legalName);
+        }
+        if (result.address) {
+          setAddress(result.address);
+        }
+
+        // Configure owners array based on detected entity
+        if (detectedConst.includes('Partnership')) {
+          setOwners((prev) => {
+            const filled = prev.filter((p) => p.trim().length > 0);
+            if (filled.length >= 2) return filled;
+            if (filled.length === 1) return [filled[0], ''];
+            const firstP = result.contactName && !result.contactName.includes(detectedTrade) ? result.contactName : '';
+            return [firstP, ''];
+          });
+        } else if (detectedConst.includes('Company')) {
+          setOwners((prev) => {
+            const filled = prev.filter((p) => p.trim().length > 0);
+            if (filled.length >= 1) return filled;
+            return [result.contactName || ''];
+          });
+        } else {
+          // Proprietorship / Individual / HUF
+          const owner = result.legalName || result.contactName || '';
+          setOwners([owner]);
+        }
+
+        setGstVerifiedInfo({
+          tradeName: detectedTrade || name || 'Registered Business',
+          legalName: result.legalName,
+          state: result.state,
+          constitution: detectedConst,
+          taxpayerType: result.taxpayerType || 'Regular',
+          status: result.status || 'ACTIVE',
+        });
+      } else {
+        // Fallback to offline parsing
+        const offline = GstinService.parseOffline(clean);
+        if (offline) {
+          setGstVerifiedInfo({
+            tradeName: name || 'Registered Business',
+            state: offline.state,
+            constitution: detectedConst,
+            status: 'ACTIVE',
+          });
+          if (detectedConst.includes('Partnership')) {
+            setOwners((prev) => (prev.length >= 2 ? prev : ['', '']));
+          }
+        }
+      }
+    } catch (err: any) {
+      console.warn('GST fetch exception:', err);
+    } finally {
+      setIsFetchingGst(false);
+    }
+  };
+
+  const handleGstinChange = (text: string) => {
+    const clean = text.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    setGstNumber(clean);
+    if (clean.length === 15) {
+      fetchGstDetails(clean);
+    } else if (clean.length === 0) {
+      setGstVerifiedInfo(null);
+    }
+  };
+
+  const handleSelectConstitution = (selected: string) => {
+    setConstitution(selected);
+    if (selected.includes('Partnership')) {
+      setOwners((prev) => {
+        const filtered = prev.filter((o) => o.trim().length > 0);
+        if (filtered.length >= 2) return filtered;
+        if (filtered.length === 1) return [filtered[0], ''];
+        return ['', ''];
+      });
+    } else if (selected.includes('Company')) {
+      setOwners((prev) => {
+        const filtered = prev.filter((o) => o.trim().length > 0);
+        return filtered.length > 0 ? filtered : [''];
+      });
+    } else {
+      setOwners((prev) => [prev[0] || legalName || '']);
+    }
+  };
+
+  const handleOwnerChange = (text: string, index: number) => {
+    setOwners((prev) => {
+      const updated = [...prev];
+      updated[index] = text;
+      return updated;
+    });
+  };
+
+  const handleAddOwner = () => {
+    setOwners((prev) => [...prev, '']);
+  };
+
+  const handleRemoveOwner = (index: number) => {
+    setOwners((prev) => {
+      if (prev.length <= 1) return [''];
+      return prev.filter((_, i) => i !== index);
+    });
   };
 
   const handleSave = async () => {
@@ -75,6 +288,13 @@ export function EditOrganizationModal({
       return;
     }
 
+    if (hasGst && gstNumber.trim().length !== 15) {
+      setError('GSTIN must be 15 alphanumeric characters.');
+      return;
+    }
+
+    const cleanedOwners = owners.map((o) => o.trim()).filter((o) => o.length > 0);
+
     try {
       setLoading(true);
       setError(null);
@@ -85,6 +305,9 @@ export function EditOrganizationModal({
         address: address.trim() || undefined,
         phone: phone.trim() || undefined,
         orgImage,
+        legalName: legalName.trim() || undefined,
+        constitution,
+        owners: cleanedOwners,
       });
       onClose();
     } catch (err: any) {
@@ -93,6 +316,10 @@ export function EditOrganizationModal({
       setLoading(false);
     }
   };
+
+  const isPartnership = constitution.toLowerCase().includes('partner') || constitution.toLowerCase().includes('llp');
+  const isCompany = constitution.toLowerCase().includes('company') || constitution.toLowerCase().includes('ltd');
+  const isHuf = constitution.toLowerCase().includes('huf') || constitution.toLowerCase().includes('hindu');
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
@@ -187,6 +414,7 @@ export function EditOrganizationModal({
                 onPress={() => {
                   setHasGst(false);
                   setGstNumber('');
+                  setGstVerifiedInfo(null);
                 }}
                 activeOpacity={0.8}
               >
@@ -199,26 +427,229 @@ export function EditOrganizationModal({
             {/* Conditional GSTIN Field */}
             {hasGst ? (
               <View style={styles.gstBox}>
-                <Text style={styles.label}>GSTIN (GST Identification Number) *</Text>
-                <TextInput
-                  style={[styles.input, styles.gstInput]}
-                  value={gstNumber}
-                  onChangeText={(val) => setGstNumber(val.toUpperCase())}
-                  placeholder="e.g. 27AAAAA0000A1Z5"
-                  placeholderTextColor={Colors.muted}
-                  autoCapitalize="characters"
-                  maxLength={15}
-                  autoCorrect={false}
-                />
+                <View style={styles.gstHeaderRow}>
+                  <Text style={styles.label}>GSTIN (GST Identification Number) *</Text>
+                  {isFetchingGst && (
+                    <View style={styles.fetchingIndicator}>
+                      <ActivityIndicator size="small" color="#0F1115" />
+                      <Text style={styles.fetchingText}>Fetching GST...</Text>
+                    </View>
+                  )}
+                </View>
+
+                <View style={styles.gstInputRow}>
+                  <TextInput
+                    style={[styles.input, styles.gstInput, { flex: 1 }]}
+                    value={gstNumber}
+                    onChangeText={handleGstinChange}
+                    placeholder="e.g. 24ABGFK2932G1ZJ"
+                    placeholderTextColor={Colors.muted}
+                    autoCapitalize="characters"
+                    maxLength={15}
+                    autoCorrect={false}
+                  />
+                  <TouchableOpacity
+                    style={[
+                      styles.fetchGstBtn,
+                      (gstNumber.length !== 15 || isFetchingGst) && styles.fetchGstBtnDisabled,
+                    ]}
+                    onPress={() => fetchGstDetails(gstNumber)}
+                    disabled={gstNumber.length !== 15 || isFetchingGst}
+                    activeOpacity={0.8}
+                  >
+                    {isFetchingGst ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <SparklesIcon size={14} color="#FFFFFF" />
+                        <Text style={styles.fetchGstBtnText}>Auto-Fill</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
+
                 <Text style={styles.hintText}>
-                  15-digit alphanumeric code assigned under Indian GST law.
+                  15-digit alphanumeric code. Entering 15 digits will auto-fill store details & firm constitution.
                 </Text>
+
+                {/* Verified Box */}
+                {gstVerifiedInfo && (
+                  <View style={styles.verifiedBox}>
+                    <View style={styles.verifiedHeaderRow}>
+                      <CheckCircleIcon size={15} color="#10B981" />
+                      <Text style={styles.verifiedBadgeTitle}>GST Verified • {gstVerifiedInfo.status}</Text>
+                    </View>
+                    <Text style={styles.verifiedTradeName}>{gstVerifiedInfo.tradeName}</Text>
+                    {gstVerifiedInfo.legalName && gstVerifiedInfo.legalName !== gstVerifiedInfo.tradeName ? (
+                      <Text style={styles.verifiedLegalName}>Legal Name: {gstVerifiedInfo.legalName}</Text>
+                    ) : null}
+                    <View style={styles.verifiedMetaRow}>
+                      {gstVerifiedInfo.state && (
+                        <Text style={styles.verifiedMetaText}>📍 {gstVerifiedInfo.state}</Text>
+                      )}
+                      {gstVerifiedInfo.state && gstVerifiedInfo.constitution && (
+                        <Text style={styles.verifiedMetaDot}>•</Text>
+                      )}
+                      {gstVerifiedInfo.constitution && (
+                        <Text style={styles.verifiedMetaText}>🏢 {gstVerifiedInfo.constitution}</Text>
+                      )}
+                    </View>
+                  </View>
+                )}
               </View>
             ) : (
               <View style={styles.noGstNotice}>
                 <Text style={styles.noGstNoticeText}>
                   Operating as an unregistered entity. Receipts will not include GST breakdown.
                 </Text>
+              </View>
+            )}
+
+            {/* Firm / Entity Constitution Selector */}
+            <Text style={[styles.label, { marginTop: 14 }]}>Firm / Entity Constitution *</Text>
+            <Text style={styles.fieldDesc}>
+              Select the legal business structure to configure owner & partner fields
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.constPillsRow}
+            >
+              {CONSTITUTION_OPTIONS.map((type) => {
+                const isSelected =
+                  constitution.toLowerCase().includes(type.toLowerCase().split(' ')[0]) ||
+                  constitution === type;
+                return (
+                  <TouchableOpacity
+                    key={type}
+                    style={[styles.constPill, isSelected && styles.constPillActive]}
+                    onPress={() => handleSelectConstitution(type)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.constPillText, isSelected && styles.constPillTextActive]}>
+                      {type}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {/* Dynamic Owner / Partner / Director Fields */}
+            {isPartnership ? (
+              <View style={styles.sectionContainer}>
+                <View style={styles.sectionHeaderRow}>
+                  <View style={styles.sectionHeaderLeft}>
+                    <UsersIcon size={16} color="#0F1115" />
+                    <Text style={styles.sectionTitle}>Partners in Firm *</Text>
+                  </View>
+                  <View style={styles.badgeContainer}>
+                    <Text style={styles.badgeText}>
+                      {owners.length} {owners.length === 1 ? 'Partner' : 'Partners'}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.sectionSubtitle}>
+                  Add the names of all partners registered in the partnership firm
+                </Text>
+
+                {owners.map((partner, index) => (
+                  <View key={index} style={styles.dynamicRow}>
+                    <View style={styles.partnerIndexPill}>
+                      <Text style={styles.partnerIndexPillText}>Partner {index + 1}</Text>
+                    </View>
+                    <TextInput
+                      style={[styles.input, styles.dynamicInput]}
+                      value={partner}
+                      onChangeText={(val) => handleOwnerChange(val, index)}
+                      placeholder={`Partner ${index + 1} Full Name`}
+                      placeholderTextColor={Colors.muted}
+                    />
+                    {owners.length > 2 && (
+                      <TouchableOpacity
+                        style={styles.removeRowBtn}
+                        onPress={() => handleRemoveOwner(index)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <TrashIcon size={15} color="#DC2626" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                ))}
+
+                <TouchableOpacity style={styles.addRowBtn} onPress={handleAddOwner} activeOpacity={0.8}>
+                  <PlusIcon size={14} color="#0F1115" />
+                  <Text style={styles.addRowBtnText}>+ Add Another Partner</Text>
+                </TouchableOpacity>
+              </View>
+            ) : isCompany ? (
+              <View style={styles.sectionContainer}>
+                <View style={styles.sectionHeaderRow}>
+                  <View style={styles.sectionHeaderLeft}>
+                    <UsersIcon size={16} color="#0F1115" />
+                    <Text style={styles.sectionTitle}>Company Directors *</Text>
+                  </View>
+                  <View style={styles.badgeContainer}>
+                    <Text style={styles.badgeText}>
+                      {owners.length} {owners.length === 1 ? 'Director' : 'Directors'}
+                    </Text>
+                  </View>
+                </View>
+                <Text style={styles.sectionSubtitle}>
+                  Add the names of managing directors or key managerial personnel
+                </Text>
+
+                {owners.map((director, index) => (
+                  <View key={index} style={styles.dynamicRow}>
+                    <View style={styles.partnerIndexPill}>
+                      <Text style={styles.partnerIndexPillText}>Director {index + 1}</Text>
+                    </View>
+                    <TextInput
+                      style={[styles.input, styles.dynamicInput]}
+                      value={director}
+                      onChangeText={(val) => handleOwnerChange(val, index)}
+                      placeholder={`Director ${index + 1} Full Name`}
+                      placeholderTextColor={Colors.muted}
+                    />
+                    {owners.length > 1 && (
+                      <TouchableOpacity
+                        style={styles.removeRowBtn}
+                        onPress={() => handleRemoveOwner(index)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <TrashIcon size={15} color="#DC2626" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                ))}
+
+                <TouchableOpacity style={styles.addRowBtn} onPress={handleAddOwner} activeOpacity={0.8}>
+                  <PlusIcon size={14} color="#0F1115" />
+                  <Text style={styles.addRowBtnText}>+ Add Another Director</Text>
+                </TouchableOpacity>
+              </View>
+            ) : isHuf ? (
+              <View style={styles.sectionContainer}>
+                <Text style={styles.label}>Karta / Family Head Name *</Text>
+                <Text style={styles.sectionSubtitle}>Head of the Hindu Undivided Family</Text>
+                <TextInput
+                  style={styles.input}
+                  value={owners[0] || ''}
+                  onChangeText={(val) => setOwners([val])}
+                  placeholder="e.g. Ramesh Patel (Karta)"
+                  placeholderTextColor={Colors.muted}
+                />
+              </View>
+            ) : (
+              <View style={styles.sectionContainer}>
+                <Text style={styles.label}>Proprietor / Owner Name *</Text>
+                <Text style={styles.sectionSubtitle}>Full legal name of the sole proprietor</Text>
+                <TextInput
+                  style={styles.input}
+                  value={owners[0] || ''}
+                  onChangeText={(val) => setOwners([val])}
+                  placeholder="e.g. Ramesh Patel"
+                  placeholderTextColor={Colors.muted}
+                />
               </View>
             )}
 
@@ -285,7 +716,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    maxHeight: '85%',
+    maxHeight: '88%',
     padding: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
@@ -342,7 +773,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   scrollBody: {
-    paddingBottom: 10,
+    paddingBottom: 12,
   },
   label: {
     fontSize: 12.5,
@@ -412,10 +843,212 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
     marginTop: 4,
   },
+  gstHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  fetchingIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  fetchingText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#4B5563',
+  },
+  gstInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  fetchGstBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: '#0F1115',
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 10,
+  },
+  fetchGstBtnDisabled: {
+    opacity: 0.4,
+  },
+  fetchGstBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
   hintText: {
     fontSize: 11,
     color: '#6B7280',
+    marginTop: 5,
+  },
+  verifiedBox: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
+    borderWidth: 1,
+    padding: 10,
+    borderRadius: 10,
+    marginTop: 10,
+  },
+  verifiedHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  verifiedBadgeTitle: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#065F46',
+  },
+  verifiedTradeName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#064E3B',
+    marginTop: 3,
+  },
+  verifiedLegalName: {
+    fontSize: 11.5,
+    color: '#047857',
+    marginTop: 2,
+  },
+  verifiedMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     marginTop: 4,
+  },
+  verifiedMetaText: {
+    fontSize: 11,
+    color: '#065F46',
+    fontWeight: '500',
+  },
+  verifiedMetaDot: {
+    fontSize: 11,
+    color: '#059669',
+  },
+  constPillsRow: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingVertical: 4,
+    marginBottom: 8,
+  },
+  constPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  constPillActive: {
+    backgroundColor: '#0F1115',
+    borderColor: '#0F1115',
+  },
+  constPillText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#4B5563',
+  },
+  constPillTextActive: {
+    color: '#FFFFFF',
+  },
+  sectionContainer: {
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 14,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 2,
+  },
+  sectionHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  sectionTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  sectionSubtitle: {
+    fontSize: 11,
+    color: '#6B7280',
+    marginBottom: 10,
+    lineHeight: 14,
+  },
+  badgeContainer: {
+    backgroundColor: '#E5E7EB',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  badgeText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#374151',
+  },
+  dynamicRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  partnerIndexPill: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    paddingHorizontal: 8,
+    paddingVertical: 10,
+    borderRadius: 8,
+    minWidth: 70,
+    alignItems: 'center',
+  },
+  partnerIndexPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#4B5563',
+  },
+  dynamicInput: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  removeRowBtn: {
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FEE2E2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addRowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    borderStyle: 'dashed',
+    marginTop: 4,
+  },
+  addRowBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#111827',
   },
   noGstNotice: {
     backgroundColor: '#F9FAFB',

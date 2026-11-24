@@ -1154,6 +1154,10 @@ export const SupabaseData = {
 
       let resolvedName = data.name;
       let resolvedGst = data.gst_number || undefined;
+      let resolvedConstitution: string | undefined = undefined;
+      let resolvedOwners: string[] | undefined = undefined;
+      let resolvedLegalName: string | undefined = undefined;
+
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user?.user_metadata?.orgName) {
@@ -1161,6 +1165,26 @@ export const SupabaseData = {
         }
         if (user?.user_metadata?.gstNumber && user.user_metadata.gstNumber !== 'Not Registered') {
           resolvedGst = user.user_metadata.gstNumber;
+        }
+        if (user?.user_metadata?.constitution) {
+          resolvedConstitution = user.user_metadata.constitution;
+        }
+        if (user?.user_metadata?.owners) {
+          resolvedOwners = user.user_metadata.owners;
+        }
+        if (user?.user_metadata?.legalName) {
+          resolvedLegalName = user.user_metadata.legalName;
+        }
+      } catch {}
+
+      // Fallback to local storage if not in auth metadata
+      try {
+        const storedExtra = await AsyncStorage.getItem(`@udan_org_extra_${data.id}`);
+        if (storedExtra) {
+          const parsed = JSON.parse(storedExtra);
+          if (!resolvedConstitution && parsed.constitution) resolvedConstitution = parsed.constitution;
+          if (!resolvedOwners && parsed.owners) resolvedOwners = parsed.owners;
+          if (!resolvedLegalName && parsed.legalName) resolvedLegalName = parsed.legalName;
         }
       } catch {}
 
@@ -1171,6 +1195,9 @@ export const SupabaseData = {
         address: data.address || undefined,
         gstNumber: resolvedGst,
         currency: data.currency || 'INR',
+        legalName: resolvedLegalName,
+        constitution: resolvedConstitution,
+        owners: resolvedOwners,
       };
     } catch {
       return null;
@@ -1185,6 +1212,9 @@ export const SupabaseData = {
       address?: string;
       gstNumber?: string | null;
       currency?: string;
+      legalName?: string;
+      constitution?: string;
+      owners?: string[];
     }
   ): Promise<Organization> {
     const payload: any = { updated_at: new Date().toISOString() };
@@ -1199,6 +1229,9 @@ export const SupabaseData = {
     let savedAddress = updates.address;
     let savedGst = updates.gstNumber;
     let savedCurrency = updates.currency || 'INR';
+    let savedConstitution = updates.constitution;
+    let savedOwners = updates.owners;
+    let savedLegalName = updates.legalName;
 
     let updateSuccess = false;
 
@@ -1260,11 +1293,26 @@ export const SupabaseData = {
           address: savedAddress || undefined,
           gstNumber: savedGst || undefined,
           hasGst: !!(savedGst && savedGst !== 'Not Registered'),
+          constitution: savedConstitution || undefined,
+          owners: savedOwners || undefined,
+          legalName: savedLegalName || undefined,
         },
       });
     } catch (authErr) {
       console.warn('Supabase auth metadata update warning:', authErr);
     }
+
+    // 4. Save extra fields locally for instant persistence
+    try {
+      await AsyncStorage.setItem(
+        `@udan_org_extra_${orgId}`,
+        JSON.stringify({
+          constitution: savedConstitution,
+          owners: savedOwners,
+          legalName: savedLegalName,
+        })
+      );
+    } catch {}
 
     return {
       id: orgId,
@@ -1273,6 +1321,9 @@ export const SupabaseData = {
       address: savedAddress || undefined,
       gstNumber: savedGst || undefined,
       currency: savedCurrency,
+      constitution: savedConstitution,
+      owners: savedOwners,
+      legalName: savedLegalName,
     };
   },
 
