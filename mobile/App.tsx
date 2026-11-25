@@ -98,6 +98,7 @@ import { ThermalReceiptModal } from './src/components/ThermalReceiptModal';
 import { ContinuousScannerModal } from './src/components/ContinuousScannerModal';
 import { BarcodeScannerOverlay } from './src/components/BarcodeScannerOverlay';
 import { DayEndClosingModal } from './src/components/DayEndClosingModal';
+import { ThemeRevealOverlay, ThemeRevealHandle } from './src/components/ThemeRevealOverlay';
 import { isWeighedOrMeasured, formatQuantityWithUnit } from './src/utils/unitHelper';
 import { GST_SLABS, getGstSlabDisplay } from './src/utils/gstHelper';
 import { ThermalPrinterService } from './src/services/thermalPrinterService';
@@ -324,6 +325,25 @@ export default function App() {
   const [barcodeScannerEnabled, setBarcodeScannerEnabled] = useState<boolean>(true);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
   const [catalogLayout, setCatalogLayout] = useState<'grid' | 'list'>('grid');
+
+  const themeRevealRef = useRef<ThemeRevealHandle>(null);
+  const themeSwitchCoords = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  const handleToggleTheme = (requestedVal?: boolean, originX?: number, originY?: number) => {
+    const nextMode = requestedVal !== undefined ? requestedVal : !isDarkMode;
+    const x = originX && originX > 0 ? originX : themeSwitchCoords.current.x;
+    const y = originY && originY > 0 ? originY : themeSwitchCoords.current.y;
+
+    themeRevealRef.current?.reveal({
+      nextIsDark: nextMode,
+      originX: x,
+      originY: y,
+      onThemeSwitch: () => {
+        setIsDarkMode(nextMode);
+        updateAppSetting('isDarkMode', nextMode);
+      },
+    });
+  };
 
   useEffect(() => {
     async function loadStoredAppSettings() {
@@ -3183,7 +3203,7 @@ export default function App() {
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={[styles.settingsHeaderTitle, isDarkMode && { color: '#FFFFFF' }]}>POS & App Settings</Text>
                 <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#86EFAC' }}>
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#15803D' }}>v1.0.3 (Build 16)</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#15803D' }}>v1.0.5 (Build 18)</Text>
                 </View>
               </View>
               <Text style={[styles.settingsHeaderSub, isDarkMode && { color: '#94A3B8' }]}>
@@ -3202,19 +3222,25 @@ export default function App() {
                   )}
                   <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Appearance & Theme</Text>
                 </View>
-                <View style={{ backgroundColor: isDarkMode ? '#20232B' : '#F1F5F9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: isDarkMode ? '#2E3544' : '#E5E7EB' }}>
+                <TouchableOpacity
+                  onPress={(e) => {
+                    const { pageX, pageY } = e.nativeEvent;
+                    handleToggleTheme(!isDarkMode, pageX, pageY);
+                  }}
+                  activeOpacity={0.75}
+                  style={{ backgroundColor: isDarkMode ? '#20232B' : '#F1F5F9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: isDarkMode ? '#2E3544' : '#E5E7EB' }}
+                >
                   <Text style={{ fontSize: 10, fontWeight: '800', color: isDarkMode ? '#34D399' : '#000000' }}>
                     {isDarkMode ? '🌙 DARK ACTIVE' : '☀️ LIGHT ACTIVE'}
                   </Text>
-                </View>
+                </TouchableOpacity>
               </View>
 
               <TouchableOpacity
                 style={[styles.settingToggleRow, { borderBottomWidth: 0, paddingBottom: 4 }]}
-                onPress={() => {
-                  const next = !isDarkMode;
-                  setIsDarkMode(next);
-                  updateAppSetting('isDarkMode', next);
+                onPress={(e) => {
+                  const { pageX, pageY } = e.nativeEvent;
+                  handleToggleTheme(!isDarkMode, pageX, pageY);
                 }}
                 activeOpacity={0.8}
               >
@@ -3224,15 +3250,25 @@ export default function App() {
                     Invert color theme: black becomes white and white becomes black
                   </Text>
                 </View>
-                <Switch
-                  value={isDarkMode}
-                  onValueChange={(val) => {
-                    setIsDarkMode(val);
-                    updateAppSetting('isDarkMode', val);
+                <View
+                  collapsable={false}
+                  onLayout={(e) => {
+                    e.currentTarget.measureInWindow((x, y, w, h) => {
+                      if (w > 0 && h > 0) {
+                        themeSwitchCoords.current = { x: x + w / 2, y: y + h / 2 };
+                      }
+                    });
                   }}
-                  trackColor={{ false: '#E2E8F0', true: '#10B981' }}
-                  thumbColor="#FFFFFF"
-                />
+                >
+                  <Switch
+                    value={isDarkMode}
+                    onValueChange={(val) => {
+                      handleToggleTheme(val);
+                    }}
+                    trackColor={{ false: '#E2E8F0', true: '#10B981' }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
               </TouchableOpacity>
             </View>
 
@@ -3610,7 +3646,7 @@ export default function App() {
               <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>App Version</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={[styles.settingsFieldValue, { fontWeight: '700' }, isDarkMode && { color: '#FFFFFF' }]}>v1.0.3 (Build 16)</Text>
+                  <Text style={[styles.settingsFieldValue, { fontWeight: '700' }, isDarkMode && { color: '#FFFFFF' }]}>v1.0.5 (Build 18)</Text>
                   <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
                     <Text style={{ fontSize: 10, fontWeight: '800', color: '#15803D' }}>LATEST</Text>
                   </View>
@@ -5633,6 +5669,9 @@ export default function App() {
           });
         }}
       />
+
+      {/* ===================== CIRCULAR THEME REVEAL OVERLAY ===================== */}
+      <ThemeRevealOverlay ref={themeRevealRef} />
     </View>
   );
 }
