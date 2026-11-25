@@ -89,6 +89,8 @@ export const Api = {
   simulatePayment: (payload: { amount: number; text?: string; utr?: string }) =>
     request('/api/payments/simulate', { method: 'POST', body: JSON.stringify(payload) }),
   getPaymentLogs: () => request('/api/payments/logs'),
+  getBusinessSuggestions: (context: any) =>
+    request('/api/insights/business-suggestions', { method: 'POST', body: JSON.stringify(context) }),
   manualVerifyPayment: (orderId: string, utr?: string) =>
     request('/api/payments/manual-match', { method: 'POST', body: JSON.stringify({ orderId, utr }) }),
 };

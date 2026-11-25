@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import Svg, { Path, Line, Circle, Polyline, Rect, G } from 'react-native-svg';
 import { Colors } from '../theme/colors';
-import { Order, Product, PaymentLog } from '../types';
+import { Order, Product, PaymentLog, BusinessSuggestion, BusinessSuggestionContext } from '../types';
 import { CheckCircleIcon, QrCodeIcon, CheckIcon, TrashIcon, ChevronDownIcon, ChevronUpIcon, WhatsAppIcon, UsersIcon, PrinterIcon, ReceiptIcon, ChevronRightIcon } from './Icons';
 
 // ─── Mini Icons ────────────────────────────────────────────────────────────────
@@ -169,10 +169,27 @@ interface AnalyzerViewProps {
   onOpenCustomerDirectory?: () => void;
   onOpenThermalPrint?: (order: Order) => void;
   onOpenZReport?: () => void;
+  onFetchBusinessSuggestions?: (context: BusinessSuggestionContext) => Promise<BusinessSuggestion[]>;
   isDarkMode?: boolean;
 }
 
 type Period = 'today' | 'week' | 'month' | 'all';
+
+const periodLabel: Record<Period, string> = {
+  today: 'Today',
+  week: 'This Week',
+  month: 'This Month',
+  all: 'All Time',
+};
+
+const PERIODS: Period[] = ['today', 'week', 'month', 'all'];
+
+function fmt(n: number): string {
+  if (n === null || n === undefined || isNaN(n)) return '₹0';
+  if (n >= 100000) return `₹${(n / 100000).toFixed(1)}L`;
+  if (n >= 1000) return `₹${(n / 1000).toFixed(1)}k`;
+  return `₹${n.toFixed(0)}`;
+}
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 export function AnalyzerView({
@@ -189,22 +206,32 @@ export function AnalyzerView({
   onOpenCustomerDirectory,
   onOpenThermalPrint,
   onOpenZReport,
+  onFetchBusinessSuggestions,
   isDarkMode = false,
 }: AnalyzerViewProps) {
   const [period, setPeriod] = useState<Period>('today');
-  const [activeSection, setActiveSection] = useState<'overview' | 'sales' | 'stock' | 'queue'>('overview');
+  const [activeSection, setActiveSection] = useState<'overview' | 'sales' | 'stock' | 'ideas' | 'queue'>('overview');
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [aiSuggestions, setAiSuggestions] = useState<BusinessSuggestion[] | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   const toggleOrderExpand = (orderId: string) => {
     setExpandedOrderId((prev) => (prev === orderId ? null : orderId));
   };
 
+  // ── Safe Array Fallbacks ──────────────────────────────────────────────────
+  const orderList = Array.isArray(orders) ? orders : [];
+  const productList = Array.isArray(products) ? products : [];
+
   // ── Date filter helper ─────────────────────────────────────────────────────
   const now = new Date();
   const filteredOrders = useMemo(() => {
-    return orders.filter((o) => {
+    return orderList.filter((o) => {
+      if (!o) return false;
       if (period === 'all') return true;
-      const created = new Date(o.createdAt);
+      const created = o.createdAt ? new Date(o.createdAt) : null;
+      if (!created || isNaN(created.getTime())) return true;
       if (period === 'today') {
         return (
           created.getFullYear() === now.getFullYear() &&
@@ -224,33 +251,33 @@ export function AnalyzerView({
       }
       return true;
     });
-  }, [orders, period]);
+  }, [orderList, period]);
 
-  const paidOrders = filteredOrders.filter((o) => o.paymentStatus === 'PAID');
-  const holdOrders = orders.filter((o) => o.paymentStatus === 'HOLD' || o.paymentStatus === 'PENDING');
+  const paidOrders = filteredOrders.filter((o) => o?.paymentStatus === 'PAID');
+  const holdOrders = orderList.filter((o) => o?.paymentStatus === 'HOLD' || o?.paymentStatus === 'PENDING');
 
   // ── Revenue & profit ───────────────────────────────────────────────────────
-  const totalRevenue = paidOrders.reduce((s, o) => s + o.totalAmount, 0);
+  const totalRevenue = paidOrders.reduce((s, o) => s + (o.totalAmount || 0), 0);
   const totalCOGS = paidOrders.reduce((s, o) => {
-    return s + o.items.reduce((is, item) => {
-      const p = item.productId ? products.find((pr) => pr.id === item.productId) : undefined;
-      return is + (p ? p.costPrice * item.quantity : 0);
+    return s + (o.items || []).reduce((is, item) => {
+      const p = item?.productId ? productList.find((pr) => pr.id === item.productId) : undefined;
+      return is + (p ? (p.costPrice || 0) * (item.quantity || 1) : 0);
     }, 0);
   }, 0);
   const grossProfit = totalRevenue - totalCOGS;
   const profitMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
   const totalUnitsSold = paidOrders.reduce(
-    (sum, o) => sum + (o.items?.reduce((acc, it) => acc + (it.quantity || 1), 0) || 1),
+    (sum, o) => sum + ((o.items || []).reduce((acc, it) => acc + (it.quantity || 1), 0) || 1),
     0
   );
 
   const cashSales = paidOrders.reduce((s, o) => {
-    if (o.paymentMode === 'CASH') return s + o.totalAmount;
+    if (o.paymentMode === 'CASH') return s + (o.totalAmount || 0);
     if (o.paymentMode === 'SPLIT') return s + (o.cashAmount || 0);
     return s;
   }, 0);
   const upiSales = paidOrders.reduce((s, o) => {
-    if (o.paymentMode === 'UPI') return s + o.totalAmount;
+    if (o.paymentMode === 'UPI') return s + (o.totalAmount || 0);
     if (o.paymentMode === 'SPLIT') return s + (o.upiAmount || 0);
     return s;
   }, 0);
@@ -258,28 +285,60 @@ export function AnalyzerView({
   // ── Best sellers ───────────────────────────────────────────────────────────
   const salesMap: Record<string, { name: string; qty: number; revenue: number }> = {};
   paidOrders.forEach((o) =>
-    o.items.forEach((item) => {
-      const key = item.productId || `custom-${item.productName}`;
+    (o.items || []).forEach((item) => {
+      const key = item.productId || `custom-${item.productName || 'Item'}`;
       if (!salesMap[key]) {
-        salesMap[key] = { name: item.productName, qty: 0, revenue: 0 };
+        salesMap[key] = { name: item.productName || 'Item', qty: 0, revenue: 0 };
       }
-      salesMap[key].qty += item.quantity;
-      salesMap[key].revenue += item.totalPrice;
+      salesMap[key].qty += (item.quantity || 1);
+      salesMap[key].revenue += (item.totalPrice || 0);
     })
   );
   const bestSellers = Object.entries(salesMap)
     .map(([id, v]) => ({ id, ...v }))
     .sort((a, b) => b.qty - a.qty)
     .slice(0, 5);
+
+  const ideaSuggestions = useMemo(() => {
+    const suggestions: { category: string; title: string; detail: string; automation: string; impact: string; tone: 'amber' | 'green' | 'blue' }[] = [];
+    const urgentStock = productList.filter((p) => p.currentStock <= p.lowStockThreshold && p.currentStock > 0)
+      .sort((a, b) => a.currentStock - b.currentStock).slice(0, 3);
+    const unavailable = productList.filter((p) => p.currentStock <= 0).slice(0, 2);
+    if (urgentStock.length || unavailable.length) {
+      const names = [...unavailable, ...urgentStock].slice(0, 3).map((p) => p.name).join(', ');
+      suggestions.push({ category: 'INVENTORY', title: unavailable.length ? 'Review products that need replenishing' : 'Review low stock before the next busy day', detail: `${names}${[...unavailable, ...urgentStock].length > 3 ? ' and more' : ''} ${unavailable.length ? 'need restocking or are' : 'is'} below its reorder level.`, automation: 'AI can forecast reorder dates from sales velocity and prepare a supplier purchase list for your approval.', impact: `${unavailable.length} out · ${urgentStock.length} low`, tone: 'amber' });
+    }
+    const best = bestSellers[0];
+    if (best) {
+      const pLabel = (periodLabel[period] || 'Period').toLowerCase();
+      suggestions.push({ category: 'GROW SALES', title: `Keep “${best.name}” easy to find`, detail: `It is your top seller in ${pLabel} with ${best.qty} units sold.`, automation: 'AI can spot repeat buying patterns and suggest bundles or timely restock reminders.', impact: `${best.qty} units sold`, tone: 'green' });
+    }
+    const slowMovers = productList.filter((p) => p.isActive && p.currentStock > 0 && !salesMap[p.id]);
+    if (slowMovers.length) {
+      const tiedValue = slowMovers.reduce((sum, p) => sum + p.currentStock * (p.costPrice || 0), 0);
+      suggestions.push({ category: 'FREE UP CASH', title: 'Review products with no recorded sales', detail: `${slowMovers.length} stocked ${slowMovers.length === 1 ? 'product has' : 'products have'} no sales in this period, tying up about ${fmt(tiedValue)} at cost.`, automation: 'AI can detect slow movers, suggest a small promotion, and draft a customer message for you to review.', impact: `${slowMovers.length} products`, tone: 'blue' });
+    }
+    const thinMargin = productList.filter((p) => p.sellingPrice > 0 && p.costPrice > 0 && ((p.sellingPrice - p.costPrice) / p.sellingPrice) * 100 < 15)
+      .sort((a, b) => ((a.sellingPrice - a.costPrice) / a.sellingPrice) - ((b.sellingPrice - b.costPrice) / b.sellingPrice)).slice(0, 3);
+    if (thinMargin.length) {
+      const p = thinMargin[0];
+      const margin = ((p.sellingPrice - p.costPrice) / p.sellingPrice) * 100;
+      suggestions.push({ category: 'PROTECT MARGIN', title: `Check the price of “${p.name}”`, detail: `Its estimated gross margin is ${margin.toFixed(1)}%, based on the current cost and selling price.`, automation: 'AI can flag margin changes when costs move and suggest a price range before you update the catalog.', impact: `${margin.toFixed(1)}% margin`, tone: 'blue' });
+    }
+    if (suggestions.length === 0) {
+      suggestions.push({ category: 'GET STARTED', title: 'Build a clearer picture of your business', detail: 'Record a few paid sales and add product cost prices to unlock more useful suggestions.', automation: 'As your data grows, AI can help forecast stock needs, identify slow movers, and highlight margin changes.', impact: 'More data = better ideas', tone: 'green' });
+    }
+    return suggestions;
+  }, [productList, bestSellers, salesMap, period]);
   const maxQty = bestSellers.length > 0 ? bestSellers[0].qty : 1;
 
   // ── Category breakdown ────────────────────────────────────────────────────
   const catMap: Record<string, number> = {};
   paidOrders.forEach((o) =>
-    o.items.forEach((item) => {
-      const p = item.productId ? products.find((pr) => pr.id === item.productId) : undefined;
+    (o.items || []).forEach((item) => {
+      const p = item.productId ? productList.find((pr) => pr.id === item.productId) : undefined;
       const cat = p?.category || 'Quick Sale / Other';
-      catMap[cat] = (catMap[cat] || 0) + item.totalPrice;
+      catMap[cat] = (catMap[cat] || 0) + (item.totalPrice || 0);
     })
   );
   const catBreakdown = Object.entries(catMap)
@@ -293,17 +352,23 @@ export function AnalyzerView({
     if (period === 'today') {
       const buckets = new Array(24).fill(0);
       paidOrders.forEach((o) => {
-        const h = new Date(o.createdAt).getHours();
-        buckets[h] += o.totalAmount;
+        const created = o.createdAt ? new Date(o.createdAt) : null;
+        if (created && !isNaN(created.getTime())) {
+          const h = created.getHours();
+          buckets[h] += (o.totalAmount || 0);
+        }
       });
       // only show up to current hour
-      return buckets.slice(0, now.getHours() + 1).filter((_, i, arr) => arr.length <= 1 || true);
+      return buckets.slice(0, now.getHours() + 1);
     }
     if (period === 'week') {
       const buckets = new Array(7).fill(0);
       paidOrders.forEach((o) => {
-        const diff = Math.floor((now.getTime() - new Date(o.createdAt).getTime()) / 86400000);
-        if (diff < 7) buckets[6 - diff] += o.totalAmount;
+        const created = o.createdAt ? new Date(o.createdAt) : null;
+        if (created && !isNaN(created.getTime())) {
+          const diff = Math.floor((now.getTime() - created.getTime()) / 86400000);
+          if (diff >= 0 && diff < 7) buckets[6 - diff] += (o.totalAmount || 0);
+        }
       });
       return buckets;
     }
@@ -311,31 +376,38 @@ export function AnalyzerView({
       const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
       const buckets = new Array(days).fill(0);
       paidOrders.forEach((o) => {
-        const d = new Date(o.createdAt).getDate() - 1;
-        buckets[d] += o.totalAmount;
+        const created = o.createdAt ? new Date(o.createdAt) : null;
+        if (created && !isNaN(created.getTime())) {
+          const d = created.getDate() - 1;
+          if (d >= 0 && d < days) buckets[d] += (o.totalAmount || 0);
+        }
       });
       return buckets;
     }
     // all: last 12 months
     const buckets = new Array(12).fill(0);
     paidOrders.forEach((o) => {
-      const diff = (now.getMonth() - new Date(o.createdAt).getMonth() + 12) % 12;
-      if (diff < 12) buckets[11 - diff] += o.totalAmount;
+      const created = o.createdAt ? new Date(o.createdAt) : null;
+      if (created && !isNaN(created.getTime())) {
+        const diff = (now.getMonth() - created.getMonth() + 12) % 12;
+        if (diff < 12) buckets[11 - diff] += (o.totalAmount || 0);
+      }
     });
     return buckets;
   }, [paidOrders, period]);
 
   // ── Stock health ───────────────────────────────────────────────────────────
-  const outOfStock = products.filter((p) => p.currentStock <= 0);
-  const lowStock = products.filter((p) => p.currentStock > 0 && p.currentStock <= p.lowStockThreshold);
-  const healthyStock = products.filter((p) => p.currentStock > p.lowStockThreshold);
-  const totalStockValue = products.reduce((s, p) => s + p.costPrice * p.currentStock, 0);
+  const outOfStock = productList.filter((p) => p.currentStock <= 0);
+  const lowStock = productList.filter((p) => p.currentStock > 0 && p.currentStock <= p.lowStockThreshold);
+  const healthyStock = productList.filter((p) => p.currentStock > p.lowStockThreshold);
+  const totalStockValue = productList.reduce((s, p) => s + (p.costPrice || 0) * (p.currentStock || 0), 0);
 
   // ── Growth (compare to previous period) ───────────────────────────────────
   const prevOrders = useMemo(() => {
-    return orders.filter((o) => {
-      if (o.paymentStatus !== 'PAID') return false;
-      const created = new Date(o.createdAt);
+    return orderList.filter((o) => {
+      if (!o || o.paymentStatus !== 'PAID') return false;
+      const created = o.createdAt ? new Date(o.createdAt) : null;
+      if (!created || isNaN(created.getTime())) return false;
       if (period === 'today') {
         const yesterday = new Date(now);
         yesterday.setDate(yesterday.getDate() - 1);
@@ -358,27 +430,10 @@ export function AnalyzerView({
       }
       return false;
     });
-  }, [orders, period]);
+  }, [orderList, period]);
 
-  const prevRevenue = prevOrders.reduce((s, o) => s + o.totalAmount, 0);
+  const prevRevenue = prevOrders.reduce((s, o) => s + (o.totalAmount || 0), 0);
   const revenueGrowth = prevRevenue > 0 ? ((totalRevenue - prevRevenue) / prevRevenue) * 100 : null;
-
-  // ── Helpers ────────────────────────────────────────────────────────────────
-  const fmt = (n: number) =>
-    n >= 100000
-      ? `₹${(n / 100000).toFixed(1)}L`
-      : n >= 1000
-      ? `₹${(n / 1000).toFixed(1)}k`
-      : `₹${n.toFixed(0)}`;
-
-  const periodLabel: Record<Period, string> = {
-    today: 'Today',
-    week: 'This Week',
-    month: 'This Month',
-    all: 'All Time',
-  };
-
-  const PERIODS: Period[] = ['today', 'week', 'month', 'all'];
 
   const promptDeleteOrder = (orderId: string, orderNumber: string, amount: number) => {
     Alert.alert(
@@ -616,6 +671,41 @@ export function AnalyzerView({
     </View>
   );
 
+  const loadAiSuggestions = async () => {
+    if (!onFetchBusinessSuggestions) return;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const soldProductIds = new Set(Object.keys(salesMap));
+      const context: BusinessSuggestionContext = {
+        period,
+        revenue: totalRevenue,
+        orderCount: paidOrders.length,
+        stock: [...productList]
+          .sort((a, b) => (a.currentStock - a.lowStockThreshold) - (b.currentStock - b.lowStockThreshold))
+          .slice(0, 40)
+          .map((p) => ({ name: p.name, stock: p.currentStock, threshold: p.lowStockThreshold, cost: p.costPrice, price: p.sellingPrice })),
+        topSellers: bestSellers.map((p) => ({ name: p.name, units: p.qty, revenue: p.revenue })),
+        slowMovers: productList.filter((p) => p.isActive && p.currentStock > 0 && !soldProductIds.has(p.id)).slice(0, 10)
+          .map((p) => ({ name: p.name, stock: p.currentStock, cost: p.costPrice })),
+        thinMargins: productList.filter((p) => p.sellingPrice > 0 && p.costPrice > 0)
+          .map((p) => ({ name: p.name, margin: ((p.sellingPrice - p.costPrice) / p.sellingPrice) * 100 }))
+          .filter((p) => p.margin < 25).sort((a, b) => a.margin - b.margin).slice(0, 5),
+      };
+      const result = await onFetchBusinessSuggestions(context);
+      setAiSuggestions(result);
+    } catch (error: any) {
+      setAiError(error?.message || 'AI suggestions are unavailable. Showing data-based ideas instead.');
+      setAiSuggestions(null);
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeSection === 'ideas') void loadAiSuggestions();
+  }, [activeSection, period, orders, products]);
+
   return (
     <View style={[styles.root, isDarkMode && { backgroundColor: '#0B0D13' }]}>
       <ScrollView
@@ -702,7 +792,7 @@ export function AnalyzerView({
 
         {/* ── Section Tabs ────────────────────────────────────────────── */}
         <View style={[styles.sectionTabRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
-          {(['overview', 'sales', 'stock', 'queue'] as const).map((sec) => (
+          {(['overview', 'sales', 'stock', 'ideas', 'queue'] as const).map((sec) => (
             <TouchableOpacity
               key={sec}
               style={[
@@ -718,7 +808,7 @@ export function AnalyzerView({
                 activeSection === sec && styles.sectionTabTextActive,
                 isDarkMode && { color: activeSection === sec ? '#FFFFFF' : '#64748B' },
               ]}>
-                {sec === 'overview' ? 'Overview' : sec === 'sales' ? 'Sales' : sec === 'stock' ? 'Stock' : `Queue${holdOrders.length > 0 ? ` (${holdOrders.length})` : ''}`}
+                {sec === 'overview' ? 'Overview' : sec === 'sales' ? 'Sales' : sec === 'stock' ? 'Stock' : sec === 'ideas' ? 'Ideas' : `Queue${holdOrders.length > 0 ? ` (${holdOrders.length})` : ''}`}
               </Text>
             </TouchableOpacity>
           ))}
@@ -1099,6 +1189,53 @@ export function AnalyzerView({
           </>
         )}
 
+        {/* ════════════════════ BUSINESS IDEAS ════════════════════ */}
+        {activeSection === 'ideas' && (
+          <>
+            <View style={[styles.ideasIntro, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <View style={styles.ideasSpark}><StarIcon size={16} color="#7C3AED" /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.ideasIntroTitle, isDarkMode && { color: '#FFFFFF' }]}>Small changes, smarter business</Text>
+                <Text style={[styles.ideasIntroText, isDarkMode && { color: '#94A3B8' }]}>Ideas based on your {periodLabel[period].toLowerCase()} sales and current stock. AI automations are concepts to explore.</Text>
+              </View>
+            </View>
+            {Boolean(onFetchBusinessSuggestions) && (
+              <View style={styles.aiStatusRow}>
+                <Text style={[styles.aiStatusText, isDarkMode && { color: '#94A3B8' }]}>
+                  {aiLoading ? 'Getting personalized suggestions…' : aiSuggestions ? 'AI suggestions · Review before acting' : aiError ? 'AI unavailable · Showing data-based ideas' : 'AI suggestions are ready'}
+                </Text>
+                {!aiLoading && !aiSuggestions && (
+                  <TouchableOpacity onPress={() => void loadAiSuggestions()} activeOpacity={0.7}>
+                    <Text style={styles.aiRetryText}>{aiError ? 'Try again' : 'Refresh'}</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+            {(aiSuggestions || ideaSuggestions).map((idea, index) => {
+              const palette = idea.tone === 'amber'
+                ? { bg: '#FFFBEB', border: '#FDE68A', accent: '#B45309', badge: '#FEF3C7' }
+                : idea.tone === 'green'
+                  ? { bg: '#F0FDF4', border: '#BBF7D0', accent: '#15803D', badge: '#DCFCE7' }
+                  : { bg: '#EFF6FF', border: '#BFDBFE', accent: '#1D4ED8', badge: '#DBEAFE' };
+              return (
+                <View key={`${idea.category}-${index}`} style={[styles.ideaCard, { backgroundColor: palette.bg, borderColor: palette.border }, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+                  <View style={styles.ideaTopline}>
+                    <Text style={[styles.ideaCategory, { color: palette.accent }]}>{idea.category}</Text>
+                    <View style={[styles.ideaImpact, { backgroundColor: isDarkMode ? '#20232B' : palette.badge }]}><Text style={[styles.ideaImpactText, { color: isDarkMode ? '#CBD5E1' : palette.accent }]}>{idea.impact}</Text></View>
+                  </View>
+                  <Text style={[styles.ideaTitle, isDarkMode && { color: '#FFFFFF' }]}>{idea.title}</Text>
+                  <Text style={[styles.ideaDetail, isDarkMode && { color: '#94A3B8' }]}>{idea.detail}</Text>
+                  <View style={[styles.automationBox, isDarkMode && { backgroundColor: '#20232B' }]}>
+                    <Text style={styles.automationLabel}>✦  AI AUTOMATION IDEA</Text>
+                    <Text style={[styles.automationText, isDarkMode && { color: '#CBD5E1' }]}>{idea.automation}</Text>
+                  </View>
+                </View>
+              );
+            })}
+            <Text style={[styles.ideasFootnote, isDarkMode && { color: '#64748B' }]}>Suggestions use the data available in this report. Review any change before applying it.</Text>
+          </>
+        )}
+
         {/* ════════════════════ QUEUE ════════════════════ */}
         {activeSection === 'queue' && (
           <>
@@ -1420,6 +1557,46 @@ const styles = StyleSheet.create({
     color: Colors.black,
     fontWeight: '700',
   },
+  ideasIntro: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    backgroundColor: '#F5F3FF',
+    borderColor: '#DDD6FE',
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
+  },
+  ideasSpark: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: '#EDE9FE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ideasIntroTitle: { fontSize: 14, fontWeight: '800', color: '#1F2937' },
+  ideasIntroText: { fontSize: 11, lineHeight: 16, color: '#64748B', marginTop: 3 },
+  ideaCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 9,
+  },
+  ideaTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  ideaCategory: { fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
+  ideaImpact: { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 4 },
+  ideaImpactText: { fontSize: 9, fontWeight: '700' },
+  ideaTitle: { fontSize: 14, lineHeight: 19, fontWeight: '800', color: '#1F2937' },
+  ideaDetail: { fontSize: 11, lineHeight: 16, color: '#64748B', marginTop: 5 },
+  automationBox: { backgroundColor: 'rgba(255,255,255,0.72)', borderRadius: 10, padding: 10, marginTop: 11 },
+  automationLabel: { fontSize: 9, fontWeight: '800', letterSpacing: 0.5, color: '#7C3AED', marginBottom: 4 },
+  automationText: { fontSize: 10.5, lineHeight: 15, color: '#475569' },
+  ideasFootnote: { fontSize: 10, lineHeight: 15, color: '#94A3B8', textAlign: 'center', paddingHorizontal: 18, marginTop: 2 },
+  aiStatusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2, marginBottom: 8 },
+  aiStatusText: { fontSize: 10, color: '#64748B' },
+  aiRetryText: { fontSize: 10, fontWeight: '700', color: '#7C3AED', padding: 4 },
 
   // Scroll
   scroll: { flex: 1 },

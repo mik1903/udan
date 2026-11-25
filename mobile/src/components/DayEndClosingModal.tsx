@@ -12,6 +12,8 @@ import {
   Vibration,
   ActivityIndicator,
   Dimensions,
+  Platform,
+  StatusBar,
 } from 'react-native';
 import { Order, Product } from '../types';
 import { ZReportService, ZReportSummary } from '../services/zReportService';
@@ -631,6 +633,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F8F9FA',
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 4 : 0,
   },
   headerBar: {
     flexDirection: 'row',

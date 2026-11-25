@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
+  Platform,
 } from 'react-native';
 import { Product, UpiAccount } from '../types';
 import {
@@ -34,6 +35,7 @@ interface CartItem {
 
 interface CheckoutModalProps {
   visible: boolean;
+  isDarkMode?: boolean;
   grandTotal: number;
   cart?: CartItem[];
   subtotal?: number;
@@ -63,6 +65,7 @@ interface CheckoutModalProps {
 
 export function CheckoutModal({
   visible,
+  isDarkMode = false,
   grandTotal,
   cart,
   subtotal,
@@ -89,6 +92,8 @@ export function CheckoutModal({
   customerGst,
   customerTradeName,
 }: CheckoutModalProps) {
+  const isDark = !!isDarkMode;
+  const styles = useMemo(() => createStyles(isDark), [isDark]);
   const [isBillExpanded, setIsBillExpanded] = useState<boolean>(true);
 
   const cashNum = parseFloat(splitCashAmount) || 0;
@@ -171,7 +176,7 @@ export function CheckoutModal({
                 activeOpacity={0.85}
               >
                 <View style={styles.billHeaderLeft}>
-                  <ReceiptIcon size={16} color="#0F172A" strokeWidth={2.2} />
+                  <ReceiptIcon size={16} color={isDark ? "#FFFFFF" : "#0F172A"} strokeWidth={2.2} />
                   <Text style={styles.billHeaderTitle}>COMPLETE BILL PREVIEW</Text>
                   <View style={styles.billItemCountBadge}>
                     <Text style={styles.billItemCountText}>
@@ -726,7 +731,7 @@ export function CheckoutModal({
                       ? `Collect ₹${cashVal.toFixed(0)} Cash & Gen ₹${upiVal.toFixed(0)} QR`
                       : 'Generate Dynamic UPI QR'}
                   </Text>
-                  <ArrowRightIcon size={16} color="#FFFFFF" strokeWidth={2.8} />
+                  <ArrowRightIcon size={16} color={isDark ? "#0F1115" : "#FFFFFF"} strokeWidth={2.8} />
                 </>
               )}
             </TouchableOpacity>
@@ -737,7 +742,7 @@ export function CheckoutModal({
               disabled={isProcessing}
               activeOpacity={0.85}
             >
-              <ClockIcon size={16} color={Colors.black} />
+              <ClockIcon size={16} color={isDark ? "#FFFFFF" : Colors.black} />
               <Text style={styles.holdActionText}>Put on Hold & Bill Next Customer</Text>
             </TouchableOpacity>
           </View>
@@ -747,7 +752,8 @@ export function CheckoutModal({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(isDark: boolean) {
+  return StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(15, 17, 21, 0.65)',
@@ -757,13 +763,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheetContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    maxHeight: '92%',
+    maxHeight: Platform.OS === 'android' ? '86%' : '92%',
     paddingBottom: 24,
     borderWidth: 1,
-    borderColor: '#ECEFF2',
+    borderColor: isDark ? '#2A2E39' : '#ECEFF2',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: -8 },
     shadowOpacity: 0.08,
@@ -778,7 +784,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: isDark ? '#2E3544' : '#E5E7EB',
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -787,17 +793,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#ECEFF2',
+    borderBottomColor: isDark ? '#20232B' : '#ECEFF2',
   },
   sheetTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: Colors.black,
+    color: isDark ? '#FFFFFF' : Colors.black,
     letterSpacing: -0.3,
   },
   sheetSub: {
     fontSize: 12,
-    color: Colors.muted,
+    color: isDark ? '#94A3B8' : Colors.muted,
     marginTop: 2,
   },
   closeBtn: {
@@ -809,34 +815,34 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   amountCard: {
-    backgroundColor: '#F8F9FA',
+    backgroundColor: isDark ? '#12141A' : '#F8F9FA',
     borderRadius: 18,
     padding: 14,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#ECEFF2',
+    borderColor: isDark ? '#2A2E39' : '#ECEFF2',
     marginBottom: 12,
   },
   amountLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.muted,
+    color: isDark ? '#94A3B8' : Colors.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
   amountNumber: {
     fontSize: 26,
     fontWeight: '900',
-    color: Colors.black,
+    color: isDark ? '#FFFFFF' : Colors.black,
     letterSpacing: -0.8,
     marginTop: 2,
   },
   /* ================= Complete Bill Preview Styles ================= */
   billReceiptCard: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: isDark ? '#2A2E39' : '#E2E8F0',
     marginBottom: 14,
     overflow: 'hidden',
     shadowColor: '#000000',
@@ -851,9 +857,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: isDark ? '#2A2E39' : '#E2E8F0',
   },
   billHeaderLeft: {
     flexDirection: 'row',
@@ -863,7 +869,7 @@ const styles = StyleSheet.create({
   billHeaderTitle: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#0F172A',
+    color: isDark ? '#FFFFFF' : '#0F172A',
     letterSpacing: 0.5,
   },
   billItemCountBadge: {
@@ -875,7 +881,7 @@ const styles = StyleSheet.create({
   billItemCountText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#475569',
+    color: isDark ? '#94A3B8' : '#475569',
   },
   billHeaderRight: {
     flexDirection: 'row',
@@ -885,7 +891,7 @@ const styles = StyleSheet.create({
   billToggleText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
   },
   billReceiptBody: {
     padding: 12,
@@ -899,17 +905,17 @@ const styles = StyleSheet.create({
   billStoreName: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F172A',
+    color: isDark ? '#FFFFFF' : '#0F172A',
     letterSpacing: -0.2,
   },
   billStoreSub: {
     fontSize: 10,
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     marginTop: 1,
   },
   billStoreGst: {
     fontSize: 10,
-    color: '#334155',
+    color: isDark ? '#CBD5E1' : '#334155',
     marginTop: 2,
   },
   billTypeBadgeCol: {
@@ -926,12 +932,12 @@ const styles = StyleSheet.create({
     borderColor: '#BFDBFE',
   },
   invoiceTypePillTax: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: isDark ? '#20232B' : '#F1F5F9',
     borderColor: '#CBD5E1',
   },
   invoiceTypePillRetail: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
+    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
+    borderColor: isDark ? '#2A2E39' : '#E2E8F0',
   },
   invoiceTypePillText: {
     fontSize: 8.5,
@@ -942,10 +948,10 @@ const styles = StyleSheet.create({
     color: '#1D4ED8',
   },
   invoiceTypePillTextTax: {
-    color: '#334155',
+    color: isDark ? '#CBD5E1' : '#334155',
   },
   invoiceTypePillTextRetail: {
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
   },
   billDateTimeText: {
     fontSize: 9.5,
@@ -955,21 +961,21 @@ const styles = StyleSheet.create({
   billCartNameText: {
     fontSize: 9.5,
     fontWeight: '600',
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     marginTop: 1,
   },
   dashedDivider: {
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: isDark ? '#2A2E39' : '#E2E8F0',
     borderStyle: 'dashed',
     marginVertical: 8,
   },
   b2bCustomerSection: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
     padding: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: isDark ? '#2A2E39' : '#E2E8F0',
   },
   b2bCustomerHeaderRow: {
     flexDirection: 'row',
@@ -980,7 +986,7 @@ const styles = StyleSheet.create({
   b2bSectionLabel: {
     fontSize: 8.5,
     fontWeight: '800',
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     letterSpacing: 0.5,
   },
   verifiedBadge: {
@@ -1000,11 +1006,11 @@ const styles = StyleSheet.create({
   b2bTradeName: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0F172A',
+    color: isDark ? '#FFFFFF' : '#0F172A',
   },
   b2bGstin: {
     fontSize: 10.5,
-    color: '#334155',
+    color: isDark ? '#CBD5E1' : '#334155',
     marginTop: 1,
   },
   b2bGstinBold: {
@@ -1013,12 +1019,12 @@ const styles = StyleSheet.create({
   },
   b2bContactText: {
     fontSize: 10,
-    color: '#475569',
+    color: isDark ? '#94A3B8' : '#475569',
     marginTop: 2,
   },
   b2bAddressText: {
     fontSize: 9.5,
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     marginTop: 1,
   },
   retailCustomerSection: {
@@ -1027,25 +1033,25 @@ const styles = StyleSheet.create({
   retailCustomerName: {
     fontSize: 10.5,
     fontWeight: '600',
-    color: '#334155',
+    color: isDark ? '#CBD5E1' : '#334155',
     marginTop: 1,
   },
   retailCustomerNameMuted: {
     fontSize: 10.5,
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
   },
   itemTableHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 3,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: isDark ? '#2A2E39' : '#E2E8F0',
     marginBottom: 3,
   },
   itemTableHeadCol: {
     fontSize: 8.5,
     fontWeight: '800',
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     letterSpacing: 0.4,
   },
   colItem: {
@@ -1078,7 +1084,7 @@ const styles = StyleSheet.create({
   itemRowName: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#0F172A',
+    color: isDark ? '#FFFFFF' : '#0F172A',
   },
   itemRowSku: {
     fontSize: 8.5,
@@ -1088,12 +1094,12 @@ const styles = StyleSheet.create({
   itemRowQty: {
     fontSize: 10.5,
     fontWeight: '600',
-    color: '#334155',
+    color: isDark ? '#CBD5E1' : '#334155',
     textAlign: 'center',
   },
   itemRowRate: {
     fontSize: 10.5,
-    color: '#475569',
+    color: isDark ? '#94A3B8' : '#475569',
     textAlign: 'right',
   },
   itemRowTax: {
@@ -1105,7 +1111,7 @@ const styles = StyleSheet.create({
   itemRowAmount: {
     fontSize: 11.5,
     fontWeight: '800',
-    color: '#0F172A',
+    color: isDark ? '#FFFFFF' : '#0F172A',
     textAlign: 'right',
   },
   billTotalsSection: {
@@ -1119,12 +1125,12 @@ const styles = StyleSheet.create({
   },
   billTotalLabel: {
     fontSize: 10.5,
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     fontWeight: '500',
   },
   billTotalValue: {
     fontSize: 11.5,
-    color: '#0F172A',
+    color: isDark ? '#FFFFFF' : '#0F172A',
     fontWeight: '600',
   },
   billGrandTotalRow: {
@@ -1134,12 +1140,12 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     marginTop: 4,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: isDark ? '#2A2E39' : '#E2E8F0',
   },
   billGrandTotalLabel: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#0F172A',
+    color: isDark ? '#FFFFFF' : '#0F172A',
     letterSpacing: 0.3,
   },
   billGrandTotalSub: {
@@ -1150,7 +1156,7 @@ const styles = StyleSheet.create({
   billGrandTotalValue: {
     fontSize: 16,
     fontWeight: '900',
-    color: '#0F172A',
+    color: isDark ? '#FFFFFF' : '#0F172A',
   },
   itcNoticePill: {
     flexDirection: 'row',
@@ -1171,7 +1177,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: Colors.muted,
+    color: isDark ? '#94A3B8' : Colors.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     marginBottom: 8,
@@ -1183,16 +1189,16 @@ const styles = StyleSheet.create({
   },
   modeCard: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: isDark ? '#12141A' : '#F8F9FA',
     borderWidth: 1.5,
-    borderColor: '#ECEFF2',
+    borderColor: isDark ? '#2A2E39' : '#ECEFF2',
     borderRadius: 18,
     padding: 14,
     alignItems: 'center',
   },
   modeCardActive: {
     borderColor: Colors.black,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderWidth: 2,
   },
   modeIconCircle: {
@@ -1204,7 +1210,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   modeIconActive: {
-    backgroundColor: Colors.black,
+    backgroundColor: isDark ? '#FFFFFF' : Colors.black,
   },
   modeIconInactive: {
     backgroundColor: '#F1F3F5',
@@ -1254,7 +1260,7 @@ const styles = StyleSheet.create({
   splitInputBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderWidth: 1.5,
     borderColor: '#F59E0B',
     borderRadius: 10,
@@ -1290,7 +1296,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   splitChip: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderWidth: 1,
     borderColor: '#FCD34D',
     borderRadius: 8,
@@ -1317,14 +1323,14 @@ const styles = StyleSheet.create({
   modeTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: Colors.muted,
+    color: isDark ? '#94A3B8' : Colors.muted,
   },
   modeTitleActive: {
-    color: Colors.black,
+    color: isDark ? '#FFFFFF' : Colors.black,
   },
   modeSub: {
     fontSize: 10,
-    color: Colors.muted,
+    color: isDark ? '#94A3B8' : Colors.muted,
     marginTop: 2,
   },
   upiSection: {
@@ -1338,23 +1344,23 @@ const styles = StyleSheet.create({
   },
   upiTip: {
     fontSize: 11,
-    color: Colors.black,
+    color: isDark ? '#FFFFFF' : Colors.black,
     fontWeight: '600',
   },
   upiAccountItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F8F9FA',
+    backgroundColor: isDark ? '#12141A' : '#F8F9FA',
     borderWidth: 1,
-    borderColor: '#ECEFF2',
+    borderColor: isDark ? '#2A2E39' : '#ECEFF2',
     borderRadius: 16,
     padding: 12,
     marginBottom: 10,
   },
   upiAccountItemSelected: {
     borderColor: Colors.black,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderWidth: 2,
   },
   upiAccountItemWarning: {
@@ -1372,7 +1378,7 @@ const styles = StyleSheet.create({
   upiVpaText: {
     fontSize: 13.5,
     fontWeight: '700',
-    color: Colors.black,
+    color: isDark ? '#FFFFFF' : Colors.black,
   },
   warningPill: {
     flexDirection: 'row',
@@ -1390,19 +1396,19 @@ const styles = StyleSheet.create({
   },
   upiBankName: {
     fontSize: 11,
-    color: Colors.muted,
+    color: isDark ? '#94A3B8' : Colors.muted,
     marginTop: 2,
   },
   miniBarBg: {
     height: 4,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: isDark ? '#2E3544' : '#E5E7EB',
     borderRadius: 2,
     marginTop: 8,
     overflow: 'hidden',
   },
   miniBarFill: {
     height: '100%',
-    backgroundColor: Colors.black,
+    backgroundColor: isDark ? '#FFFFFF' : Colors.black,
     borderRadius: 2,
   },
   miniBarFillWarning: {
@@ -1410,7 +1416,7 @@ const styles = StyleSheet.create({
   },
   collectionText: {
     fontSize: 10,
-    color: Colors.muted,
+    color: isDark ? '#94A3B8' : Colors.muted,
     fontWeight: '600',
     marginTop: 4,
   },
@@ -1430,20 +1436,20 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: Colors.black,
+    backgroundColor: isDark ? '#FFFFFF' : Colors.black,
   },
   sheetFooter: {
     paddingHorizontal: 20,
     paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: '#ECEFF2',
+    borderTopColor: isDark ? '#20232B' : '#ECEFF2',
     gap: 10,
   },
   primaryActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.black,
+    backgroundColor: isDark ? '#FFFFFF' : Colors.black,
     paddingVertical: 14,
     borderRadius: 16,
     shadowColor: Colors.black,
@@ -1457,7 +1463,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   primaryActionText: {
-    color: '#FFFFFF',
+    color: isDark ? '#0F1115' : '#FFFFFF',
     fontSize: 14,
     fontWeight: '800',
     letterSpacing: 0.2,
@@ -1466,7 +1472,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F8F9FA',
+    backgroundColor: isDark ? '#12141A' : '#F8F9FA',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     paddingVertical: 12,
@@ -1474,8 +1480,10 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   holdActionText: {
-    color: Colors.black,
+    color: isDark ? '#FFFFFF' : Colors.black,
     fontSize: 13,
     fontWeight: '700',
   },
 });
+
+}

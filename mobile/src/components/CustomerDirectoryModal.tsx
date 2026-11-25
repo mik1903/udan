@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Alert,
   Clipboard,
+  Platform,
 } from 'react-native';
 import {
   CloseIcon,
@@ -24,6 +25,7 @@ import { WhatsAppService, CustomerContact } from '../services/whatsappService';
 
 interface CustomerDirectoryModalProps {
   visible: boolean;
+  isDarkMode?: boolean;
   organization?: any | null;
   onClose: () => void;
   onSelectCustomer?: (customer: CustomerContact) => void;
@@ -31,6 +33,7 @@ interface CustomerDirectoryModalProps {
 
 export function CustomerDirectoryModal({
   visible,
+  isDarkMode = false,
   organization,
   onClose,
   onSelectCustomer,
@@ -38,6 +41,8 @@ export function CustomerDirectoryModal({
   const [customers, setCustomers] = useState<CustomerContact[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [copiedNotice, setCopiedNotice] = useState<boolean>(false);
+  const isDark = !!isDarkMode;
+  const styles = useMemo(() => createStyles(isDark), [isDark]);
 
   useEffect(() => {
     if (visible) {
@@ -121,7 +126,7 @@ _We look forward to serving you!_`;
               {copiedNotice ? (
                 <CheckCircleIcon size={14} color="#059669" />
               ) : (
-                <ShareIcon size={14} color="#000000" />
+                <ShareIcon size={14} color={isDark ? "#FFFFFF" : "#000000"} />
               )}
               <Text style={[styles.broadcastBtnText, copiedNotice && styles.broadcastBtnTextCopied]}>
                 {copiedNotice ? 'Copied List!' : 'Export List'}
@@ -207,17 +212,18 @@ _We look forward to serving you!_`;
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(isDark: boolean) {
+  return StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
     justifyContent: 'flex-end',
   },
   sheetContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    height: '85%',
+    height: Platform.OS === 'android' ? '82%' : '85%',
     paddingBottom: 20,
   },
   headerRow: {
@@ -228,23 +234,23 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: isDark ? '#2A2E39' : '#F1F5F9',
   },
   title: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   subTitle: {
     fontSize: 11,
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     marginTop: 2,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: isDark ? '#20232B' : '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -252,13 +258,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
     marginHorizontal: 16,
     marginTop: 12,
     padding: 12,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: isDark ? '#2A2E39' : '#E2E8F0',
   },
   statBox: {
     alignItems: 'center',
@@ -267,38 +273,38 @@ const styles = StyleSheet.create({
   statNum: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   statLabel: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     marginTop: 2,
   },
   statDivider: {
     width: 1,
     height: 24,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: isDark ? '#2E3544' : '#CBD5E1',
   },
   broadcastBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: isDark ? '#2A2E39' : '#CBD5E1',
     gap: 6,
   },
   broadcastBtnCopied: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
+    backgroundColor: isDark ? '#14291F' : '#ECFDF5',
+    borderColor: isDark ? '#065F46' : '#A7F3D0',
   },
   broadcastBtnText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   broadcastBtnTextCopied: {
     color: '#059669',
@@ -306,7 +312,7 @@ const styles = StyleSheet.create({
   searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: isDark ? '#20232B' : '#F1F5F9',
     marginHorizontal: 16,
     marginTop: 12,
     paddingHorizontal: 12,
@@ -317,7 +323,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 13,
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
     paddingVertical: 0,
   },
   listContainer: {
@@ -328,12 +334,12 @@ const styles = StyleSheet.create({
   customerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderRadius: 14,
     padding: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: isDark ? '#2A2E39' : '#F1F5F9',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -344,7 +350,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: isDark ? '#20232B' : '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -352,7 +358,7 @@ const styles = StyleSheet.create({
   avatarText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   customerDetails: {
     flex: 1,
@@ -363,11 +369,11 @@ const styles = StyleSheet.create({
   customerName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   customerPhone: {
     fontSize: 11,
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     marginTop: 1,
   },
   spendMeta: {
@@ -411,14 +417,15 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
     marginBottom: 6,
     textAlign: 'center',
   },
   emptySub: {
     fontSize: 12,
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     lineHeight: 18,
     textAlign: 'center',
   },
-});
+  });
+}

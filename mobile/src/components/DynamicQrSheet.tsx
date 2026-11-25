@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import { Colors } from '../theme/colors';
 
 interface DynamicQrSheetProps {
   visible: boolean;
+  isDarkMode?: boolean;
   order: Order | null;
   qrData: string | null;
   selectedUpi: UpiAccount | undefined;
@@ -25,6 +26,7 @@ interface DynamicQrSheetProps {
 
 export function DynamicQrSheet({
   visible,
+  isDarkMode = false,
   order,
   qrData,
   selectedUpi,
@@ -37,6 +39,8 @@ export function DynamicQrSheet({
 }: DynamicQrSheetProps) {
   if (!visible || !order) return null;
 
+  const isDark = !!isDarkMode;
+  const styles = useMemo(() => createStyles(isDark), [isDark]);
   const receivingUpi = order.assignedUpi?.upiId || selectedUpi?.upiId || '';
 
   return (
@@ -45,7 +49,7 @@ export function DynamicQrSheet({
         {/* Header */}
         <View style={styles.cardHeader}>
           <View style={styles.headerTitleRow}>
-            <ShieldCheckIcon size={18} color={Colors.black} />
+            <ShieldCheckIcon size={18} color={isDark ? "#FFFFFF" : Colors.black} />
             <Text style={styles.brandTitle}>SECURE UPI PAYMENT</Text>
           </View>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -105,7 +109,7 @@ export function DynamicQrSheet({
               onPress={onPutOnHold}
               activeOpacity={0.85}
             >
-              <ClockIcon size={15} color={Colors.black} />
+              <ClockIcon size={15} color={isDark ? "#FFFFFF" : Colors.black} />
               <Text style={styles.parkOrderText}>Put on Hold</Text>
             </TouchableOpacity>
 
@@ -137,7 +141,7 @@ export function DynamicQrSheet({
                 onPress={() => onOpenThermalPrint(order)}
                 activeOpacity={0.85}
               >
-                <PrinterIcon size={14} color="#000000" />
+                <PrinterIcon size={14} color={isDark ? "#FFFFFF" : "#000000"} />
                 <Text style={styles.thermalPrintBtnText}>Print Slip</Text>
               </TouchableOpacity>
             )}
@@ -159,26 +163,27 @@ export function DynamicQrSheet({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(isDark: boolean) {
+  return StyleSheet.create({
   backdrop: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    zIndex: 9999,
-    backgroundColor: 'rgba(15, 17, 21, 0.65)',
+    backgroundColor: 'rgba(15, 17, 21, 0.75)',
     justifyContent: 'center',
     alignItems: 'center',
+    zIndex: 9999,
     paddingHorizontal: 20,
   },
   receiptCard: {
     width: '100%',
     maxWidth: 360,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: '#ECEFF2',
+    borderColor: isDark ? '#2A2E39' : '#ECEFF2',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.1,
@@ -194,7 +199,7 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#ECEFF2',
+    borderBottomColor: isDark ? '#20232B' : '#ECEFF2',
   },
   headerTitleRow: {
     flexDirection: 'row',
@@ -204,7 +209,7 @@ const styles = StyleSheet.create({
   brandTitle: {
     fontSize: 11,
     fontWeight: '800',
-    color: Colors.black,
+    color: isDark ? '#FFFFFF' : Colors.black,
     letterSpacing: 0.8,
   },
   closeBtn: {
@@ -223,10 +228,10 @@ const styles = StyleSheet.create({
   orderLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: Colors.muted,
+    color: isDark ? '#94A3B8' : Colors.muted,
   },
   splitBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: isDark ? '#78350F' : '#FEF3C7',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -234,27 +239,27 @@ const styles = StyleSheet.create({
   splitBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#B45309',
+    color: isDark ? '#FEF3C7' : '#B45309',
   },
   amountDisplay: {
     fontSize: 32,
     fontWeight: '900',
-    color: Colors.black,
+    color: isDark ? '#FFFFFF' : Colors.black,
     letterSpacing: -1,
     marginTop: 2,
   },
   promptText: {
     fontSize: 11.5,
-    color: Colors.muted,
+    color: isDark ? '#94A3B8' : Colors.muted,
     fontWeight: '500',
     marginTop: 4,
   },
   qrWrapper: {
     padding: 12,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#ECEFF2',
+    borderColor: isDark ? '#2A2E39' : '#ECEFF2',
     marginBottom: 12,
   },
   qrFrame: {
@@ -269,33 +274,38 @@ const styles = StyleSheet.create({
   payeeInfoPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F1F3F5',
+    backgroundColor: isDark ? '#20232B' : '#F1F3F5',
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#2A2E39' : '#E5E7EB',
     gap: 6,
     marginBottom: 0,
   },
   payeeLabel: {
-    fontSize: 11,
-    color: Colors.muted,
+    fontSize: 10,
     fontWeight: '600',
+    color: isDark ? '#94A3B8' : Colors.muted,
   },
   payeeVpa: {
-    fontSize: 11.5,
-    color: Colors.black,
-    fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '800',
+    color: isDark ? '#38BDF8' : '#2563EB',
+    letterSpacing: 0.2,
   },
   cardFooter: {
     paddingHorizontal: 20,
-    paddingBottom: 16,
-    paddingTop: 8,
+    paddingTop: 14,
+    paddingBottom: 20,
+    borderTopWidth: 1,
+    borderTopColor: isDark ? '#20232B' : '#ECEFF2',
+    backgroundColor: isDark ? '#16181F' : '#FAFAFA',
+    marginTop: 16,
+    width: '100%',
   },
   actionsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     gap: 10,
     width: '100%',
   },
@@ -304,34 +314,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F8F9FA',
+    backgroundColor: isDark ? '#20232B' : '#F8F9FA',
     paddingVertical: 12,
     borderRadius: 14,
     gap: 6,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#2A2E39' : '#E5E7EB',
   },
   parkOrderText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.black,
+    color: isDark ? '#FFFFFF' : Colors.black,
   },
   manualPaidBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: isDark ? '#14291F' : '#ECFDF5',
     paddingVertical: 12,
     borderRadius: 14,
     gap: 6,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: isDark ? '#065F46' : '#A7F3D0',
   },
   manualPaidText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#065F46',
+    color: isDark ? '#34D399' : '#065F46',
   },
   cancelOrderBtn: {
     flexDirection: 'row',
@@ -340,15 +350,15 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 10,
     borderRadius: 14,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: isDark ? '#2D1515' : '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#FEE2E2',
+    borderColor: isDark ? '#7F1D1D' : '#FEE2E2',
     marginTop: 8,
   },
   cancelOrderText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.red,
+    color: isDark ? '#F87171' : Colors.red,
   },
   sharePrintRow: {
     flexDirection: 'row',
@@ -364,14 +374,14 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 10,
     borderRadius: 14,
-    backgroundColor: '#ECFDF5',
+    backgroundColor: isDark ? '#14291F' : '#ECFDF5',
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: isDark ? '#065F46' : '#A7F3D0',
   },
   whatsAppActionText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#065F46',
+    color: isDark ? '#34D399' : '#065F46',
   },
   thermalPrintBtn: {
     flex: 1,
@@ -381,13 +391,14 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 10,
     borderRadius: 14,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: isDark ? '#20232B' : '#F1F5F9',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: isDark ? '#2A2E39' : '#CBD5E1',
   },
   thermalPrintBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
-});
+  });
+}

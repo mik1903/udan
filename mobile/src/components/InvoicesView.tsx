@@ -1097,7 +1097,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    maxHeight: '88%',
+    maxHeight: Platform.OS === 'android' ? '82%' : '88%',
     paddingBottom: Platform.OS === 'ios' ? 24 : 16,
   },
   modalHeader: {

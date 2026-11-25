@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ interface UpiManagementViewProps {
   onOpenEditUpi: (account: UpiAccount) => void;
   onDeleteUpi: (id: string, vpa: string) => void;
   onResetDailyVolumes: () => void;
+  isDarkMode?: boolean;
 }
 
 export function UpiManagementView({
@@ -27,7 +28,11 @@ export function UpiManagementView({
   onOpenEditUpi,
   onDeleteUpi,
   onResetDailyVolumes,
+  isDarkMode = false,
 }: UpiManagementViewProps) {
+  const isDark = !!isDarkMode;
+  const styles = useMemo(() => createStyles(isDark), [isDark]);
+
   const totalStoreReceived = upiAccounts.reduce(
     (sum, a) => sum + (a.currentDayReceived || 0),
     0
@@ -38,7 +43,7 @@ export function UpiManagementView({
       {/* Section Header matching Profile Design */}
       <View style={styles.sectionHeader}>
         <View style={styles.headerTitleRow}>
-          <QrCodeIcon size={18} color={Colors.black} />
+          <QrCodeIcon size={18} color={isDark ? '#FFFFFF' : Colors.black} />
           <Text style={styles.sectionTitle}>UPI Routing & Limits</Text>
         </View>
 
@@ -48,7 +53,7 @@ export function UpiManagementView({
             onPress={onOpenAddUpi}
             activeOpacity={0.85}
           >
-            <PlusIcon size={12} color="#FFFFFF" strokeWidth={2.8} />
+            <PlusIcon size={12} color={isDark ? '#0F1115' : '#FFFFFF'} strokeWidth={2.8} />
             <Text style={styles.addUpiBtnText}>Add UPI</Text>
           </TouchableOpacity>
 
@@ -57,7 +62,7 @@ export function UpiManagementView({
             onPress={onResetDailyVolumes}
             activeOpacity={0.85}
           >
-            <RefreshIcon size={13} color={Colors.black} />
+            <RefreshIcon size={13} color={isDark ? '#FFFFFF' : Colors.black} />
           </TouchableOpacity>
         </View>
       </View>
@@ -73,7 +78,7 @@ export function UpiManagementView({
           <Text style={styles.overviewAmount}>₹{totalStoreReceived.toFixed(2)}</Text>
         </View>
         <View style={styles.activeVpaTag}>
-          <QrCodeIcon size={13} color={Colors.black} />
+          <QrCodeIcon size={13} color={isDark ? '#FFFFFF' : Colors.black} />
           <Text style={styles.activeVpaCount}>{upiAccounts.length} VPAs Active</Text>
         </View>
       </View>
@@ -120,7 +125,7 @@ export function UpiManagementView({
                     activeOpacity={0.8}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <EditIcon size={14} color={Colors.black} />
+                    <EditIcon size={14} color={isDark ? '#FFFFFF' : Colors.black} />
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -165,7 +170,7 @@ export function UpiManagementView({
               >
                 {isSelected ? (
                   <>
-                    <CheckIcon size={13} color="#FFFFFF" strokeWidth={2.8} />
+                    <CheckIcon size={13} color={isDark ? '#0F1115' : '#FFFFFF'} strokeWidth={2.8} />
                     <Text style={styles.selectBtnTextSelected}>
                       Active for Customer Billing QR
                     </Text>
@@ -182,240 +187,241 @@ export function UpiManagementView({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#ECEFF2',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-    marginBottom: 14,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F3F5',
-    marginBottom: 6,
-  },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.black,
-    letterSpacing: -0.2,
-  },
-  sectionSubtitle: {
-    fontSize: 11,
-    color: Colors.muted,
-    lineHeight: 15,
-    marginBottom: 12,
-  },
-  headerBtnGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  addUpiBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.black,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    gap: 4,
-  },
-  addUpiBtnText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  resetBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: '#F1F3F5',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  overviewBox: {
-    backgroundColor: '#F8F9FA',
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  overviewLabel: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    color: Colors.muted,
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  overviewAmount: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: Colors.black,
-    letterSpacing: -0.5,
-  },
-  activeVpaTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 10,
-    gap: 5,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  activeVpaCount: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: Colors.black,
-  },
-  accountsList: {
-    gap: 10,
-  },
-  accountCard: {
-    backgroundColor: '#F8F9FA',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  accountCardSelected: {
-    borderColor: Colors.black,
-    borderWidth: 1.5,
-    backgroundColor: '#FFFFFF',
-  },
-  accountCardWarning: {
-    borderColor: Colors.red,
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-  },
-  vpaInfo: {
-    flex: 1,
-    paddingRight: 8,
-  },
-  vpaTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 2,
-  },
-  vpaText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.black,
-    letterSpacing: -0.2,
-  },
-  defaultPill: {
-    backgroundColor: '#E5E7EB',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 5,
-  },
-  defaultPillText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#4B5563',
-    letterSpacing: 0.5,
-  },
-  bankName: {
-    fontSize: 11,
-    color: Colors.muted,
-  },
-  cardActionGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  cardIconBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  meterContainer: {
-    marginBottom: 6,
-  },
-  meterBg: {
-    height: 5,
-    backgroundColor: '#E5E7EB',
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  meterFill: {
-    height: '100%',
-    backgroundColor: Colors.black,
-    borderRadius: 3,
-  },
-  meterFillWarning: {
-    backgroundColor: Colors.red,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  statsText: {
-    fontSize: 10.5,
-    color: Colors.muted,
-  },
-  boldText: {
-    fontWeight: '800',
-    color: Colors.black,
-  },
-  selectBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    paddingVertical: 8,
-    borderRadius: 10,
-    gap: 6,
-  },
-  selectBtnSelected: {
-    backgroundColor: Colors.black,
-    borderColor: Colors.black,
-  },
-  selectBtnText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: Colors.black,
-  },
-  selectBtnTextSelected: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-});
+const createStyles = (isDark: boolean) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: isDark ? '#16181F' : '#FFFFFF',
+      borderRadius: 20,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: isDark ? '#2A2E39' : '#ECEFF2',
+      shadowColor: '#000000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: isDark ? 0.2 : 0.04,
+      shadowRadius: 8,
+      elevation: 2,
+      marginBottom: 14,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingBottom: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: isDark ? '#20232B' : '#F1F3F5',
+      marginBottom: 6,
+    },
+    headerTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    sectionTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: isDark ? '#FFFFFF' : Colors.black,
+      letterSpacing: -0.2,
+    },
+    sectionSubtitle: {
+      fontSize: 11,
+      color: isDark ? '#94A3B8' : Colors.muted,
+      lineHeight: 15,
+      marginBottom: 12,
+    },
+    headerBtnGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    addUpiBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: isDark ? '#FFFFFF' : Colors.black,
+      paddingVertical: 5,
+      paddingHorizontal: 10,
+      borderRadius: 10,
+      gap: 4,
+    },
+    addUpiBtnText: {
+      color: isDark ? '#0F1115' : '#FFFFFF',
+      fontSize: 11,
+      fontWeight: '800',
+    },
+    resetBtn: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      backgroundColor: isDark ? '#20232B' : '#F1F3F5',
+      borderWidth: 1,
+      borderColor: isDark ? '#2A2E39' : '#E5E7EB',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    overviewBox: {
+      backgroundColor: isDark ? '#20232B' : '#F8F9FA',
+      borderRadius: 14,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: isDark ? '#2A2E39' : '#E5E7EB',
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    overviewLabel: {
+      fontSize: 9.5,
+      fontWeight: '700',
+      color: isDark ? '#94A3B8' : Colors.muted,
+      letterSpacing: 0.5,
+      marginBottom: 2,
+    },
+    overviewAmount: {
+      fontSize: 20,
+      fontWeight: '900',
+      color: isDark ? '#FFFFFF' : Colors.black,
+      letterSpacing: -0.5,
+    },
+    activeVpaTag: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: isDark ? '#16181F' : '#FFFFFF',
+      paddingHorizontal: 8,
+      paddingVertical: 5,
+      borderRadius: 10,
+      gap: 5,
+      borderWidth: 1,
+      borderColor: isDark ? '#2A2E39' : '#E5E7EB',
+    },
+    activeVpaCount: {
+      fontSize: 10.5,
+      fontWeight: '700',
+      color: isDark ? '#FFFFFF' : Colors.black,
+    },
+    accountsList: {
+      gap: 10,
+    },
+    accountCard: {
+      backgroundColor: isDark ? '#20232B' : '#F8F9FA',
+      borderRadius: 14,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: isDark ? '#2A2E39' : '#E5E7EB',
+    },
+    accountCardSelected: {
+      borderColor: isDark ? '#FFFFFF' : Colors.black,
+      borderWidth: 1.5,
+      backgroundColor: isDark ? '#16181F' : '#FFFFFF',
+    },
+    accountCardWarning: {
+      borderColor: Colors.red,
+    },
+    cardTopRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      marginBottom: 8,
+    },
+    vpaInfo: {
+      flex: 1,
+      paddingRight: 8,
+    },
+    vpaTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginBottom: 2,
+    },
+    vpaText: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: isDark ? '#FFFFFF' : Colors.black,
+      letterSpacing: -0.2,
+    },
+    defaultPill: {
+      backgroundColor: isDark ? '#2A2E39' : '#E5E7EB',
+      paddingHorizontal: 5,
+      paddingVertical: 1,
+      borderRadius: 5,
+    },
+    defaultPillText: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: isDark ? '#CBD5E1' : '#4B5563',
+      letterSpacing: 0.5,
+    },
+    bankName: {
+      fontSize: 11,
+      color: isDark ? '#94A3B8' : Colors.muted,
+    },
+    cardActionGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    cardIconBtn: {
+      width: 28,
+      height: 28,
+      borderRadius: 8,
+      backgroundColor: isDark ? '#16181F' : '#FFFFFF',
+      borderWidth: 1,
+      borderColor: isDark ? '#2A2E39' : '#E5E7EB',
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    meterContainer: {
+      marginBottom: 6,
+    },
+    meterBg: {
+      height: 5,
+      backgroundColor: isDark ? '#2A2E39' : '#E5E7EB',
+      borderRadius: 3,
+      overflow: 'hidden',
+    },
+    meterFill: {
+      height: '100%',
+      backgroundColor: isDark ? '#FFFFFF' : Colors.black,
+      borderRadius: 3,
+    },
+    meterFillWarning: {
+      backgroundColor: Colors.red,
+    },
+    statsRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 10,
+    },
+    statsText: {
+      fontSize: 10.5,
+      color: isDark ? '#94A3B8' : Colors.muted,
+    },
+    boldText: {
+      fontWeight: '800',
+      color: isDark ? '#FFFFFF' : Colors.black,
+    },
+    selectBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: isDark ? '#20232B' : '#FFFFFF',
+      borderWidth: 1,
+      borderColor: isDark ? '#2A2E39' : '#E5E7EB',
+      paddingVertical: 8,
+      borderRadius: 10,
+      gap: 6,
+    },
+    selectBtnSelected: {
+      backgroundColor: isDark ? '#FFFFFF' : Colors.black,
+      borderColor: isDark ? '#FFFFFF' : Colors.black,
+    },
+    selectBtnText: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: isDark ? '#FFFFFF' : Colors.black,
+    },
+    selectBtnTextSelected: {
+      fontSize: 11.5,
+      fontWeight: '800',
+      color: isDark ? '#0F1115' : '#FFFFFF',
+    },
+  });

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -8,6 +8,7 @@ import {
   StyleSheet,
   TextInput,
   Alert,
+  Platform,
 } from 'react-native';
 import { ParkedCart } from '../types';
 import {
@@ -24,6 +25,7 @@ import { Colors } from '../theme/colors';
 
 interface ParkedCartsModalProps {
   visible: boolean;
+  isDarkMode?: boolean;
   carts: ParkedCart[];
   activeCartId: string;
   onSelectCart: (cartId: string) => void;
@@ -36,6 +38,7 @@ interface ParkedCartsModalProps {
 
 export function ParkedCartsModal({
   visible,
+  isDarkMode = false,
   carts,
   activeCartId,
   onSelectCart,
@@ -48,6 +51,8 @@ export function ParkedCartsModal({
   const [editingCartId, setEditingCartId] = useState<string | null>(null);
   const [editName, setEditName] = useState<string>('');
   const [editNote, setEditNote] = useState<string>('');
+  const isDark = !!isDarkMode;
+  const styles = useMemo(() => createStyles(isDark), [isDark]);
 
   const startEditing = (cart: ParkedCart) => {
     setEditingCartId(cart.id);
@@ -260,104 +265,131 @@ export function ParkedCartsModal({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(isDark: boolean) {
+  return StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
     justifyContent: 'flex-end',
   },
   modalContainer: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '85%',
-    paddingTop: 16,
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    height: Platform.OS === 'android' ? '82%' : '85%',
+    paddingBottom: 20,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
+    paddingTop: 16,
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: isDark ? '#2A2E39' : '#F1F5F9',
   },
   headerIconCircle: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: isDark ? '#2A2016' : '#FEF3C7',
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   modalSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
+    fontSize: 11,
+    color: isDark ? '#94A3B8' : '#64748B',
     marginTop: 1,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: isDark ? '#20232B' : '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
   scrollList: {
     paddingHorizontal: 16,
-    paddingTop: 14,
+    paddingTop: 12,
+    paddingBottom: 16,
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 48,
+    paddingHorizontal: 32,
+  },
+  emptyIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: isDark ? '#2A2E39' : '#E2E8F0',
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: isDark ? '#FFFFFF' : '#000000',
+    marginBottom: 6,
+  },
+  emptySubtitle: {
+    fontSize: 12,
+    color: isDark ? '#94A3B8' : '#64748B',
+    textAlign: 'center',
+    lineHeight: 18,
   },
   cartCard: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 14,
+    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
+    borderRadius: 16,
     padding: 14,
     marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderWidth: 1.5,
+    borderColor: isDark ? '#2A2E39' : '#E2E8F0',
   },
   cartCardActive: {
-    borderColor: '#000000',
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: isDark ? '#EAB308' : '#D97706',
+    backgroundColor: isDark ? '#221F18' : '#FFFDF5',
   },
   cardHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 10,
   },
   cardName: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   cardNote: {
     fontSize: 12,
-    color: '#D97706',
+    color: isDark ? '#FBBF24' : '#D97706',
     fontWeight: '600',
     marginTop: 2,
   },
   currentActiveBadge: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: isDark ? '#78350F' : '#FEF3C7',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#FDE68A',
+    borderColor: isDark ? '#B45309' : '#FDE68A',
   },
   currentActiveBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#92400E',
+    color: isDark ? '#FEF3C7' : '#92400E',
     letterSpacing: 0.5,
   },
   cardActionsRow: {
@@ -369,9 +401,9 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: isDark ? '#2A2E39' : '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -387,43 +419,43 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 8,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: isDark ? '#2D1515' : '#FEE2E2',
     alignItems: 'center',
     justifyContent: 'center',
   },
   nameInput: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#12141A' : '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: isDark ? '#2A2E39' : '#CBD5E1',
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
     fontSize: 14,
     fontWeight: '600',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   noteInput: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#12141A' : '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: isDark ? '#2A2E39' : '#CBD5E1',
     borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
     fontSize: 12,
-    color: '#475569',
+    color: isDark ? '#CBD5E1' : '#475569',
   },
   itemsPreviewBox: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderRadius: 10,
     padding: 10,
     borderWidth: 1,
-    borderColor: '#EDF2F7',
+    borderColor: isDark ? '#2A2E39' : '#EDF2F7',
     gap: 6,
     marginBottom: 12,
   },
   emptyItemsText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: isDark ? '#94A3B8' : '#94A3B8',
     fontStyle: 'italic',
   },
   itemPreviewRow: {
@@ -434,8 +466,8 @@ const styles = StyleSheet.create({
   itemQtyPill: {
     fontSize: 11,
     fontWeight: '800',
-    backgroundColor: '#F1F5F9',
-    color: '#334155',
+    backgroundColor: isDark ? '#20232B' : '#F1F5F9',
+    color: isDark ? '#E2E8F0' : '#334155',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -443,13 +475,13 @@ const styles = StyleSheet.create({
   itemName: {
     flex: 1,
     fontSize: 12.5,
-    color: '#1E293B',
+    color: isDark ? '#FFFFFF' : '#1E293B',
     fontWeight: '500',
   },
   itemPrice: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   cardFooter: {
     flexDirection: 'row',
@@ -458,27 +490,27 @@ const styles = StyleSheet.create({
   },
   footerCount: {
     fontSize: 11,
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     fontWeight: '600',
     textTransform: 'uppercase',
   },
   footerTotal: {
     fontSize: 17,
     fontWeight: '900',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   resumeBtn: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: isDark ? '#20232B' : '#F1F5F9',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: isDark ? '#2A2E39' : '#CBD5E1',
   },
   resumeBtnText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#1E293B',
+    color: isDark ? '#FFFFFF' : '#1E293B',
   },
   checkoutBtn: {
     flexDirection: 'row',
@@ -487,31 +519,32 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#000000',
+    backgroundColor: isDark ? '#FFFFFF' : '#000000',
   },
   checkoutBtnText: {
     fontSize: 12.5,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: isDark ? '#0F1115' : '#FFFFFF',
   },
   modalFooter: {
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-    backgroundColor: '#FFFFFF',
+    borderTopColor: isDark ? '#2A2E39' : '#F1F5F9',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
   },
   newCartBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#000000',
+    backgroundColor: isDark ? '#FFFFFF' : '#000000',
     paddingVertical: 13,
     borderRadius: 12,
   },
   newCartBtnText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: isDark ? '#0F1115' : '#FFFFFF',
   },
-});
+  });
+}

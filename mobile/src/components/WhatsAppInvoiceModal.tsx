@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -30,6 +30,7 @@ import { GstinService } from '../services/gstinService';
 
 interface WhatsAppInvoiceModalProps {
   visible: boolean;
+  isDarkMode?: boolean;
   order: Order | null;
   organization?: any | null;
   initialPhone?: string;
@@ -44,6 +45,7 @@ export function WhatsAppInvoiceModal({
   organization,
   initialPhone = '',
   isGstStore = false,
+  isDarkMode = false,
   onClose,
   onSent,
 }: WhatsAppInvoiceModalProps) {
@@ -57,6 +59,7 @@ export function WhatsAppInvoiceModal({
   const [recentCustomers, setRecentCustomers] = useState<CustomerContact[]>([]);
   const [showPreview, setShowPreview] = useState<boolean>(false);
   const [isSending, setIsSending] = useState<boolean>(false);
+  const styles = useMemo(() => createStyles(isDarkMode), [isDarkMode]);
 
   useEffect(() => {
     if (visible) {
@@ -265,13 +268,13 @@ export function WhatsAppInvoiceModal({
               <View style={{ marginTop: 12 }}>
                 <Text style={styles.inputLabel}>CUSTOMER GSTIN (FOR B2B TAX INVOICE)</Text>
                 {customerGst ? (
-                  <View style={{ backgroundColor: '#F0FDF4', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#BBF7D0', marginBottom: 8 }}>
+                  <View style={{ backgroundColor: isDarkMode ? '#14291F' : '#F0FDF4', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: isDarkMode ? '#065F46' : '#BBF7D0', marginBottom: 8 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <View style={{ flex: 1, marginRight: 6 }}>
-                        <Text style={{ fontSize: 13, fontWeight: '800', color: '#166534' }}>{customerTradeName || 'B2B Customer'}</Text>
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#15803D', marginTop: 1 }}>GSTIN: {customerGst}</Text>
+                        <Text style={{ fontSize: 13, fontWeight: '800', color: isDarkMode ? '#34D399' : '#166534' }}>{customerTradeName || 'B2B Customer'}</Text>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: isDarkMode ? '#4ADE80' : '#15803D', marginTop: 1 }}>GSTIN: {customerGst}</Text>
                         {customerAddress ? (
-                          <Text style={{ fontSize: 10, color: '#4B5563', marginTop: 2 }}>📍 {customerAddress}</Text>
+                          <Text style={{ fontSize: 10, color: isDarkMode ? '#94A3B8' : '#4B5563', marginTop: 2 }}>📍 {customerAddress}</Text>
                         ) : null}
                       </View>
                       <TouchableOpacity
@@ -413,7 +416,7 @@ export function WhatsAppInvoiceModal({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (isDark: boolean) => StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
@@ -423,10 +426,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheetContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: '90%',
+    maxHeight: Platform.OS === 'android' ? '86%' : '90%',
     paddingBottom: Platform.OS === 'ios' ? 24 : 16,
   },
   handleContainer: {
@@ -437,7 +440,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: isDark ? '#2E3544' : '#CBD5E1',
   },
   headerRow: {
     flexDirection: 'row',
@@ -446,7 +449,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: isDark ? '#2A2E39' : '#F1F5F9',
   },
   headerTitleWrap: {
     flexDirection: 'row',
@@ -469,18 +472,18 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   subTitle: {
     fontSize: 11,
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     marginTop: 1,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: isDark ? '#20232B' : '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -492,33 +495,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: isDark ? '#2A2E39' : '#E2E8F0',
     marginBottom: 16,
   },
   billOrderNumber: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   billItemsCount: {
     fontSize: 11,
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     marginTop: 2,
   },
   billGrandTotal: {
     fontSize: 20,
     fontWeight: '900',
-    color: '#059669',
+    color: '#10B981',
   },
   inputLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
+    color: isDark ? '#94A3B8' : '#475569',
     letterSpacing: 0.5,
     marginBottom: 6,
     marginTop: 4,
@@ -526,17 +529,17 @@ const styles = StyleSheet.create({
   phoneInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: isDark ? '#2A2E39' : '#E2E8F0',
     paddingHorizontal: 10,
     height: 50,
     marginBottom: 12,
   },
   phoneInputValid: {
     borderColor: '#10B981',
-    backgroundColor: '#F0FDF4',
+    backgroundColor: isDark ? '#14291F' : '#F0FDF4',
   },
   countryCodeBadge: {
     flexDirection: 'row',
@@ -544,7 +547,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingRight: 10,
     borderRightWidth: 1,
-    borderRightColor: '#CBD5E1',
+    borderRightColor: isDark ? '#2A2E39' : '#CBD5E1',
     marginRight: 10,
   },
   flagIcon: {
@@ -553,13 +556,13 @@ const styles = StyleSheet.create({
   countryCodeText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   phoneInput: {
     flex: 1,
     fontSize: 16,
     fontWeight: '600',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
     paddingVertical: 0,
   },
   validCheckCircle: {
@@ -573,10 +576,10 @@ const styles = StyleSheet.create({
   nameInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: isDark ? '#2A2E39' : '#E2E8F0',
     paddingHorizontal: 12,
     height: 46,
     marginBottom: 14,
@@ -585,7 +588,7 @@ const styles = StyleSheet.create({
   nameInput: {
     flex: 1,
     fontSize: 14,
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
     paddingVertical: 0,
   },
   recentSection: {
@@ -594,7 +597,7 @@ const styles = StyleSheet.create({
   recentLabel: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     marginBottom: 6,
   },
   recentScroll: {
@@ -603,9 +606,9 @@ const styles = StyleSheet.create({
   recentChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: isDark ? '#14291F' : '#ECFDF5',
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: isDark ? '#065F46' : '#A7F3D0',
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -615,7 +618,7 @@ const styles = StyleSheet.create({
   recentChipName: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#065F46',
+    color: isDark ? '#34D399' : '#065F46',
   },
   previewToggle: {
     flexDirection: 'row',
@@ -623,7 +626,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: isDark ? '#2A2E39' : '#F1F5F9',
     marginTop: 4,
   },
   previewToggleLeft: {
@@ -634,32 +637,32 @@ const styles = StyleSheet.create({
   previewToggleText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
   },
   previewBox: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: isDark ? '#12141A' : '#F1F5F9',
     borderRadius: 12,
     padding: 14,
     marginVertical: 8,
   },
   previewContent: {
     fontSize: 11,
-    color: '#334155',
+    color: isDark ? '#CBD5E1' : '#334155',
     lineHeight: 16,
     fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
   },
   benefitNotice: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: isDark ? '#172554' : '#EFF6FF',
     borderRadius: 10,
     padding: 10,
     marginTop: 6,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: isDark ? '#1E40AF' : '#BFDBFE',
   },
   benefitText: {
     fontSize: 11,
-    color: '#1E40AF',
+    color: isDark ? '#93C5FD' : '#1E40AF',
     fontWeight: '500',
     textAlign: 'center',
   },
@@ -668,7 +671,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     gap: 8,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: isDark ? '#2A2E39' : '#F1F5F9',
   },
   sendBtn: {
     flexDirection: 'row',
@@ -685,7 +688,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   sendBtnDisabled: {
-    backgroundColor: '#94A3B8',
+    backgroundColor: isDark ? '#334155' : '#94A3B8',
     shadowOpacity: 0,
     elevation: 0,
   },
@@ -702,6 +705,6 @@ const styles = StyleSheet.create({
   skipBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
   },
 });

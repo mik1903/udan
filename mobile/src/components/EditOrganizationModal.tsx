@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -11,6 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Image,
+  StatusBar,
 } from 'react-native';
 import {
   CloseIcon,
@@ -30,6 +31,7 @@ import { GstinService } from '../services/gstinService';
 
 interface EditOrganizationModalProps {
   visible: boolean;
+  isDarkMode?: boolean;
   organization: Organization | null;
   onClose: () => void;
   onSave: (updates: {
@@ -88,7 +90,10 @@ export function EditOrganizationModal({
   organization,
   onClose,
   onSave,
+  isDarkMode = false,
 }: EditOrganizationModalProps) {
+  const isDark = !!isDarkMode;
+  const styles = useMemo(() => createStyles(isDark), [isDark]);
   const [name, setName] = useState('');
   const [hasGst, setHasGst] = useState(false);
   const [gstNumber, setGstNumber] = useState('');
@@ -332,7 +337,7 @@ export function EditOrganizationModal({
           <View style={styles.header}>
             <View style={styles.headerTitleRow}>
               <View style={styles.iconCircle}>
-                <StoreIcon size={18} color="#0F1115" />
+                <StoreIcon size={18} color={isDark ? "#FFFFFF" : "#0F1115"} />
               </View>
               <View>
                 <Text style={styles.title}>Organization Details</Text>
@@ -377,7 +382,7 @@ export function EditOrganizationModal({
               </View>
               <View style={styles.photoActions}>
                 <TouchableOpacity style={styles.changePhotoBtn} onPress={handlePickOrgImage} activeOpacity={0.8}>
-                  <CameraIcon size={14} color="#111827" />
+                  <CameraIcon size={14} color={isDark ? "#FFFFFF" : "#111827"} />
                   <Text style={styles.changePhotoBtnText}>{orgImage ? 'Change Picture' : 'Upload Picture'}</Text>
                 </TouchableOpacity>
                 {orgImage ? (
@@ -431,7 +436,7 @@ export function EditOrganizationModal({
                   <Text style={styles.label}>GSTIN (GST Identification Number) *</Text>
                   {isFetchingGst && (
                     <View style={styles.fetchingIndicator}>
-                      <ActivityIndicator size="small" color="#0F1115" />
+                      <ActivityIndicator size="small" color={isDark ? "#FFFFFF" : "#0F1115"} />
                       <Text style={styles.fetchingText}>Fetching GST...</Text>
                     </View>
                   )}
@@ -539,7 +544,7 @@ export function EditOrganizationModal({
               <View style={styles.sectionContainer}>
                 <View style={styles.sectionHeaderRow}>
                   <View style={styles.sectionHeaderLeft}>
-                    <UsersIcon size={16} color="#0F1115" />
+                    <UsersIcon size={16} color={isDark ? "#FFFFFF" : "#0F1115"} />
                     <Text style={styles.sectionTitle}>Partners in Firm *</Text>
                   </View>
                   <View style={styles.badgeContainer}>
@@ -577,7 +582,7 @@ export function EditOrganizationModal({
                 ))}
 
                 <TouchableOpacity style={styles.addRowBtn} onPress={handleAddOwner} activeOpacity={0.8}>
-                  <PlusIcon size={14} color="#0F1115" />
+                  <PlusIcon size={14} color={isDark ? "#38BDF8" : "#0F1115"} />
                   <Text style={styles.addRowBtnText}>+ Add Another Partner</Text>
                 </TouchableOpacity>
               </View>
@@ -585,7 +590,7 @@ export function EditOrganizationModal({
               <View style={styles.sectionContainer}>
                 <View style={styles.sectionHeaderRow}>
                   <View style={styles.sectionHeaderLeft}>
-                    <UsersIcon size={16} color="#0F1115" />
+                    <UsersIcon size={16} color={isDark ? "#FFFFFF" : "#0F1115"} />
                     <Text style={styles.sectionTitle}>Company Directors *</Text>
                   </View>
                   <View style={styles.badgeContainer}>
@@ -623,7 +628,7 @@ export function EditOrganizationModal({
                 ))}
 
                 <TouchableOpacity style={styles.addRowBtn} onPress={handleAddOwner} activeOpacity={0.8}>
-                  <PlusIcon size={14} color="#0F1115" />
+                  <PlusIcon size={14} color={isDark ? "#38BDF8" : "#0F1115"} />
                   <Text style={styles.addRowBtnText}>+ Add Another Director</Text>
                 </TouchableOpacity>
               </View>
@@ -706,18 +711,23 @@ export function EditOrganizationModal({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(isDark: boolean) {
+  return StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
     justifyContent: 'center',
     padding: 16,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 16 : 16,
+    paddingBottom: Platform.OS === 'android' ? 24 : 16,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderRadius: 20,
-    maxHeight: '88%',
+    maxHeight: Platform.OS === 'android' ? '82%' : '88%',
     padding: 20,
+    borderWidth: 1,
+    borderColor: isDark ? '#2A2E39' : 'transparent',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.25,
@@ -730,7 +740,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+    borderBottomColor: isDark ? '#20232B' : '#F3F4F6',
     marginBottom: 12,
   },
   headerTitleRow: {
@@ -742,33 +752,33 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: isDark ? '#20232B' : '#F3F4F6',
     justifyContent: 'center',
     alignItems: 'center',
   },
   title: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#111827',
+    color: isDark ? '#FFFFFF' : '#111827',
   },
   subtitle: {
     fontSize: 12,
-    color: '#6B7280',
+    color: isDark ? '#94A3B8' : '#6B7280',
     marginTop: 1,
   },
   closeBtn: {
     padding: 6,
   },
   errorBox: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FEE2E2',
+    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2',
+    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FEE2E2',
     borderWidth: 1,
     padding: 10,
     borderRadius: 10,
     marginBottom: 10,
   },
   errorText: {
-    color: '#DC2626',
+    color: '#EF4444',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -778,24 +788,24 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#374151',
+    color: isDark ? '#FFFFFF' : '#374151',
     marginBottom: 4,
   },
   fieldDesc: {
     fontSize: 11.5,
-    color: '#6B7280',
+    color: isDark ? '#94A3B8' : '#6B7280',
     marginBottom: 8,
     lineHeight: 15,
   },
   input: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: isDark ? '#20232B' : '#F9FAFB',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#2E3544' : '#E5E7EB',
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
-    color: '#111827',
+    color: isDark ? '#FFFFFF' : '#111827',
   },
   gstInput: {
     letterSpacing: 1.5,
@@ -819,28 +829,28 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: isDark ? '#20232B' : '#F3F4F6',
     borderWidth: 1.5,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#2E3544' : '#E5E7EB',
   },
   togglePillActive: {
-    backgroundColor: '#0F1115',
-    borderColor: '#0F1115',
+    backgroundColor: isDark ? '#FFFFFF' : '#0F1115',
+    borderColor: isDark ? '#FFFFFF' : '#0F1115',
   },
   toggleText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#4B5563',
+    color: isDark ? '#94A3B8' : '#4B5563',
   },
   toggleTextActive: {
-    color: '#FFFFFF',
+    color: isDark ? '#0F1115' : '#FFFFFF',
   },
   gstBox: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: isDark ? '#12141A' : '#F9FAFB',
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#20232B' : '#E5E7EB',
     marginTop: 4,
   },
   gstHeaderRow: {
@@ -857,7 +867,7 @@ const styles = StyleSheet.create({
   fetchingText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#4B5563',
+    color: isDark ? '#94A3B8' : '#4B5563',
   },
   gstInputRow: {
     flexDirection: 'row',
@@ -869,7 +879,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    backgroundColor: '#0F1115',
+    backgroundColor: isDark ? '#FFFFFF' : '#0F1115',
     paddingHorizontal: 12,
     paddingVertical: 11,
     borderRadius: 10,
@@ -878,18 +888,18 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   fetchGstBtnText: {
-    color: '#FFFFFF',
+    color: isDark ? '#0F1115' : '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
   },
   hintText: {
     fontSize: 11,
-    color: '#6B7280',
+    color: isDark ? '#64748B' : '#6B7280',
     marginTop: 5,
   },
   verifiedBox: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
+    backgroundColor: isDark ? '#132E20' : '#ECFDF5',
+    borderColor: isDark ? '#065F46' : '#A7F3D0',
     borderWidth: 1,
     padding: 10,
     borderRadius: 10,
@@ -903,17 +913,17 @@ const styles = StyleSheet.create({
   verifiedBadgeTitle: {
     fontSize: 11.5,
     fontWeight: '700',
-    color: '#065F46',
+    color: isDark ? '#34D399' : '#065F46',
   },
   verifiedTradeName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#064E3B',
+    color: isDark ? '#FFFFFF' : '#064E3B',
     marginTop: 3,
   },
   verifiedLegalName: {
     fontSize: 11.5,
-    color: '#047857',
+    color: isDark ? '#94A3B8' : '#047857',
     marginTop: 2,
   },
   verifiedMetaRow: {
@@ -924,12 +934,12 @@ const styles = StyleSheet.create({
   },
   verifiedMetaText: {
     fontSize: 11,
-    color: '#065F46',
+    color: isDark ? '#34D399' : '#065F46',
     fontWeight: '500',
   },
   verifiedMetaDot: {
     fontSize: 11,
-    color: '#059669',
+    color: isDark ? '#10B981' : '#059669',
   },
   constPillsRow: {
     flexDirection: 'row',
@@ -941,26 +951,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: isDark ? '#20232B' : '#F3F4F6',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#2E3544' : '#E5E7EB',
   },
   constPillActive: {
-    backgroundColor: '#0F1115',
-    borderColor: '#0F1115',
+    backgroundColor: isDark ? '#FFFFFF' : '#0F1115',
+    borderColor: isDark ? '#FFFFFF' : '#0F1115',
   },
   constPillText: {
     fontSize: 11.5,
     fontWeight: '600',
-    color: '#4B5563',
+    color: isDark ? '#94A3B8' : '#4B5563',
   },
   constPillTextActive: {
-    color: '#FFFFFF',
+    color: isDark ? '#0F1115' : '#FFFFFF',
   },
   sectionContainer: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: isDark ? '#12141A' : '#F9FAFB',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#20232B' : '#E5E7EB',
     borderRadius: 12,
     padding: 12,
     marginTop: 14,
@@ -979,16 +989,16 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#111827',
+    color: isDark ? '#FFFFFF' : '#111827',
   },
   sectionSubtitle: {
     fontSize: 11,
-    color: '#6B7280',
+    color: isDark ? '#94A3B8' : '#6B7280',
     marginBottom: 10,
     lineHeight: 14,
   },
   badgeContainer: {
-    backgroundColor: '#E5E7EB',
+    backgroundColor: isDark ? '#20232B' : '#E5E7EB',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
@@ -996,7 +1006,7 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#374151',
+    color: isDark ? '#CBD5E1' : '#374151',
   },
   dynamicRow: {
     flexDirection: 'row',
@@ -1005,9 +1015,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   partnerIndexPill: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#20232B' : '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: isDark ? '#2E3544' : '#D1D5DB',
     paddingHorizontal: 8,
     paddingVertical: 10,
     borderRadius: 8,
@@ -1017,18 +1027,20 @@ const styles = StyleSheet.create({
   partnerIndexPillText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#4B5563',
+    color: isDark ? '#CBD5E1' : '#4B5563',
   },
   dynamicInput: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#20232B' : '#FFFFFF',
+    borderColor: isDark ? '#2E3544' : '#E5E7EB',
+    color: isDark ? '#FFFFFF' : '#111827',
   },
   removeRowBtn: {
     padding: 8,
     borderRadius: 8,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#FEE2E2',
+    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FEE2E2',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1038,9 +1050,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 9,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#1E2433' : '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: isDark ? '#334155' : '#D1D5DB',
     borderRadius: 8,
     borderStyle: 'dashed',
     marginTop: 4,
@@ -1048,19 +1060,19 @@ const styles = StyleSheet.create({
   addRowBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#111827',
+    color: isDark ? '#38BDF8' : '#111827',
   },
   noGstNotice: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: isDark ? '#12141A' : '#F9FAFB',
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#20232B' : '#E5E7EB',
     marginTop: 4,
   },
   noGstNoticeText: {
     fontSize: 12,
-    color: '#6B7280',
+    color: isDark ? '#94A3B8' : '#6B7280',
     lineHeight: 16,
   },
   actionRow: {
@@ -1072,27 +1084,29 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: isDark ? '#20232B' : '#F3F4F6',
+    borderWidth: 1,
+    borderColor: isDark ? '#2A2E39' : '#E5E7EB',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelBtnText: {
     fontSize: 13.5,
     fontWeight: '700',
-    color: '#4B5563',
+    color: isDark ? '#94A3B8' : '#4B5563',
   },
   saveBtn: {
     flex: 2,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: '#0F1115',
+    backgroundColor: isDark ? '#FFFFFF' : '#0F1115',
     alignItems: 'center',
     justifyContent: 'center',
   },
   saveBtnText: {
     fontSize: 13.5,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: isDark ? '#0F1115' : '#FFFFFF',
   },
   optionalPhotoHeader: {
     flexDirection: 'row',
@@ -1102,26 +1116,26 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   optionalTag: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: isDark ? '#20232B' : '#F3F4F6',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#2E3544' : '#E5E7EB',
   },
   optionalTagText: {
     fontSize: 10.5,
     fontWeight: '600',
-    color: '#6B7280',
+    color: isDark ? '#94A3B8' : '#6B7280',
   },
   photoPickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: isDark ? '#12141A' : '#F9FAFB',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#20232B' : '#E5E7EB',
     padding: 12,
   },
   photoBox: {
@@ -1129,7 +1143,7 @@ const styles = StyleSheet.create({
     height: 54,
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#E5E7EB',
+    backgroundColor: isDark ? '#20232B' : '#E5E7EB',
   },
   photoPreview: {
     width: '100%',
@@ -1143,9 +1157,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#20232B' : '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: isDark ? '#2E3544' : '#D1D5DB',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
@@ -1154,7 +1168,7 @@ const styles = StyleSheet.create({
   changePhotoBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#111827',
+    color: isDark ? '#FFFFFF' : '#111827',
   },
   removePhotoBtn: {
     flexDirection: 'row',
@@ -1163,18 +1177,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FCA5A5',
     alignSelf: 'flex-start',
   },
   removePhotoBtnText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#DC2626',
+    color: '#EF4444',
   },
   photoHintText: {
     fontSize: 11,
-    color: '#9CA3AF',
+    color: isDark ? '#64748B' : '#9CA3AF',
   },
-});
+  });
+}

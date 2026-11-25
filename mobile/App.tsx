@@ -20,8 +20,9 @@ import {
   Switch,
 } from 'react-native';
 import { io, Socket } from 'socket.io-client';
-import { Product, UpiAccount, Order, PaymentLog, ParkedCart } from './src/types';
+import { Product, UpiAccount, Order, PaymentLog, ParkedCart, BusinessSuggestionContext } from './src/types';
 import { SupabaseData } from './src/services/supabaseData';
+import { Api } from './src/services/api';
 
 LogBox.ignoreAllLogs(true);
 import { Colors } from './src/theme/colors';
@@ -321,7 +322,7 @@ export default function App() {
   const [offlineSyncEnabled, setOfflineSyncEnabled] = useState<boolean>(true);
   const [numpadPosEnabled, setNumpadPosEnabled] = useState<boolean>(true);
   const [barcodeScannerEnabled, setBarcodeScannerEnabled] = useState<boolean>(true);
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
   const [catalogLayout, setCatalogLayout] = useState<'grid' | 'list'>('grid');
 
   useEffect(() => {
@@ -2255,9 +2256,9 @@ export default function App() {
         <ToastNotification toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Milo Neo-Fintech Top Bar */}
-      <View style={[styles.topHeader, isDarkMode && { backgroundColor: '#12141A', borderBottomColor: '#20232B' }]}>
+      <View style={[styles.topHeader, isDarkMode && { backgroundColor: '#0B0D13', borderBottomColor: 'transparent' }]}>
         <View style={styles.headerLeftGroup}>
-          <View style={[styles.headerBrandBadge, isDarkMode && { backgroundColor: '#1E212B', borderColor: '#2E3544' }]}>
+          <View style={[styles.headerBrandBadge, isDarkMode && { backgroundColor: '#16181F', borderColor: '#20232B' }]}>
             <Image
               source={require('./assets/images/udan_logo.png')}
               style={styles.headerLogoImg}
@@ -2267,18 +2268,18 @@ export default function App() {
 
         <View style={styles.headerRightActions}>
           <TouchableOpacity
-            style={[styles.bellBtn, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' }]}
+            style={[styles.bellBtn, isDarkMode && { backgroundColor: '#16181F', borderColor: '#20232B' }]}
             onPress={() => setNotificationModalVisible(true)}
             activeOpacity={0.8}
           >
             <BellIcon size={17} color={isDarkMode ? '#FFFFFF' : Colors.textPrimary} strokeWidth={2} />
-            {actionableNotificationCount > 0 && <View style={styles.bellDot} />}
+            {actionableNotificationCount > 0 && <View style={[styles.bellDot, isDarkMode && { borderColor: '#16181F' }]} />}
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[
               styles.bellBtn,
-              isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' },
+              isDarkMode && { backgroundColor: '#16181F', borderColor: '#20232B' },
               activeTab === 'SETTINGS' && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : { backgroundColor: '#F3F4F6', borderColor: '#111827' }),
             ]}
             onPress={() => {
@@ -2684,6 +2685,10 @@ export default function App() {
               setThermalReceiptModalVisible(true);
             }}
             onOpenZReport={() => setDayEndClosingModalVisible(true)}
+            onFetchBusinessSuggestions={async (context: BusinessSuggestionContext) => {
+              const result = await Api.getBusinessSuggestions(context);
+              return result.suggestions;
+            }}
             isDarkMode={isDarkMode}
           />
         )}
@@ -3031,6 +3036,7 @@ export default function App() {
             <UpiManagementView
               upiAccounts={upiAccounts}
               selectedUpiId={selectedUpiId}
+              isDarkMode={isDarkMode}
               onSelectUpiId={(id) => {
                 setSelectedUpiId(id);
                 const found = upiAccounts.find((a) => a.id === id);
@@ -3752,11 +3758,11 @@ export default function App() {
       {/* ===================== MEANINGFUL STORE NOTIFICATIONS MODAL ===================== */}
       <Modal visible={notificationModalVisible} animationType="slide" transparent>
         <View style={styles.modalBackdrop}>
-          <View style={[styles.notificationCard, { maxHeight: '85%' }]}>
+          <View style={[styles.notificationCard, { maxHeight: '85%' }, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
             <View style={styles.dialogHeader}>
               <View style={styles.dialogHeaderLeft}>
                 <BellIcon size={18} color={Colors.black} />
-                <Text style={styles.dialogTitle}>Store Notifications</Text>
+                <Text style={[styles.dialogTitle, isDarkMode && { color: '#FFFFFF' }]}>Store Notifications</Text>
                 {actionableNotificationCount > 0 && (
                   <View style={{ backgroundColor: '#FEE2E2', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 }}>
                     <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#DC2626' }}>
@@ -3785,23 +3791,56 @@ export default function App() {
                         style={[
                           styles.notifItem,
                           {
-                            borderColor: isSoldOut ? '#FECACA' : '#FED7AA',
-                            backgroundColor: isSoldOut ? '#FEF2F2' : '#FFFBEB',
+                            borderColor: isDarkMode
+                              ? (isSoldOut ? '#5C1D1D' : '#5C3E1D')
+                              : (isSoldOut ? '#FECACA' : '#FED7AA'),
+                            backgroundColor: isDarkMode
+                              ? (isSoldOut ? '#2D1515' : '#2D2215')
+                              : (isSoldOut ? '#FEF2F2' : '#FFFBEB'),
                           },
                         ]}
                       >
                         <View style={styles.notifItemTop}>
-                          <Text style={[styles.notifAmount, { fontSize: 13.5, color: isSoldOut ? '#B91C1C' : '#C2410C' }]}>
+                          <Text
+                            style={[
+                              styles.notifAmount,
+                              {
+                                fontSize: 13.5,
+                                color: isDarkMode
+                                  ? (isSoldOut ? '#FCA5A5' : '#FDBA74')
+                                  : (isSoldOut ? '#B91C1C' : '#C2410C'),
+                              },
+                            ]}
+                          >
                             {p.name}
                           </Text>
-                          <View style={[styles.notifTag, { backgroundColor: isSoldOut ? '#FEE2E2' : '#FFEDD5' }]}>
-                            <Text style={[styles.notifTagText, { color: isSoldOut ? '#B91C1C' : '#9A3412', fontWeight: '800' }]}>
+                          <View
+                            style={[
+                              styles.notifTag,
+                              {
+                                backgroundColor: isDarkMode
+                                  ? (isSoldOut ? '#451A1A' : '#452A1A')
+                                  : (isSoldOut ? '#FEE2E2' : '#FFEDD5'),
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.notifTagText,
+                                {
+                                  color: isDarkMode
+                                    ? (isSoldOut ? '#FCA5A5' : '#FDBA74')
+                                    : (isSoldOut ? '#B91C1C' : '#9A3412'),
+                                  fontWeight: '800',
+                                },
+                              ]}
+                            >
                               {isSoldOut ? 'OUT OF STOCK' : `${p.currentStock} ${p.unit.toLowerCase()} left`}
                             </Text>
                           </View>
                         </View>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-                          <Text style={{ fontSize: 11, color: '#64748B' }}>
+                          <Text style={{ fontSize: 11, color: isDarkMode ? '#94A3B8' : '#64748B' }}>
                             Category: {p.category} • Min: {p.lowStockThreshold}
                           </Text>
                           <TouchableOpacity
@@ -3810,9 +3849,9 @@ export default function App() {
                               setSelectedProductToRestock(p);
                               setRestockModalVisible(true);
                             }}
-                            style={{ backgroundColor: '#111827', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6 }}
+                            style={{ backgroundColor: isDarkMode ? '#FFFFFF' : '#111827', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6 }}
                           >
-                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#FFFFFF' }}>+ Restock</Text>
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: isDarkMode ? '#0F1115' : '#FFFFFF' }}>+ Restock</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -3828,17 +3867,17 @@ export default function App() {
                     ⏸️ Pending & Held Bills ({pendingHoldOrders.length})
                   </Text>
                   {pendingHoldOrders.map((ord) => (
-                    <View key={ord.id} style={styles.notifItem}>
+                    <View key={ord.id} style={[styles.notifItem, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}>
                       <View style={styles.notifItemTop}>
-                        <Text style={styles.notifAmount}>Bill #{ord.orderNumber}</Text>
-                        <View style={[styles.notifTag, { backgroundColor: '#FEF3C7' }]}>
-                          <Text style={[styles.notifTagText, { color: '#B45309' }]}>
+                        <Text style={[styles.notifAmount, isDarkMode && { color: '#FFFFFF' }]}>Bill #{ord.orderNumber}</Text>
+                        <View style={[styles.notifTag, { backgroundColor: isDarkMode ? '#3B2912' : '#FEF3C7' }]}>
+                          <Text style={[styles.notifTagText, { color: isDarkMode ? '#FBBF24' : '#B45309' }]}>
                             {ord.paymentStatus}
                           </Text>
                         </View>
                       </View>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.black }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: isDarkMode ? '#FFFFFF' : Colors.black }}>
                           ₹{ord.totalAmount.toFixed(2)} • {ord.items.length} items
                         </Text>
                         <TouchableOpacity
@@ -3846,12 +3885,12 @@ export default function App() {
                             setNotificationModalVisible(false);
                             handleOpenQrAgain(ord);
                           }}
-                          style={{ backgroundColor: '#111827', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6 }}
+                          style={{ backgroundColor: isDarkMode ? '#FFFFFF' : '#111827', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6 }}
                         >
-                          <Text style={{ fontSize: 10, fontWeight: '700', color: '#FFFFFF' }}>Open QR</Text>
+                          <Text style={{ fontSize: 10, fontWeight: '700', color: isDarkMode ? '#0F1115' : '#FFFFFF' }}>Open QR</Text>
                         </TouchableOpacity>
                       </View>
-                      <Text style={styles.notifTime}>
+                      <Text style={[styles.notifTime, isDarkMode && { color: '#94A3B8' }]}>
                         Held at {new Date(ord.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </Text>
                     </View>
@@ -3861,28 +3900,28 @@ export default function App() {
 
               {/* Section 3: Recent Confirmed Payments */}
               <View style={{ marginBottom: 8 }}>
-                <Text style={styles.notifSectionTitle}>
+                <Text style={[styles.notifSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>
                   💰 Recent Confirmed Payments ({paymentLogs.length})
                 </Text>
                 {paymentLogs.length === 0 ? (
                   <View style={styles.emptyNotifs}>
-                    <Text style={styles.emptyNotifText}>No recent payments received yet.</Text>
+                    <Text style={[styles.emptyNotifText, isDarkMode && { color: '#94A3B8' }]}>No recent payments received yet.</Text>
                   </View>
                 ) : (
                   paymentLogs.slice(0, 8).map((log) => (
-                    <View key={log.id} style={styles.notifItem}>
+                    <View key={log.id} style={[styles.notifItem, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}>
                       <View style={styles.notifItemTop}>
-                        <Text style={[styles.notifAmount, { color: '#15803D' }]}>+₹{log.amount.toFixed(2)}</Text>
-                        <View style={[styles.notifTag, log.isMatched ? styles.notifTagOk : styles.notifTagPending]}>
-                          <Text style={[styles.notifTagText, log.isMatched ? styles.textOk : styles.textLow]}>
+                        <Text style={[styles.notifAmount, { color: '#10B981' }]}>+₹{log.amount.toFixed(2)}</Text>
+                        <View style={[styles.notifTag, log.isMatched ? styles.notifTagOk : styles.notifTagPending, isDarkMode && { backgroundColor: log.isMatched ? '#14291F' : '#3B2912' }]}>
+                          <Text style={[styles.notifTagText, log.isMatched ? styles.textOk : styles.textLow, isDarkMode && { color: log.isMatched ? '#34D399' : '#FBBF24' }]}>
                             {log.isMatched ? 'VERIFIED' : 'RECEIVED'}
                           </Text>
                         </View>
                       </View>
-                      <Text style={styles.notifSender}>
+                      <Text style={[styles.notifSender, isDarkMode && { color: '#CBD5E1' }]}>
                         {log.senderName || log.receiverUpi || 'UPI Payment'} • UTR: {log.utr || 'N/A'}
                       </Text>
-                      <Text style={styles.notifTime}>
+                      <Text style={[styles.notifTime, isDarkMode && { color: '#94A3B8' }]}>
                         {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </Text>
                     </View>
@@ -3892,8 +3931,8 @@ export default function App() {
 
               {/* All Clear state if no low stock and no pending orders */}
               {actionableNotificationCount === 0 && (
-                <View style={{ backgroundColor: '#F0FDF4', borderRadius: 12, padding: 12, alignItems: 'center', marginTop: 4, marginBottom: 8 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#166534' }}>
+                <View style={[{ backgroundColor: isDarkMode ? '#14291F' : '#F0FDF4', borderRadius: 12, padding: 12, alignItems: 'center', marginTop: 4, marginBottom: 8 }]}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: isDarkMode ? '#34D399' : '#166534' }}>
                     ✨ Stock levels healthy & all bills settled!
                   </Text>
                 </View>
@@ -3901,10 +3940,10 @@ export default function App() {
             </ScrollView>
 
             <TouchableOpacity
-              style={styles.notifCloseBtn}
+              style={[styles.notifCloseBtn, isDarkMode && { backgroundColor: '#20232B' }]}
               onPress={() => setNotificationModalVisible(false)}
             >
-              <Text style={styles.notifCloseText}>Dismiss</Text>
+              <Text style={[styles.notifCloseText, isDarkMode && { color: '#FFFFFF' }]}>Dismiss</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -3917,8 +3956,8 @@ export default function App() {
           activeOpacity={1}
           onPress={() => setFabMenuVisible(false)}
         >
-          <View style={styles.fabMenuCard}>
-            <Text style={styles.fabMenuHeading}>Quick Actions</Text>
+          <View style={[styles.fabMenuCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+            <Text style={[styles.fabMenuHeading, isDarkMode && { color: '#94A3B8' }]}>Quick Actions</Text>
 
             <TouchableOpacity
               style={styles.fabMenuItem}
@@ -3927,12 +3966,12 @@ export default function App() {
                 setActiveTab('POS');
               }}
             >
-              <View style={styles.fabMenuIcon}>
+              <View style={[styles.fabMenuIcon, isDarkMode && { backgroundColor: '#20232B' }]}>
                 <ShoppingBagIcon size={18} color={Colors.goldTextDark} />
               </View>
               <View>
-                <Text style={styles.fabMenuTitle}>Start New POS Bill</Text>
-                <Text style={styles.fabMenuSub}>Add items and charge via Dynamic UPI QR</Text>
+                <Text style={[styles.fabMenuTitle, isDarkMode && { color: '#FFFFFF' }]}>Start New POS Bill</Text>
+                <Text style={[styles.fabMenuSub, isDarkMode && { color: '#94A3B8' }]}>Add items and charge via Dynamic UPI QR</Text>
               </View>
             </TouchableOpacity>
 
@@ -3943,12 +3982,12 @@ export default function App() {
                 handleOpenNewProduct();
               }}
             >
-              <View style={styles.fabMenuIcon}>
+              <View style={[styles.fabMenuIcon, isDarkMode && { backgroundColor: '#20232B' }]}>
                 <IsometricCubeIcon size={18} color={Colors.goldTextDark} />
               </View>
               <View>
-                <Text style={styles.fabMenuTitle}>Add New Product</Text>
-                <Text style={styles.fabMenuSub}>Register new SKU into inventory catalog</Text>
+                <Text style={[styles.fabMenuTitle, isDarkMode && { color: '#FFFFFF' }]}>Add New Product</Text>
+                <Text style={[styles.fabMenuSub, isDarkMode && { color: '#94A3B8' }]}>Register new SKU into inventory catalog</Text>
               </View>
             </TouchableOpacity>
 
@@ -3962,12 +4001,12 @@ export default function App() {
                 }
               }}
             >
-              <View style={styles.fabMenuIcon}>
+              <View style={[styles.fabMenuIcon, isDarkMode && { backgroundColor: '#20232B' }]}>
                 <RefreshIcon size={18} color={Colors.goldTextDark} />
               </View>
               <View>
-                <Text style={styles.fabMenuTitle}>Restock Inventory</Text>
-                <Text style={styles.fabMenuSub}>Replenish opening stock levels</Text>
+                <Text style={[styles.fabMenuTitle, isDarkMode && { color: '#FFFFFF' }]}>Restock Inventory</Text>
+                <Text style={[styles.fabMenuSub, isDarkMode && { color: '#94A3B8' }]}>Replenish opening stock levels</Text>
               </View>
             </TouchableOpacity>
 
@@ -3978,12 +4017,12 @@ export default function App() {
                 setActiveTab('SETTINGS');
               }}
             >
-              <View style={styles.fabMenuIcon}>
+              <View style={[styles.fabMenuIcon, isDarkMode && { backgroundColor: '#20232B' }]}>
                 <ZapIcon size={18} color={Colors.goldTextDark} />
               </View>
               <View>
-                <Text style={styles.fabMenuTitle}>Test Sync & UPI Routing</Text>
-                <Text style={styles.fabMenuSub}>Simulate incoming bank notifications</Text>
+                <Text style={[styles.fabMenuTitle, isDarkMode && { color: '#FFFFFF' }]}>Test Sync & UPI Routing</Text>
+                <Text style={[styles.fabMenuSub, isDarkMode && { color: '#94A3B8' }]}>Simulate incoming bank notifications</Text>
               </View>
             </TouchableOpacity>
           </View>
@@ -3993,6 +4032,7 @@ export default function App() {
       {/* ===================== CART REVIEW SHEET MODAL ===================== */}
       <CartSheetModal
         visible={cartSheetVisible}
+        isDarkMode={isDarkMode}
         cart={cart}
         cartName={parkedCarts.find((c) => c.id === activeCartId)?.name}
         discount={discount}
@@ -4028,6 +4068,7 @@ export default function App() {
       {/* ===================== PARKED CARTS & MULTI-CUSTOMER TABS MODAL ===================== */}
       <ParkedCartsModal
         visible={parkedCartsModalVisible}
+        isDarkMode={isDarkMode}
         carts={parkedCarts}
         activeCartId={activeCartId}
         onSelectCart={handleSwitchCart}
@@ -4058,6 +4099,7 @@ export default function App() {
       {/* ===================== CHECKOUT & TENDER MODAL ===================== */}
       <CheckoutModal
         visible={checkoutModalVisible}
+        isDarkMode={isDarkMode}
         grandTotal={grandTotal}
         cart={cart}
         subtotal={subtotal}
@@ -4088,6 +4130,7 @@ export default function App() {
       {/* ===================== DYNAMIC UPI QR SHEET (FINTECH RECEIPT STYLE) ===================== */}
       <DynamicQrSheet
         visible={qrSheetVisible}
+        isDarkMode={isDarkMode}
         order={currentOrder}
         qrData={qrCodeData}
         selectedUpi={selectedUpiAccount}
@@ -4164,13 +4207,13 @@ export default function App() {
       {/* ===================== RESTOCK MODAL ===================== */}
       <Modal visible={restockModalVisible} animationType="fade" transparent>
         <View style={styles.modalBackdrop}>
-          <View style={styles.dialogCard}>
-            <Text style={styles.dialogTitle}>Restock Inventory</Text>
-            <Text style={styles.dialogSub}>{selectedProductToRestock?.name}</Text>
+          <View style={[styles.dialogCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+            <Text style={[styles.dialogTitle, isDarkMode && { color: '#FFFFFF' }]}>Restock Inventory</Text>
+            <Text style={[styles.dialogSub, isDarkMode && { color: '#94A3B8' }]}>{selectedProductToRestock?.name}</Text>
 
-            <Text style={styles.fieldLabel}>Quantity to Add:</Text>
+            <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Quantity to Add:</Text>
             <TextInput
-              style={styles.fieldInput}
+              style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
               value={restockQty}
               onChangeText={setRestockQty}
               keyboardType="numeric"
@@ -4178,16 +4221,16 @@ export default function App() {
 
             <View style={styles.dialogButtons}>
               <TouchableOpacity
-                style={styles.dialogCancelBtn}
+                style={[styles.dialogCancelBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}
                 onPress={() => setRestockModalVisible(false)}
               >
-                <Text style={styles.dialogCancelText}>Cancel</Text>
+                <Text style={[styles.dialogCancelText, isDarkMode && { color: '#94A3B8' }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.dialogSubmitBtn}
+                style={[styles.dialogSubmitBtn, isDarkMode && { backgroundColor: '#FFFFFF' }]}
                 onPress={handleRestockSubmit}
               >
-                <Text style={styles.dialogSubmitText}>Confirm Restock</Text>
+                <Text style={[styles.dialogSubmitText, isDarkMode && { color: '#0F1115' }]}>Confirm Restock</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -4200,9 +4243,9 @@ export default function App() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalBackdrop}
         >
-          <View style={styles.formCard}>
+          <View style={[styles.formCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
             <View style={styles.formHeader}>
-              <Text style={styles.formTitle}>Add Product to Catalog</Text>
+              <Text style={[styles.formTitle, isDarkMode && { color: '#FFFFFF' }]}>Add Product to Catalog</Text>
               <TouchableOpacity onPress={() => {
                 setNewProductModalVisible(false);
                 setNewProdImage(null);
@@ -4277,9 +4320,9 @@ export default function App() {
                 )}
               </View>
 
-              <Text style={styles.fieldLabel}>Product Name *</Text>
+              <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Product Name *</Text>
               <TextInput
-                style={styles.fieldInput}
+                style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                 placeholder="e.g. Basmati Rice 25 kg"
                 placeholderTextColor={Colors.muted}
                 value={newProdName}
@@ -4288,7 +4331,7 @@ export default function App() {
 
               {/* Category Selection with Floating Dropdown (Zero Layout Shift) */}
               <View style={{ position: 'relative', zIndex: 100, marginBottom: 12 }}>
-                <Text style={styles.fieldLabel}>Category *</Text>
+                <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Category *</Text>
                 <TouchableOpacity
                   style={[
                     styles.formDropdownBtn,
@@ -4384,7 +4427,7 @@ export default function App() {
 
               {/* Or Add Category Input - Stays Fixed Without Shifting */}
               <View style={{ marginBottom: 12 }}>
-                <Text style={styles.fieldLabel}>Or Add Category</Text>
+                <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Or Add Category</Text>
                 <TextInput
                   style={[
                     styles.fieldInput,
@@ -4404,18 +4447,18 @@ export default function App() {
                 />
               </View>
 
-              <Text style={styles.fieldLabel}>Unit of Measurement</Text>
+              <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Unit of Measurement</Text>
               <View style={styles.chipGrid}>
                 {['PACK', 'PCS', 'KG', 'LTR', 'BOX', 'MTR'].map((u) => {
                   const isSel = newProdUnit === u;
                   return (
                     <TouchableOpacity
                       key={u}
-                      style={[styles.chipItem, isSel && styles.chipItemActive]}
+                      style={[styles.chipItem, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }, isSel && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : styles.chipItemActive)]}
                       onPress={() => setNewProdUnit(u)}
                       activeOpacity={0.7}
                     >
-                      <Text style={[styles.chipText, isSel && styles.chipTextActive]}>{u}</Text>
+                      <Text style={[styles.chipText, isDarkMode && { color: '#94A3B8' }, isSel && (isDarkMode ? { color: '#0F1115' } : styles.chipTextActive)]}>{u}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -4423,9 +4466,9 @@ export default function App() {
 
               <View style={styles.rowTwo}>
                 <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={styles.fieldLabel}>Selling Price (₹) *</Text>
+                  <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Selling Price (₹) *</Text>
                   <TextInput
-                    style={styles.fieldInput}
+                    style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                     placeholder="250"
                     placeholderTextColor={Colors.muted}
                     value={newProdPrice}
@@ -4434,9 +4477,9 @@ export default function App() {
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>Cost Price (₹) *</Text>
+                  <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Cost Price (₹) *</Text>
                   <TextInput
-                    style={styles.fieldInput}
+                    style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                     placeholder="210"
                     placeholderTextColor={Colors.muted}
                     value={newProdCost}
@@ -4450,9 +4493,9 @@ export default function App() {
                 <View style={{ position: 'relative', zIndex: 90, marginBottom: 12 }}>
                   <View style={[styles.rowTwo, { marginBottom: 0 }]}>
                     <View style={{ flex: 1, marginRight: 8 }}>
-                      <Text style={styles.fieldLabel}>Opening Stock</Text>
+                      <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Opening Stock</Text>
                       <TextInput
-                        style={[styles.fieldInput, { marginBottom: 0 }]}
+                        style={[styles.fieldInput, { marginBottom: 0 }, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                         placeholder="20"
                         placeholderTextColor={Colors.muted}
                         value={newProdStock}
@@ -4461,7 +4504,7 @@ export default function App() {
                       />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.fieldLabel}>GST Category / Slab *</Text>
+                      <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>GST Category / Slab *</Text>
                       <TouchableOpacity
                         style={[
                           styles.formDropdownBtn,
@@ -4577,9 +4620,9 @@ export default function App() {
                 </View>
               ) : (
                 <View style={{ marginBottom: 2 }}>
-                  <Text style={styles.fieldLabel}>Opening Stock</Text>
+                  <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Opening Stock</Text>
                   <TextInput
-                    style={styles.fieldInput}
+                    style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                     placeholder="20"
                     placeholderTextColor={Colors.muted}
                     value={newProdStock}
@@ -4591,10 +4634,10 @@ export default function App() {
 
               <View style={styles.rowTwo}>
                 <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={styles.fieldLabel}>Barcode (Optional)</Text>
+                  <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Barcode (Optional)</Text>
                   <View style={styles.barcodeInputWrapper}>
                     <TextInput
-                      style={[styles.fieldInput, { paddingRight: 40, marginBottom: 0 }]}
+                      style={[styles.fieldInput, { paddingRight: 40, marginBottom: 0 }, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                       placeholder="e.g. 890123..."
                       placeholderTextColor={Colors.muted}
                       value={newProdBarcode}
@@ -4614,9 +4657,9 @@ export default function App() {
                   </View>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>SKU / Aisle</Text>
+                  <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>SKU / Aisle</Text>
                   <TextInput
-                    style={styles.fieldInput}
+                    style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                     placeholder="e.g. SKU-101"
                     placeholderTextColor={Colors.muted}
                     value={newProdSku}
@@ -4626,10 +4669,10 @@ export default function App() {
               </View>
 
               <TouchableOpacity
-                style={styles.formSubmitBtn}
+                style={[styles.formSubmitBtn, isDarkMode && { backgroundColor: '#FFFFFF' }]}
                 onPress={handleCreateProductSubmit}
               >
-                <Text style={styles.formSubmitBtnText}>Save Product to Inventory</Text>
+                <Text style={[styles.formSubmitBtnText, isDarkMode && { color: '#0F1115' }]}>Save Product to Inventory</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -4658,17 +4701,17 @@ export default function App() {
       {/* ===================== ADD UPI MODAL ===================== */}
       <Modal visible={addUpiModalVisible} animationType="slide" transparent>
         <View style={styles.modalBackdrop}>
-          <View style={styles.dialogCard}>
+          <View style={[styles.dialogCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
             <View style={styles.formHeader}>
-              <Text style={styles.dialogTitle}>Add UPI Payment VPA</Text>
+              <Text style={[styles.dialogTitle, isDarkMode && { color: '#FFFFFF' }]}>Add UPI Payment VPA</Text>
               <TouchableOpacity onPress={() => setAddUpiModalVisible(false)}>
                 <CloseIcon size={20} color={Colors.muted} />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.fieldLabel}>UPI Address (VPA) *</Text>
+            <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>UPI Address (VPA) *</Text>
             <TextInput
-              style={styles.fieldInput}
+              style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
               placeholder="e.g. storename@okhdfcbank"
               placeholderTextColor={Colors.muted}
               value={newUpiId}
@@ -4676,9 +4719,9 @@ export default function App() {
               autoCapitalize="none"
             />
 
-            <Text style={styles.fieldLabel}>Settlement Bank Name</Text>
+            <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Settlement Bank Name</Text>
             <TextInput
-              style={styles.fieldInput}
+              style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
               placeholder="HDFC Bank"
               placeholderTextColor={Colors.muted}
               value={newUpiBank}
@@ -4687,16 +4730,16 @@ export default function App() {
 
             <View style={styles.dialogButtons}>
               <TouchableOpacity
-                style={styles.dialogCancelBtn}
+                style={[styles.dialogCancelBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}
                 onPress={() => setAddUpiModalVisible(false)}
               >
-                <Text style={styles.dialogCancelText}>Cancel</Text>
+                <Text style={[styles.dialogCancelText, isDarkMode && { color: '#94A3B8' }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.dialogSubmitBtn}
+                style={[styles.dialogSubmitBtn, isDarkMode && { backgroundColor: '#FFFFFF' }]}
                 onPress={handleAddUpiSubmit}
               >
-                <Text style={styles.dialogSubmitText}>Save UPI Account</Text>
+                <Text style={[styles.dialogSubmitText, isDarkMode && { color: '#0F1115' }]}>Save UPI Account</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -4709,10 +4752,10 @@ export default function App() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalBackdrop}
         >
-          <View style={styles.formCard}>
+          <View style={[styles.formCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
             <View style={styles.formHeader}>
               <View style={{ flex: 1, paddingRight: 8 }}>
-                <Text style={styles.formTitle}>Edit Product & Stock</Text>
+                <Text style={[styles.formTitle, isDarkMode && { color: '#FFFFFF' }]}>Edit Product & Stock</Text>
                 <Text style={styles.dialogSub} numberOfLines={1}>{selectedProductToEdit?.name}</Text>
               </View>
               <TouchableOpacity onPress={() => { setEditStockModalVisible(false); setEditStockImage(null); }}>
@@ -4781,9 +4824,9 @@ export default function App() {
                 )}
               </View>
 
-              <Text style={styles.fieldLabel}>Product Name *</Text>
+              <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Product Name *</Text>
               <TextInput
-                style={styles.fieldInput}
+                style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                 value={editStockName}
                 onChangeText={setEditStockName}
                 placeholder="Product Name"
@@ -4792,7 +4835,7 @@ export default function App() {
 
               {/* Category Selection with Floating Dropdown (Zero Layout Shift) */}
               <View style={{ position: 'relative', zIndex: 100, marginBottom: 12 }}>
-                <Text style={styles.fieldLabel}>Category *</Text>
+                <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Category *</Text>
                 <TouchableOpacity
                   style={[
                     styles.formDropdownBtn,
@@ -4888,7 +4931,7 @@ export default function App() {
 
               {/* Or Add Category Input - Stays Fixed Without Shifting */}
               <View style={{ marginBottom: 12 }}>
-                <Text style={styles.fieldLabel}>Or Add Category</Text>
+                <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Or Add Category</Text>
                 <TextInput
                   style={[
                     styles.fieldInput,
@@ -4908,18 +4951,18 @@ export default function App() {
                 />
               </View>
 
-              <Text style={styles.fieldLabel}>Unit of Measurement</Text>
+              <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Unit of Measurement</Text>
               <View style={styles.chipGrid}>
                 {['PACK', 'PCS', 'KG', 'LTR', 'BOX', 'MTR'].map((u) => {
                   const isSel = editStockUnit === u;
                   return (
                     <TouchableOpacity
                       key={u}
-                      style={[styles.chipItem, isSel && styles.chipItemActive]}
+                      style={[styles.chipItem, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }, isSel && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : styles.chipItemActive)]}
                       onPress={() => setEditStockUnit(u)}
                       activeOpacity={0.7}
                     >
-                      <Text style={[styles.chipText, isSel && styles.chipTextActive]}>{u}</Text>
+                      <Text style={[styles.chipText, isDarkMode && { color: '#94A3B8' }, isSel && (isDarkMode ? { color: '#0F1115' } : styles.chipTextActive)]}>{u}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -4927,9 +4970,9 @@ export default function App() {
 
               <View style={styles.rowTwo}>
                 <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={styles.fieldLabel}>Selling Price (₹) *</Text>
+                  <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Selling Price (₹) *</Text>
                   <TextInput
-                    style={styles.fieldInput}
+                    style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                     value={editStockSellingPrice}
                     onChangeText={setEditStockSellingPrice}
                     keyboardType="numeric"
@@ -4938,9 +4981,9 @@ export default function App() {
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>Cost Price (₹) *</Text>
+                  <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Cost Price (₹) *</Text>
                   <TextInput
-                    style={styles.fieldInput}
+                    style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                     value={editStockCostPrice}
                     onChangeText={setEditStockCostPrice}
                     keyboardType="numeric"
@@ -4952,18 +4995,18 @@ export default function App() {
 
               <View style={styles.rowTwo}>
                 <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={styles.fieldLabel}>Current Stock *</Text>
+                  <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Current Stock *</Text>
                   <TextInput
-                    style={styles.fieldInput}
+                    style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                     value={editStockQty}
                     onChangeText={setEditStockQty}
                     keyboardType="numeric"
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>Low Threshold</Text>
+                  <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Low Threshold</Text>
                   <TextInput
-                    style={styles.fieldInput}
+                    style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                     value={editStockLowThreshold}
                     onChangeText={setEditStockLowThreshold}
                     keyboardType="numeric"
@@ -4973,9 +5016,9 @@ export default function App() {
 
               <View style={styles.rowTwo}>
                 <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={styles.fieldLabel}>Max Stock Capacity</Text>
+                  <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Max Stock Capacity</Text>
                   <TextInput
-                    style={styles.fieldInput}
+                    style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                     value={editStockMaxCapacity}
                     onChangeText={setEditStockMaxCapacity}
                     placeholder="e.g. 124"
@@ -4984,9 +5027,9 @@ export default function App() {
                   />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>SKU / Aisle</Text>
+                  <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>SKU / Aisle</Text>
                   <TextInput
-                    style={styles.fieldInput}
+                    style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                     value={editStockSku}
                     onChangeText={setEditStockSku}
                     placeholder="e.g. SKU-101 / Aisle 2"
@@ -4999,10 +5042,10 @@ export default function App() {
               <View style={{ position: 'relative', zIndex: 90, marginBottom: 12 }}>
                 <View style={[styles.rowTwo, { marginBottom: 0 }]}>
                   <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={styles.fieldLabel}>Barcode (Optional)</Text>
+                    <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Barcode (Optional)</Text>
                     <View style={styles.barcodeInputWrapper}>
                       <TextInput
-                        style={[styles.fieldInput, { paddingRight: 40, marginBottom: 0 }]}
+                        style={[styles.fieldInput, { paddingRight: 40, marginBottom: 0 }, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                         value={editStockBarcode}
                         onChangeText={setEditStockBarcode}
                         placeholder="e.g. 890123..."
@@ -5023,7 +5066,7 @@ export default function App() {
                   </View>
                   {isGstStore ? (
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.fieldLabel}>GST Category / Slab *</Text>
+                      <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>GST Category / Slab *</Text>
                       <TouchableOpacity
                         style={[
                           styles.formDropdownBtn,
@@ -5140,14 +5183,17 @@ export default function App() {
               )}
 
               <TouchableOpacity
-                style={styles.formSubmitBtn}
+                style={[styles.formSubmitBtn, isDarkMode && { backgroundColor: '#FFFFFF' }]}
                 onPress={handleSaveEditStockSubmit}
               >
-                <Text style={styles.formSubmitBtnText}>Save Product Changes</Text>
+                <Text style={[styles.formSubmitBtnText, isDarkMode && { color: '#0F1115' }]}>Save Product Changes</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.dialogDeleteProdBtn}
+                style={[
+                  styles.dialogDeleteProdBtn,
+                  isDarkMode && { backgroundColor: '#2D1515', borderColor: '#4A1D24' },
+                ]}
                 onPress={() => {
                   if (selectedProductToEdit) {
                     setEditStockModalVisible(false);
@@ -5156,8 +5202,8 @@ export default function App() {
                 }}
                 activeOpacity={0.8}
               >
-                <TrashIcon size={14} color={Colors.red} />
-                <Text style={styles.dialogDeleteProdBtnText}>Remove Product from Catalog</Text>
+                <TrashIcon size={14} color={isDarkMode ? '#FCA5A5' : Colors.red} />
+                <Text style={[styles.dialogDeleteProdBtnText, isDarkMode && { color: '#FCA5A5' }]}>Remove Product from Catalog</Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
@@ -5191,42 +5237,42 @@ export default function App() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalBackdrop}
         >
-          <View style={styles.dialogCard}>
+          <View style={[styles.dialogCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
             <View style={styles.formHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.dialogTitle}>Edit UPI Account</Text>
-                <Text style={styles.dialogSub}>Update endpoint routing & daily threshold</Text>
+                <Text style={[styles.dialogTitle, isDarkMode && { color: '#FFFFFF' }]}>Edit UPI Account</Text>
+                <Text style={[styles.dialogSub, isDarkMode && { color: '#94A3B8' }]}>Update endpoint routing & daily threshold</Text>
               </View>
               <TouchableOpacity onPress={() => setEditUpiModalVisible(false)}>
                 <CloseIcon size={20} color={Colors.muted} />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.fieldLabel}>UPI Address (VPA) *</Text>
+            <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>UPI Address (VPA) *</Text>
             <TextInput
-              style={styles.fieldInput}
+              style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
               value={editUpiId}
               onChangeText={setEditUpiId}
               autoCapitalize="none"
             />
 
-            <Text style={styles.fieldLabel}>Settlement Bank</Text>
+            <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Settlement Bank</Text>
             <TextInput
-              style={styles.fieldInput}
+              style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
               value={editUpiBank}
               onChangeText={setEditUpiBank}
             />
 
-            <Text style={styles.fieldLabel}>Payee Display Name</Text>
+            <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Payee Display Name</Text>
             <TextInput
-              style={styles.fieldInput}
+              style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
               value={editUpiPayee}
               onChangeText={setEditUpiPayee}
             />
 
-            <Text style={styles.fieldLabel}>Daily Cap Threshold (₹)</Text>
+            <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Daily Cap Threshold (₹)</Text>
             <TextInput
-              style={styles.fieldInput}
+              style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
               value={editUpiDailyCap}
               onChangeText={setEditUpiDailyCap}
               keyboardType="numeric"
@@ -5245,16 +5291,16 @@ export default function App() {
 
             <View style={styles.dialogButtons}>
               <TouchableOpacity
-                style={styles.dialogCancelBtn}
+                style={[styles.dialogCancelBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}
                 onPress={() => setEditUpiModalVisible(false)}
               >
-                <Text style={styles.dialogCancelText}>Cancel</Text>
+                <Text style={[styles.dialogCancelText, isDarkMode && { color: '#94A3B8' }]}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.dialogSubmitBtn}
+                style={[styles.dialogSubmitBtn, isDarkMode && { backgroundColor: '#FFFFFF' }]}
                 onPress={handleUpdateUpiSubmit}
               >
-                <Text style={styles.dialogSubmitText}>Save UPI Changes</Text>
+                <Text style={[styles.dialogSubmitText, isDarkMode && { color: '#0F1115' }]}>Save UPI Changes</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -5264,21 +5310,21 @@ export default function App() {
       {/* ===================== DELETE UPI CONFIRMATION MODAL ===================== */}
       <Modal visible={deleteUpiModalVisible} animationType="fade" transparent>
         <View style={styles.modalBackdrop}>
-          <View style={styles.dialogCard}>
-            <Text style={styles.dialogTitle}>Remove UPI Account?</Text>
-            <Text style={styles.dialogSub}>
+          <View style={[styles.dialogCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+            <Text style={[styles.dialogTitle, isDarkMode && { color: '#FFFFFF' }]}>Remove UPI Account?</Text>
+            <Text style={[styles.dialogSub, isDarkMode && { color: '#94A3B8' }]}>
               Are you sure you want to remove {upiToDelete?.vpa}? It will no longer receive or route customer payments.
             </Text>
 
             <View style={styles.dialogButtons}>
               <TouchableOpacity
-                style={styles.dialogCancelBtn}
+                style={[styles.dialogCancelBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}
                 onPress={() => {
                   setDeleteUpiModalVisible(false);
                   setUpiToDelete(null);
                 }}
               >
-                <Text style={styles.dialogCancelText}>Keep Account</Text>
+                <Text style={[styles.dialogCancelText, isDarkMode && { color: '#94A3B8' }]}>Keep Account</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.dialogSubmitBtn, { backgroundColor: Colors.red }]}
@@ -5294,21 +5340,21 @@ export default function App() {
       {/* ===================== DELETE PRODUCT CONFIRMATION MODAL ===================== */}
       <Modal visible={deleteProductModalVisible} animationType="fade" transparent>
         <View style={styles.modalBackdrop}>
-          <View style={styles.dialogCard}>
-            <Text style={styles.dialogTitle}>Remove Product?</Text>
-            <Text style={styles.dialogSub}>
+          <View style={[styles.dialogCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+            <Text style={[styles.dialogTitle, isDarkMode && { color: '#FFFFFF' }]}>Remove Product?</Text>
+            <Text style={[styles.dialogSub, isDarkMode && { color: '#94A3B8' }]}>
               Are you sure you want to remove &quot;{productToDelete?.name}&quot;? It will be removed from inventory and the POS catalog.
             </Text>
 
             <View style={styles.dialogButtons}>
               <TouchableOpacity
-                style={styles.dialogCancelBtn}
+                style={[styles.dialogCancelBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}
                 onPress={() => {
                   setDeleteProductModalVisible(false);
                   setProductToDelete(null);
                 }}
               >
-                <Text style={styles.dialogCancelText}>Keep Product</Text>
+                <Text style={[styles.dialogCancelText, isDarkMode && { color: '#94A3B8' }]}>Keep Product</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.dialogSubmitBtn, { backgroundColor: Colors.red }]}
@@ -5323,6 +5369,7 @@ export default function App() {
       {/* Edit Organization Details Modal */}
       <EditOrganizationModal
         visible={editOrgModalVisible}
+        isDarkMode={isDarkMode}
         organization={organization}
         onClose={() => setEditOrgModalVisible(false)}
         onSave={handleSaveOrganization}
@@ -5331,6 +5378,7 @@ export default function App() {
       {/* Edit Staff Member Modal */}
       <EditUserModal
         visible={editUserModalVisible}
+        isDarkMode={isDarkMode}
         member={selectedMemberToEdit}
         isOwner={isEditingOwner}
         onClose={() => setEditUserModalVisible(false)}
@@ -5354,11 +5402,11 @@ export default function App() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalBackdrop}
         >
-          <View style={styles.formCard}>
+          <View style={[styles.formCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
             <View style={styles.formHeader}>
               <View style={{ flex: 1, paddingRight: 8 }}>
-                <Text style={styles.formTitle}>Add Team Member</Text>
-                <Text style={styles.dialogSub}>
+                <Text style={[styles.formTitle, isDarkMode && { color: '#FFFFFF' }]}>Add Team Member</Text>
+                <Text style={[styles.dialogSub, isDarkMode && { color: '#94A3B8' }]}>
                   Create staff credentials for store POS operations
                 </Text>
               </View>
@@ -5383,9 +5431,9 @@ export default function App() {
               keyboardShouldPersistTaps="handled"
               bounces={false}
             >
-              <Text style={styles.fieldLabel}>Full Name *</Text>
+              <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Full Name *</Text>
               <TextInput
-                style={styles.fieldInput}
+                style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                 placeholder="e.g. Rahul Sharma"
                 placeholderTextColor={Colors.muted}
                 value={newMemberName}
@@ -5397,9 +5445,9 @@ export default function App() {
                 editable={!isAddingUser}
               />
 
-              <Text style={styles.fieldLabel}>Work Email *</Text>
+              <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Work Email *</Text>
               <TextInput
-                style={styles.fieldInput}
+                style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                 placeholder="e.g. rahul@store.in"
                 placeholderTextColor={Colors.muted}
                 keyboardType="email-address"
@@ -5413,21 +5461,22 @@ export default function App() {
                 editable={!isAddingUser}
               />
 
-              <Text style={styles.fieldLabel}>Access Role *</Text>
+              <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Access Role *</Text>
               <View style={styles.roleSelectorRow}>
                 <TouchableOpacity
                   style={[
                     styles.roleSelectBox,
-                    newMemberRole === 'CASHIER' && styles.roleSelectBoxActive,
+                    isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' },
+                    newMemberRole === 'CASHIER' && (isDarkMode ? { backgroundColor: '#14291F', borderColor: '#10B981' } : styles.roleSelectBoxActive),
                   ]}
                   onPress={() => setNewMemberRole('CASHIER')}
                   activeOpacity={0.85}
                   disabled={isAddingUser}
                 >
-                  <Text style={[styles.roleSelectTitle, newMemberRole === 'CASHIER' && styles.roleSelectTitleActive]}>
+                  <Text style={[styles.roleSelectTitle, isDarkMode && { color: '#FFFFFF' }, newMemberRole === 'CASHIER' && (isDarkMode ? { color: '#34D399' } : styles.roleSelectTitleActive)]}>
                     CASHIER
                   </Text>
-                  <Text style={styles.roleSelectDesc}>
+                  <Text style={[styles.roleSelectDesc, isDarkMode && { color: '#94A3B8' }]}>
                     Billing & POS checkout only. Cannot edit bank UPI or inventory prices.
                   </Text>
                 </TouchableOpacity>
@@ -5435,24 +5484,25 @@ export default function App() {
                 <TouchableOpacity
                   style={[
                     styles.roleSelectBox,
-                    newMemberRole === 'ADMIN' && styles.roleSelectBoxActive,
+                    isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' },
+                    newMemberRole === 'ADMIN' && (isDarkMode ? { backgroundColor: '#14291F', borderColor: '#10B981' } : styles.roleSelectBoxActive),
                   ]}
                   onPress={() => setNewMemberRole('ADMIN')}
                   activeOpacity={0.85}
                   disabled={isAddingUser}
                 >
-                  <Text style={[styles.roleSelectTitle, newMemberRole === 'ADMIN' && styles.roleSelectTitleActive]}>
+                  <Text style={[styles.roleSelectTitle, isDarkMode && { color: '#FFFFFF' }, newMemberRole === 'ADMIN' && (isDarkMode ? { color: '#34D399' } : styles.roleSelectTitleActive)]}>
                     ADMIN
                   </Text>
-                  <Text style={styles.roleSelectDesc}>
+                  <Text style={[styles.roleSelectDesc, isDarkMode && { color: '#94A3B8' }]}>
                     Full access to inventory, pricing, analytics & UPI routing.
                   </Text>
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.fieldLabel}>Initial Password</Text>
+              <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>Initial Password</Text>
               <TextInput
-                style={styles.fieldInput}
+                style={[styles.fieldInput, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39', color: '#FFFFFF' }]}
                 placeholder="e.g. UdanPass2026!"
                 placeholderTextColor={Colors.muted}
                 value={newMemberPassword}
@@ -5470,7 +5520,7 @@ export default function App() {
               )}
 
               <TouchableOpacity
-                style={[styles.formSubmitBtn, isAddingUser && { opacity: 0.7 }]}
+                style={[styles.formSubmitBtn, isAddingUser && { opacity: 0.7 }, isDarkMode && { backgroundColor: '#FFFFFF' }]}
                 onPress={handleAddUserSubmit}
                 activeOpacity={0.85}
                 disabled={isAddingUser}
@@ -5478,7 +5528,7 @@ export default function App() {
                 {isAddingUser ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.dialogSubmitText}>Add Staff Member</Text>
+                  <Text style={[styles.dialogSubmitText, isDarkMode && { color: '#0F1115' }]}>Add Staff Member</Text>
                 )}
               </TouchableOpacity>
             </ScrollView>
@@ -5489,6 +5539,7 @@ export default function App() {
       {/* ===================== ONE-TAP WHATSAPP INVOICE MODAL ===================== */}
       <WhatsAppInvoiceModal
         visible={whatsAppModalVisible}
+        isDarkMode={isDarkMode}
         order={whatsAppOrder}
         organization={organization}
         isGstStore={isGstStore}
@@ -5510,6 +5561,7 @@ export default function App() {
       {/* ===================== CUSTOMER DIRECTORY & FESTIVAL BROADCAST MODAL ===================== */}
       <CustomerDirectoryModal
         visible={customerDirectoryModalVisible}
+        isDarkMode={isDarkMode}
         organization={organization}
         onClose={() => setCustomerDirectoryModalVisible(false)}
       />
@@ -5517,6 +5569,7 @@ export default function App() {
       {/* ===================== BLUETOOTH THERMAL RECEIPT MODAL (58mm / 80mm) ===================== */}
       <ThermalReceiptModal
         visible={thermalReceiptModalVisible}
+        isDarkMode={isDarkMode}
         order={thermalReceiptOrder}
         organization={organization}
         paperWidth={receiptPaperWidth}
@@ -5592,25 +5645,27 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#F8F9FA',
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0,
   },
   topHeader: {
     backgroundColor: '#F8F9FA',
-    paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'android' ? 12 : 8,
-    paddingBottom: 8,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 6,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    borderBottomWidth: 0,
   },
   headerLeftGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   gridBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
@@ -5628,9 +5683,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   bellBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E5E7EB',
@@ -5644,12 +5699,14 @@ const styles = StyleSheet.create({
   },
   bellDot: {
     position: 'absolute',
-    top: 9,
-    right: 9,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    top: 7,
+    right: 7,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
     backgroundColor: '#EF4444',
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
   },
   mainContainer: {
     flex: 1,
@@ -6362,11 +6419,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 16 : 20,
+    paddingBottom: Platform.OS === 'android' ? 24 : 20,
   },
   notificationCard: {
     width: '100%',
     maxWidth: 360,
-    maxHeight: '80%',
+    maxHeight: Platform.OS === 'android' ? '78%' : '80%',
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
     padding: 20,
@@ -6649,7 +6708,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 24,
     padding: 20,
-    maxHeight: '85%',
+    maxHeight: Platform.OS === 'android' ? '80%' : '85%',
     borderWidth: 1,
     borderColor: '#ECEFF2',
     shadowColor: '#000000',
@@ -6888,19 +6947,24 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
   headerBrandBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
-    backgroundColor: '#F3F4F6',
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
   },
   headerLogoImg: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 26,
+    height: 26,
+    borderRadius: 7,
   },
   profileAvatarLogo: {
     width: 44,

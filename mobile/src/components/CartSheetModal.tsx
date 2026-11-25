@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -42,6 +42,7 @@ interface CartItem {
 
 interface CartSheetModalProps {
   visible: boolean;
+  isDarkMode?: boolean;
   cart: CartItem[];
   cartName?: string;
   discount: string;
@@ -75,6 +76,7 @@ interface CartSheetModalProps {
 
 export function CartSheetModal({
   visible,
+  isDarkMode = false,
   cart,
   cartName,
   discount,
@@ -100,6 +102,8 @@ export function CartSheetModal({
   onSetCustomerGst,
 }: CartSheetModalProps) {
   const [internalDiscountType, setInternalDiscountType] = useState<'FIXED' | 'PERCENT'>('PERCENT');
+  const isDark = !!isDarkMode;
+  const styles = useMemo(() => createStyles(isDark), [isDark]);
   const [editingItemQty, setEditingItemQty] = useState<{ [id: string]: string }>({});
   const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
   const scrollViewRef = useRef<ScrollView>(null);
@@ -360,7 +364,7 @@ export function CartSheetModal({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <SafeAreaView style={styles.fullScreenBackdrop}>
-        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#0B0D13' : '#FFFFFF'} />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
@@ -375,7 +379,7 @@ export function CartSheetModal({
             {/* Header */}
           <View style={styles.sheetHeader}>
             <View style={styles.titleRow}>
-              <ReceiptIcon size={20} color={Colors.black} />
+              <ReceiptIcon size={20} color={isDark ? '#FFFFFF' : Colors.black} />
               <Text style={styles.sheetTitle}>{cartName ? `Cart · ${cartName}` : 'Review Bill & Cart'}</Text>
               <View style={styles.countBadge}>
                 <Text style={styles.countBadgeText}>{cart.length}</Text>
@@ -478,7 +482,7 @@ export function CartSheetModal({
                       <Text style={styles.itemName} numberOfLines={1}>
                         {product.name}
                       </Text>
-                      <Text style={styles.itemPriceSub}>
+                      <Text style={styles.itemPriceSub} numberOfLines={1}>
                         ₹{product.sellingPrice} × {formatQuantityWithUnit(quantity, product.unit)}
                         {product.taxRate > 0 ? (
                           <Text style={styles.taxSub}> • +{product.taxRate}% GST</Text>
@@ -510,7 +514,7 @@ export function CartSheetModal({
                           }}
                           hitSlop={{ top: 6, bottom: 6, left: 6, right: 4 }}
                         >
-                          <MinusIcon size={12} color={Colors.black} />
+                          <MinusIcon size={12} color={isDark ? '#FFFFFF' : Colors.black} />
                         </TouchableOpacity>
 
                         {isWeighedOrMeasured(product.unit) ? (
@@ -571,7 +575,7 @@ export function CartSheetModal({
                           }}
                           hitSlop={{ top: 6, bottom: 6, left: 4, right: 6 }}
                         >
-                          <PlusIcon size={12} color={Colors.black} />
+                          <PlusIcon size={12} color={isDark ? '#FFFFFF' : Colors.black} />
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -586,7 +590,7 @@ export function CartSheetModal({
                 <View style={styles.discountRow}>
                   <View style={styles.discountLeft}>
                     <View style={styles.discountIconCircle}>
-                      <PercentIcon size={14} color={Colors.black} />
+                      <PercentIcon size={14} color={isDark ? '#FFFFFF' : Colors.black} />
                     </View>
                     <Text style={styles.discountLabel}>Add Discount</Text>
                   </View>
@@ -687,7 +691,7 @@ export function CartSheetModal({
                   <View>
                     <View style={styles.gstCardHeader}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <StoreIcon size={14} color={Colors.black} strokeWidth={2.2} />
+                        <StoreIcon size={14} color={isDark ? '#FFFFFF' : Colors.black} strokeWidth={2.2} />
                         <Text style={styles.gstCardTitle}>B2B Customer GSTIN</Text>
                       </View>
                       <TouchableOpacity
@@ -972,7 +976,7 @@ export function CartSheetModal({
                   activeOpacity={0.85}
                 >
                   <Text style={styles.proceedBtnText}>TENDER & PAY</Text>
-                  <ArrowRightIcon size={16} color="#FFFFFF" strokeWidth={2.8} />
+                  <ArrowRightIcon size={16} color={isDark ? '#0F1115' : '#FFFFFF'} strokeWidth={2.8} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -984,750 +988,755 @@ export function CartSheetModal({
   );
 }
 
-const styles = StyleSheet.create({
-  fullScreenBackdrop: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  keyboardContainer: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  sheetContent: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  sheetContentKeyboard: {
-    paddingBottom: 6,
-  },
-  handleContainer: {
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  handleBar: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#E5E7EB',
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECEFF2',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sheetTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.black,
-    letterSpacing: -0.3,
-  },
-  countBadge: {
-    backgroundColor: '#F1F3F5',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  countBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.black,
-  },
-  headerRightActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  clearBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: Colors.redBg,
-  },
-  clearBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.redText,
-  },
-  closeBtn: {
-    padding: 4,
-  },
-  keyboardAccessoryBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    backgroundColor: '#F8F9FA',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  keyboardAccessoryTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#6B7280',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  doneBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: Colors.black,
-  },
-  doneBtnText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  itemsScroll: {
-    flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 16,
-  },
-  itemsScrollKeyboard: {
-    flex: 1,
-  },
-  itemsScrollContent: {
-    paddingBottom: 16,
-  },
-  itemsScrollContentKeyboard: {
-    paddingBottom: 28,
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    paddingVertical: 36,
-    gap: 8,
-  },
-  emptyTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.black,
-  },
-  emptySub: {
-    fontSize: 12,
-    color: Colors.muted,
-    textAlign: 'center',
-  },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-  },
-  itemMonogram: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#F1F3F5',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  itemProductImage: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#F1F3F5',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    marginRight: 12,
-  },
-  itemMonogramText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.black,
-  },
-  itemMeta: {
-    flex: 1,
-  },
-  itemName: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: Colors.black,
-    marginBottom: 2,
-  },
-  itemPriceSub: {
-    fontSize: 11,
-    color: Colors.muted,
-  },
-  taxSub: {
-    color: Colors.muted,
-  },
-  itemRight: {
-    alignItems: 'flex-end',
-    gap: 6,
-  },
-  itemTotal: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: Colors.black,
-  },
-  stepperBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F1F3F5',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 12,
-    paddingHorizontal: 2,
-    height: 28,
-  },
-  stepBtn: {
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
-  stepQtyInput: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    marginHorizontal: 1,
-    minWidth: 32,
-    height: 22,
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.black,
-    textAlign: 'center',
-    paddingVertical: 0,
-    paddingHorizontal: 4,
-  },
-  stepQtyBadge: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    marginHorizontal: 1,
-    paddingHorizontal: 7,
-    height: 22,
-    justifyContent: 'center',
-    alignItems: 'center',
-    minWidth: 42,
-  },
-  stepQtyBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.black,
-  },
-  discountCard: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 14,
-    padding: 12,
-    marginTop: 10,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  discountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  discountLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  discountIconCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  discountLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.black,
-  },
-  discountControlsGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  unitToggleGroup: {
-    flexDirection: 'row',
-    backgroundColor: '#E2E8F0',
-    borderRadius: 8,
-    padding: 2,
-  },
-  unitToggleBtn: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-  },
-  unitToggleBtnActive: {
-    backgroundColor: '#0F1115',
-  },
-  unitToggleText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#64748B',
-  },
-  unitToggleTextActive: {
-    color: '#FFFFFF',
-  },
-  discountInputBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    height: 32,
-    minWidth: 70,
-  },
-  discountSymbolPrefix: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#64748B',
-    marginRight: 3,
-  },
-  discountTextInput: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.black,
-    minWidth: 40,
-    textAlign: 'right',
-    padding: 0,
-  },
-  discountSavingsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#ECFDF5',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-  },
-  discountSavingsDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#10B981',
-  },
-  discountSavingsText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#065F46',
-  },
-  footerSummary: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#ECEFF2',
-    backgroundColor: '#FFFFFF',
-  },
-  summaryLine: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 2,
-  },
-  summaryLabel: {
-    fontSize: 12.5,
-    color: Colors.muted,
-    fontWeight: '500',
-  },
-  summaryVal: {
-    fontSize: 12.5,
-    color: Colors.black,
-    fontWeight: '700',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#ECEFF2',
-    marginVertical: 10,
-  },
-  totalLine: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 4,
-    paddingBottom: Platform.OS === 'ios' ? 8 : 4,
-  },
-  totalInfoBlock: {
-    flex: 1,
-    marginRight: 14,
-    justifyContent: 'center',
-  },
-  totalHeading: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: Colors.muted,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-  },
-  totalNumber: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: Colors.black,
-    letterSpacing: -0.6,
-  },
-  proceedBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: Colors.black,
-    paddingHorizontal: 22,
-    paddingVertical: 14,
-    borderRadius: 14,
-    shadowColor: Colors.black,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 3,
-    flexShrink: 0,
-  },
-  proceedBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  parkBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-  },
-  parkBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#92400E',
-  },
-  gstCard: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 14,
-    padding: 12,
-    marginTop: 10,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  addGstPillBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 10,
-    backgroundColor: '#EFF6FF',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-  },
-  addGstPillBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#2563EB',
-  },
-  gstCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  gstCardTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.black,
-    letterSpacing: 0.3,
-  },
-  gstClearBtn: {
-    paddingVertical: 2,
-    paddingHorizontal: 6,
-  },
-  gstClearBtnText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Colors.red,
-  },
-  gstInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  gstTextInput: {
-    flex: 1,
-    height: 38,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0F172A',
-    letterSpacing: 0.8,
-  },
-  gstTextInputError: {
-    borderColor: '#EF4444',
-    backgroundColor: '#FEF2F2',
-  },
-  gstFetchBtn: {
-    backgroundColor: '#2563EB',
-    paddingHorizontal: 12,
-    height: 38,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  gstFetchBtnDisabled: {
-    backgroundColor: '#94A3B8',
-  },
-  gstFetchBtnText: {
-    color: '#FFFFFF',
-    fontSize: 11.5,
-    fontWeight: '700',
-  },
-  gstVerifiedCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 8,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#D1FAE5',
-  },
-  gstVerifiedTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  gstTradeName: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: 2,
-  },
-  gstinCodeText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#059669',
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  gstinSubText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#64748B',
-    marginBottom: 2,
-  },
-  gstAddressText: {
-    fontSize: 10.5,
-    color: '#64748B',
-    lineHeight: 14,
-  },
-  customerMetaBox: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 8,
-    padding: 8,
-    marginTop: 8,
-    marginBottom: 6,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 6,
-  },
-  metaFieldItem: {
-    gap: 3,
-  },
-  metaFieldLabel: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.4,
-  },
-  metaInputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    height: 32,
-    gap: 6,
-  },
-  metaPhoneFlag: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#475569',
-  },
-  metaTextInput: {
-    flex: 1,
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#0F172A',
-    padding: 0,
-  },
-  gstActiveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#ECFDF5',
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-  },
-  gstActiveBadgeText: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#059669',
-  },
-  gstErrorText: {
-    fontSize: 11,
-    color: '#EF4444',
-    marginTop: 6,
-    fontWeight: '600',
-  },
-  summaryB2bBadge: {
-    backgroundColor: '#EFF6FF',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-  },
-  summaryB2bBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#1D4ED8',
-  },
-  suggestionsContainer: {
-    marginTop: 8,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 3,
-    maxHeight: 220,
-  },
-  suggestionsHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: '#F8FAFC',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-  },
-  suggestionsHeaderTitle: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#64748B',
-    letterSpacing: 0.5,
-  },
-  suggestionsList: {
-    maxHeight: 180,
-  },
-  suggestionItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    gap: 8,
-  },
-  suggestionIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 6,
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  suggestionTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-  },
-  suggestionTradeName: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0F172A',
-    flex: 1,
-  },
-  suggestionPhoneBadge: {
-    backgroundColor: '#F0FDF4',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: '#DCFCE7',
-  },
-  suggestionPhoneText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#166534',
-  },
-  suggestionBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 2,
-    gap: 6,
-  },
-  suggestionGstinText: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: '#2563EB',
-    letterSpacing: 0.3,
-  },
-  suggestionContactText: {
-    fontSize: 10,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  multiSlabRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 6,
-    marginBottom: 4,
-  },
-  slabPill: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  slabPillText: {
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: '#475569',
-  },
-});
+function createStyles(isDark: boolean) {
+  return StyleSheet.create({
+    fullScreenBackdrop: {
+      flex: 1,
+      backgroundColor: isDark ? '#0B0D13' : '#FFFFFF',
+      paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 4 : 0,
+    },
+    keyboardContainer: {
+      flex: 1,
+      backgroundColor: isDark ? '#0B0D13' : '#FFFFFF',
+    },
+    sheetContent: {
+      flex: 1,
+      backgroundColor: isDark ? '#0B0D13' : '#FFFFFF',
+    },
+    sheetContentKeyboard: {
+      paddingBottom: 6,
+    },
+    handleContainer: {
+      alignItems: 'center',
+      paddingVertical: 8,
+    },
+    handleBar: {
+      width: 38,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: isDark ? '#2E3544' : '#E5E7EB',
+    },
+    sheetHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+      paddingBottom: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: isDark ? '#20232B' : '#ECEFF2',
+      backgroundColor: isDark ? '#12141A' : '#FFFFFF',
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    sheetTitle: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: isDark ? '#FFFFFF' : Colors.black,
+      letterSpacing: -0.3,
+    },
+    countBadge: {
+      backgroundColor: isDark ? '#20232B' : '#F1F3F5',
+      borderRadius: 12,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+    },
+    countBadgeText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: isDark ? '#CBD5E1' : Colors.black,
+    },
+    headerRightActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    clearBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 8,
+      backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : Colors.redBg,
+    },
+    clearBtnText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: isDark ? '#F87171' : Colors.redText,
+    },
+    closeBtn: {
+      padding: 4,
+    },
+    keyboardAccessoryBar: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+      paddingVertical: 8,
+      backgroundColor: isDark ? '#12141A' : '#F8F9FA',
+      borderBottomWidth: 1,
+      borderBottomColor: isDark ? '#20232B' : '#E5E7EB',
+    },
+    keyboardAccessoryTitle: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: isDark ? '#94A3B8' : '#6B7280',
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    doneBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 4,
+      borderRadius: 6,
+      backgroundColor: isDark ? '#FFFFFF' : Colors.black,
+    },
+    doneBtnText: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: isDark ? '#0F1115' : '#FFFFFF',
+    },
+    itemsScroll: {
+      flex: 1,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 16,
+    },
+    itemsScrollKeyboard: {
+      flex: 1,
+    },
+    itemsScrollContent: {
+      paddingBottom: 16,
+    },
+    itemsScrollContentKeyboard: {
+      paddingBottom: 28,
+    },
+    emptyContainer: {
+      alignItems: 'center',
+      paddingVertical: 36,
+      gap: 8,
+    },
+    emptyTitle: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: isDark ? '#FFFFFF' : Colors.black,
+    },
+    emptySub: {
+      fontSize: 12,
+      color: isDark ? '#94A3B8' : Colors.muted,
+      textAlign: 'center',
+    },
+    itemRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: isDark ? '#20232B' : '#F3F4F6',
+    },
+    itemMonogram: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: isDark ? '#20232B' : '#F1F5F9',
+      borderWidth: 1,
+      borderColor: isDark ? '#2E3544' : '#E5E7EB',
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 12,
+    },
+    itemProductImage: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: isDark ? '#20232B' : '#F1F5F9',
+      borderWidth: 1,
+      borderColor: isDark ? '#2E3544' : '#E5E7EB',
+      marginRight: 12,
+    },
+    itemMonogramText: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: isDark ? '#FFFFFF' : Colors.black,
+    },
+    itemMeta: {
+      flex: 1,
+      marginRight: 10,
+    },
+    itemName: {
+      fontSize: 13.5,
+      fontWeight: '700',
+      color: isDark ? '#FFFFFF' : Colors.black,
+      marginBottom: 2,
+    },
+    itemPriceSub: {
+      fontSize: 11,
+      color: isDark ? '#94A3B8' : Colors.muted,
+    },
+    taxSub: {
+      color: isDark ? '#64748B' : Colors.muted,
+    },
+    itemRight: {
+      alignItems: 'flex-end',
+      gap: 6,
+    },
+    itemTotal: {
+      fontSize: 13.5,
+      fontWeight: '800',
+      color: isDark ? '#FFFFFF' : Colors.black,
+    },
+    stepperBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: isDark ? '#20232B' : '#F1F5F9',
+      borderWidth: 1,
+      borderColor: isDark ? '#2E3544' : '#E5E7EB',
+      borderRadius: 12,
+      paddingHorizontal: 2,
+      height: 28,
+    },
+    stepBtn: {
+      paddingHorizontal: 6,
+      paddingVertical: 4,
+    },
+    stepQtyInput: {
+      backgroundColor: isDark ? '#16181F' : '#FFFFFF',
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: isDark ? '#2E3544' : '#E5E7EB',
+      marginHorizontal: 1,
+      minWidth: 32,
+      height: 22,
+      fontSize: 12,
+      fontWeight: '800',
+      color: isDark ? '#FFFFFF' : Colors.black,
+      textAlign: 'center',
+      paddingVertical: 0,
+      paddingHorizontal: 4,
+    },
+    stepQtyBadge: {
+      backgroundColor: isDark ? '#16181F' : '#FFFFFF',
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: isDark ? '#2E3544' : '#E5E7EB',
+      marginHorizontal: 1,
+      paddingHorizontal: 7,
+      height: 22,
+      justifyContent: 'center',
+      alignItems: 'center',
+      minWidth: 42,
+    },
+    stepQtyBadgeText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: isDark ? '#FFFFFF' : Colors.black,
+    },
+    discountCard: {
+      backgroundColor: isDark ? '#16181F' : '#F8FAFC',
+      borderRadius: 14,
+      padding: 12,
+      marginTop: 10,
+      borderWidth: 1,
+      borderColor: isDark ? '#20232B' : '#E2E8F0',
+    },
+    discountRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    discountLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    discountIconCircle: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      backgroundColor: isDark ? '#20232B' : '#E2E8F0',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    discountLabel: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: isDark ? '#FFFFFF' : Colors.black,
+    },
+    discountControlsGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    unitToggleGroup: {
+      flexDirection: 'row',
+      backgroundColor: isDark ? '#20232B' : '#E2E8F0',
+      borderRadius: 8,
+      padding: 2,
+    },
+    unitToggleBtn: {
+      paddingVertical: 4,
+      paddingHorizontal: 8,
+      borderRadius: 6,
+    },
+    unitToggleBtnActive: {
+      backgroundColor: isDark ? '#FFFFFF' : '#0F1115',
+    },
+    unitToggleText: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: isDark ? '#94A3B8' : '#64748B',
+    },
+    unitToggleTextActive: {
+      color: isDark ? '#0F1115' : '#FFFFFF',
+    },
+    discountInputBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: isDark ? '#20232B' : '#FFFFFF',
+      borderWidth: 1.5,
+      borderColor: isDark ? '#2E3544' : '#CBD5E1',
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      height: 32,
+      minWidth: 70,
+    },
+    discountSymbolPrefix: {
+      fontSize: 12.5,
+      fontWeight: '700',
+      color: isDark ? '#94A3B8' : '#64748B',
+      marginRight: 3,
+    },
+    discountTextInput: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: isDark ? '#FFFFFF' : Colors.black,
+      minWidth: 40,
+      textAlign: 'right',
+      padding: 0,
+    },
+    discountSavingsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 8,
+      marginTop: 8,
+      borderWidth: 1,
+      borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+    },
+    discountSavingsDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: '#10B981',
+    },
+    discountSavingsText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: isDark ? '#34D399' : '#065F46',
+    },
+    footerSummary: {
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      borderTopWidth: 1,
+      borderTopColor: isDark ? '#20232B' : '#ECEFF2',
+      backgroundColor: isDark ? '#12141A' : '#FFFFFF',
+    },
+    summaryLine: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      paddingVertical: 2,
+    },
+    summaryLabel: {
+      fontSize: 12.5,
+      color: isDark ? '#94A3B8' : Colors.muted,
+      fontWeight: '500',
+    },
+    summaryVal: {
+      fontSize: 12.5,
+      color: isDark ? '#FFFFFF' : Colors.black,
+      fontWeight: '700',
+    },
+    divider: {
+      height: 1,
+      backgroundColor: isDark ? '#20232B' : '#ECEFF2',
+      marginVertical: 10,
+    },
+    totalLine: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingTop: 4,
+      paddingBottom: Platform.OS === 'ios' ? 8 : 4,
+    },
+    totalInfoBlock: {
+      flex: 1,
+      marginRight: 14,
+      justifyContent: 'center',
+    },
+    totalHeading: {
+      fontSize: 10.5,
+      fontWeight: '700',
+      color: isDark ? '#94A3B8' : Colors.muted,
+      letterSpacing: 0.5,
+      textTransform: 'uppercase',
+    },
+    totalNumber: {
+      fontSize: 22,
+      fontWeight: '900',
+      color: isDark ? '#FFFFFF' : Colors.black,
+      letterSpacing: -0.6,
+    },
+    proceedBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: isDark ? '#FFFFFF' : Colors.black,
+      paddingHorizontal: 22,
+      paddingVertical: 14,
+      borderRadius: 14,
+      shadowColor: isDark ? '#FFFFFF' : Colors.black,
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
+      elevation: 3,
+      flexShrink: 0,
+    },
+    proceedBtnText: {
+      color: isDark ? '#0F1115' : '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '800',
+      letterSpacing: 0.5,
+    },
+    parkBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: isDark ? '#2A2415' : '#FEF3C7',
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: isDark ? '#78350F' : '#FDE68A',
+    },
+    parkBtnText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: isDark ? '#FBBF24' : '#92400E',
+    },
+    gstCard: {
+      backgroundColor: isDark ? '#16181F' : '#F8FAFC',
+      borderRadius: 14,
+      padding: 12,
+      marginTop: 10,
+      borderWidth: 1,
+      borderColor: isDark ? '#20232B' : '#E2E8F0',
+    },
+    addGstPillBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 10,
+      backgroundColor: isDark ? '#1E293B' : '#EFF6FF',
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: isDark ? '#334155' : '#BFDBFE',
+    },
+    addGstPillBtnText: {
+      fontSize: 12.5,
+      fontWeight: '700',
+      color: isDark ? '#38BDF8' : '#2563EB',
+    },
+    gstCardHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 8,
+    },
+    gstCardTitle: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: isDark ? '#FFFFFF' : Colors.black,
+      letterSpacing: 0.3,
+    },
+    gstClearBtn: {
+      paddingVertical: 2,
+      paddingHorizontal: 6,
+    },
+    gstClearBtnText: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: Colors.red,
+    },
+    gstInputRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    gstTextInput: {
+      flex: 1,
+      height: 38,
+      backgroundColor: isDark ? '#20232B' : '#FFFFFF',
+      borderWidth: 1,
+      borderColor: isDark ? '#2E3544' : '#CBD5E1',
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      fontSize: 12,
+      fontWeight: '700',
+      color: isDark ? '#FFFFFF' : '#0F172A',
+      letterSpacing: 0.8,
+    },
+    gstTextInputError: {
+      borderColor: '#EF4444',
+      backgroundColor: isDark ? '#3B1219' : '#FEF2F2',
+    },
+    gstFetchBtn: {
+      backgroundColor: '#2563EB',
+      paddingHorizontal: 12,
+      height: 38,
+      borderRadius: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    gstFetchBtnDisabled: {
+      backgroundColor: isDark ? '#334155' : '#94A3B8',
+    },
+    gstFetchBtnText: {
+      color: '#FFFFFF',
+      fontSize: 11.5,
+      fontWeight: '700',
+    },
+    gstVerifiedCard: {
+      backgroundColor: isDark ? '#16181F' : '#FFFFFF',
+      borderRadius: 8,
+      padding: 10,
+      borderWidth: 1,
+      borderColor: isDark ? '#065F46' : '#D1FAE5',
+    },
+    gstVerifiedTop: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+    },
+    gstTradeName: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: isDark ? '#FFFFFF' : '#0F172A',
+      marginBottom: 2,
+    },
+    gstinCodeText: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: '#059669',
+      letterSpacing: 0.5,
+      marginBottom: 2,
+    },
+    gstinSubText: {
+      fontSize: 10,
+      fontWeight: '600',
+      color: isDark ? '#94A3B8' : '#64748B',
+      marginBottom: 2,
+    },
+    gstAddressText: {
+      fontSize: 10.5,
+      color: isDark ? '#94A3B8' : '#64748B',
+      lineHeight: 14,
+    },
+    customerMetaBox: {
+      backgroundColor: isDark ? '#12141A' : '#F8FAFC',
+      borderRadius: 8,
+      padding: 8,
+      marginTop: 8,
+      marginBottom: 6,
+      borderWidth: 1,
+      borderColor: isDark ? '#20232B' : '#E2E8F0',
+      gap: 6,
+    },
+    metaFieldItem: {
+      gap: 3,
+    },
+    metaFieldLabel: {
+      fontSize: 9.5,
+      fontWeight: '800',
+      color: isDark ? '#94A3B8' : '#64748B',
+      letterSpacing: 0.4,
+    },
+    metaInputWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: isDark ? '#20232B' : '#FFFFFF',
+      borderWidth: 1,
+      borderColor: isDark ? '#2E3544' : '#CBD5E1',
+      borderRadius: 6,
+      paddingHorizontal: 8,
+      height: 32,
+      gap: 6,
+    },
+    metaPhoneFlag: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: isDark ? '#94A3B8' : '#475569',
+    },
+    metaTextInput: {
+      flex: 1,
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: isDark ? '#FFFFFF' : '#0F172A',
+      padding: 0,
+    },
+    gstActiveBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5',
+      paddingHorizontal: 6,
+      paddingVertical: 3,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: isDark ? 'rgba(16, 185, 129, 0.3)' : '#A7F3D0',
+    },
+    gstActiveBadgeText: {
+      fontSize: 9.5,
+      fontWeight: '800',
+      color: isDark ? '#34D399' : '#059669',
+    },
+    gstErrorText: {
+      fontSize: 11,
+      color: '#EF4444',
+      marginTop: 6,
+      fontWeight: '600',
+    },
+    summaryB2bBadge: {
+      backgroundColor: isDark ? '#1E293B' : '#EFF6FF',
+      paddingVertical: 4,
+      paddingHorizontal: 8,
+      borderRadius: 6,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: isDark ? '#334155' : '#BFDBFE',
+    },
+    summaryB2bBadgeText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: isDark ? '#38BDF8' : '#1D4ED8',
+    },
+    suggestionsContainer: {
+      marginTop: 8,
+      backgroundColor: isDark ? '#161922' : '#FFFFFF',
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: isDark ? '#2E3544' : '#CBD5E1',
+      overflow: 'hidden',
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.15,
+      shadowRadius: 6,
+      elevation: 4,
+      maxHeight: 220,
+    },
+    suggestionsHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      backgroundColor: isDark ? '#1E2433' : '#F8FAFC',
+      borderBottomWidth: 1,
+      borderBottomColor: isDark ? '#2E3544' : '#E2E8F0',
+    },
+    suggestionsHeaderTitle: {
+      fontSize: 9.5,
+      fontWeight: '800',
+      color: isDark ? '#94A3B8' : '#64748B',
+      letterSpacing: 0.5,
+    },
+    suggestionsList: {
+      maxHeight: 180,
+    },
+    suggestionItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: isDark ? '#20232B' : '#F1F5F9',
+      gap: 8,
+    },
+    suggestionIconWrap: {
+      width: 28,
+      height: 28,
+      borderRadius: 6,
+      backgroundColor: isDark ? '#1E293B' : '#EFF6FF',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    suggestionTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 6,
+    },
+    suggestionTradeName: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: isDark ? '#FFFFFF' : '#0F172A',
+      flex: 1,
+    },
+    suggestionPhoneBadge: {
+      backgroundColor: isDark ? '#132E20' : '#F0FDF4',
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 4,
+      borderWidth: 1,
+      borderColor: isDark ? '#065F46' : '#DCFCE7',
+    },
+    suggestionPhoneText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: isDark ? '#34D399' : '#166534',
+    },
+    suggestionBottomRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: 2,
+      gap: 6,
+    },
+    suggestionGstinText: {
+      fontSize: 10.5,
+      fontWeight: '600',
+      color: isDark ? '#38BDF8' : '#2563EB',
+      letterSpacing: 0.3,
+    },
+    suggestionContactText: {
+      fontSize: 10,
+      color: isDark ? '#94A3B8' : '#64748B',
+      fontWeight: '500',
+    },
+    multiSlabRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+      marginTop: 6,
+      marginBottom: 4,
+    },
+    slabPill: {
+      backgroundColor: isDark ? '#20232B' : '#F8FAFC',
+      borderWidth: 1,
+      borderColor: isDark ? '#2E3544' : '#E2E8F0',
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+    },
+    slabPillText: {
+      fontSize: 10.5,
+      fontWeight: '600',
+      color: isDark ? '#94A3B8' : '#475569',
+    },
+  });
+}

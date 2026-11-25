@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -30,6 +30,7 @@ import {
 
 interface ThermalReceiptModalProps {
   visible: boolean;
+  isDarkMode?: boolean;
   order: Order | null;
   organization?: any | null;
   paperWidth: '58mm' | '80mm';
@@ -42,6 +43,7 @@ interface ThermalReceiptModalProps {
 
 export function ThermalReceiptModal({
   visible,
+  isDarkMode = false,
   order,
   organization,
   paperWidth,
@@ -51,6 +53,8 @@ export function ThermalReceiptModal({
   onClose,
   onPrinted,
 }: ThermalReceiptModalProps) {
+  const isDark = !!isDarkMode;
+  const styles = useMemo(() => createStyles(isDark), [isDark]);
   const [activePrinter, setActivePrinter] = useState<BluetoothPrinterDevice | null>(null);
   const [pairedList, setPairedList] = useState<BluetoothPrinterDevice[]>([]);
   const [showDevicePicker, setShowDevicePicker] = useState<boolean>(false);
@@ -277,40 +281,48 @@ export function ThermalReceiptModal({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(isDark: boolean) {
+  return StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: 'rgba(15, 17, 21, 0.65)',
     justifyContent: 'flex-end',
   },
   dismissOverlay: {
     flex: 1,
   },
   sheetContent: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    height: '92%',
-    paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    height: Platform.OS === 'android' ? '86%' : '92%',
+    borderWidth: 1,
+    borderColor: isDark ? '#2A2E39' : '#ECEFF2',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 20,
+    elevation: 12,
+    overflow: 'hidden',
   },
   handleContainer: {
     alignItems: 'center',
     paddingVertical: 10,
   },
   handleBar: {
-    width: 40,
+    width: 38,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#CBD5E1',
+    backgroundColor: isDark ? '#2E3544' : '#E5E7EB',
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: isDark ? '#20232B' : '#ECEFF2',
   },
   headerTitleWrap: {
     flexDirection: 'row',
@@ -318,53 +330,46 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   printerIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#000000',
-    alignItems: 'center',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#2563EB',
     justifyContent: 'center',
+    alignItems: 'center',
   },
   title: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : Colors.black,
+    letterSpacing: -0.3,
   },
   subTitle: {
-    fontSize: 11,
-    color: '#64748B',
+    fontSize: 12,
+    color: isDark ? '#94A3B8' : Colors.muted,
     marginTop: 1,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
+    padding: 6,
   },
   topControlSection: {
     paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    paddingVertical: 10,
+    gap: 8,
   },
   widthSegmentedBox: {
     flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: isDark ? '#20232B' : '#F1F5F9',
     borderRadius: 12,
     padding: 3,
-    marginBottom: 10,
   },
   widthTab: {
     flex: 1,
-    paddingVertical: 7,
+    paddingVertical: 8,
     alignItems: 'center',
     borderRadius: 9,
   },
   widthTabActive: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#FFFFFF' : '#FFFFFF',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
@@ -374,19 +379,19 @@ const styles = StyleSheet.create({
   widthTabText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
   },
   widthTabTextActive: {
-    color: '#000000',
+    color: isDark ? '#0F1115' : '#000000',
     fontWeight: '800',
   },
   deviceStatusBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: isDark ? '#2E3544' : '#E2E8F0',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -400,25 +405,25 @@ const styles = StyleSheet.create({
   deviceName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   deviceMeta: {
     fontSize: 10,
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     marginTop: 1,
   },
   deviceDropdown: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#1E2433' : '#F8FAFC',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: isDark ? '#2E3544' : '#CBD5E1',
     padding: 10,
     marginTop: 8,
   },
   dropdownTitle: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     marginBottom: 6,
   },
   printerOptionRow: {
@@ -430,7 +435,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   printerOptionRowActive: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: isDark ? '#132E20' : '#ECFDF5',
   },
   optionLeft: {
     flexDirection: 'row',
@@ -439,16 +444,16 @@ const styles = StyleSheet.create({
   },
   printerOptionName: {
     fontSize: 12,
-    color: '#334155',
+    color: isDark ? '#CBD5E1' : '#334155',
     fontWeight: '600',
   },
   printerOptionNameActive: {
-    color: '#065F46',
+    color: isDark ? '#34D399' : '#065F46',
     fontWeight: '800',
   },
   slipScrollArea: {
     flex: 1,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: isDark ? '#0B0D13' : '#E2E8F0',
     paddingHorizontal: 24,
     paddingVertical: 14,
   },
@@ -458,24 +463,124 @@ const styles = StyleSheet.create({
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
-    shadowRadius: 8,
+    shadowRadius: 10,
     elevation: 4,
-    overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: isDark ? '#2A2E39' : '#D1D5DB',
+  },
+  paperSlipInner: {
+    padding: 14,
+  },
+  slipCenter: {
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  slipStoreName: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#000000',
+    letterSpacing: -0.3,
+    textAlign: 'center',
+  },
+  slipStoreSub: {
+    fontSize: 9.5,
+    color: '#475569',
+    marginTop: 1,
+    textAlign: 'center',
+  },
+  slipStoreGst: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#000000',
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  slipDottedDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#CBD5E1',
+    borderStyle: 'dashed',
+    marginVertical: 6,
+  },
+  slipMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 1,
+  },
+  slipMetaText: {
+    fontSize: 9,
+    color: '#475569',
+  },
+  slipTableHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  slipTableHeadText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#000000',
+    letterSpacing: 0.2,
+  },
+  slipItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingVertical: 2,
+  },
+  slipItemLeft: {
+    flex: 1,
+    marginRight: 6,
+  },
+  slipItemName: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#000000',
+  },
+  slipItemSub: {
+    fontSize: 8.5,
+    color: '#64748B',
+  },
+  slipItemTotal: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#000000',
+  },
+  slipTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  slipTotalLabel: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#000000',
+  },
+  slipTotalVal: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: '#000000',
+  },
+  slipFooter: {
+    alignItems: 'center',
+    marginTop: 8,
+    paddingTop: 4,
+  },
+  slipThanksText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#000000',
+    letterSpacing: 0.5,
+  },
+  slipPoweredText: {
+    fontSize: 8,
+    color: '#94A3B8',
+    marginTop: 2,
   },
   perforatedEdgeTop: {
     height: 6,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-    borderStyle: 'dashed',
-  },
-  perforatedEdgeBottom: {
-    height: 8,
-    backgroundColor: '#F8FAFC',
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderBottomColor: isDark ? '#2A2E39' : '#E2E8F0',
     borderStyle: 'dashed',
   },
   paperSlipBody: {
@@ -494,50 +599,57 @@ const styles = StyleSheet.create({
   },
   receiptMonoText: {
     fontSize: 11,
-    color: '#111827',
+    color: isDark ? '#FFFFFF' : '#111827',
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
     lineHeight: 16,
     letterSpacing: -0.2,
+  },
+  perforatedEdgeBottom: {
+    height: 8,
+    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
+    borderTopWidth: 1,
+    borderTopColor: isDark ? '#2A2E39' : '#E2E8F0',
+    borderStyle: 'dashed',
   },
   autoPrintRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#20232B' : '#FFFFFF',
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
     marginTop: 14,
     marginBottom: 20,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: isDark ? '#2A2E39' : '#CBD5E1',
   },
   autoPrintTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#000000',
+    color: isDark ? '#FFFFFF' : '#000000',
   },
   autoPrintSub: {
     fontSize: 11,
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
     marginTop: 2,
   },
   footerContainer: {
     paddingHorizontal: 20,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: isDark ? '#2A2E39' : '#F1F5F9',
     gap: 8,
   },
   printActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#000000',
+    backgroundColor: isDark ? '#FFFFFF' : '#000000',
     borderRadius: 14,
     height: 50,
     gap: 8,
-    shadowColor: '#000000',
+    shadowColor: isDark ? '#FFFFFF' : '#000000',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
     shadowRadius: 5,
@@ -546,7 +658,7 @@ const styles = StyleSheet.create({
   printActionBtnText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: isDark ? '#0F1115' : '#FFFFFF',
     letterSpacing: 0.3,
   },
   secondaryActionsRow: {
@@ -561,7 +673,7 @@ const styles = StyleSheet.create({
   testSlipBtnText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#2563EB',
+    color: isDark ? '#60A5FA' : '#2563EB',
   },
   doneBtn: {
     paddingVertical: 6,
@@ -569,6 +681,7 @@ const styles = StyleSheet.create({
   doneBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#64748B',
+    color: isDark ? '#94A3B8' : '#64748B',
   },
-});
+  });
+}

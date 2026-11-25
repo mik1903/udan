@@ -6,6 +6,7 @@ import stockRoutes from './routes/stock.routes';
 import upiRoutes from './routes/upi.routes';
 import orderRoutes from './routes/order.routes';
 import paymentRoutes from './routes/payment.routes';
+import insightsRoutes from './routes/insights.routes';
 
 const app = express();
 
@@ -28,5 +29,6 @@ app.use('/api/stock', stockRoutes);
 app.use('/api/upi', upiRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/insights', insightsRoutes);
 
 export default app;

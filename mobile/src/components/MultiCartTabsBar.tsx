@@ -252,6 +252,7 @@ const styles = StyleSheet.create({
   tabNameText: {
     fontSize: 12,
     fontWeight: '700',
+    flexShrink: 1,
   },
   tabNameTextActive: {
     color: '#FFFFFF',

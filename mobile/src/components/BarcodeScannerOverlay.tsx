@@ -9,6 +9,7 @@ import {
   TextInput,
   SafeAreaView,
   StatusBar,
+  Platform,
 } from 'react-native';
 
 // Safe dynamic require for expo-camera so the app does not crash if native module is absent (e.g. simulator)
@@ -267,6 +268,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#0B0D13',
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 4 : 0,
   },
   topBar: {
     height: 56,

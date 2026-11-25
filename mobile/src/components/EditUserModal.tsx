@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -10,6 +10,7 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  StatusBar,
 } from 'react-native';
 import {
   CloseIcon,
@@ -25,6 +26,7 @@ import { TeamMember } from '../services/supabaseAuth';
 
 interface EditUserModalProps {
   visible: boolean;
+  isDarkMode?: boolean;
   member: TeamMember | null;
   isOwner?: boolean;
   onClose: () => void;
@@ -46,7 +48,10 @@ export function EditUserModal({
   onClose,
   onSave,
   onToggleStatus,
+  isDarkMode = false,
 }: EditUserModalProps) {
+  const isDark = !!isDarkMode;
+  const styles = useMemo(() => createStyles(isDark), [isDark]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'ADMIN' | 'CASHIER'>('CASHIER');
@@ -397,18 +402,23 @@ export function EditUserModal({
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(isDark: boolean) {
+  return StyleSheet.create({
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
     justifyContent: 'center',
     padding: 16,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 16 : 16,
+    paddingBottom: Platform.OS === 'android' ? 24 : 16,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
     borderRadius: 20,
     padding: 20,
-    maxHeight: '90%',
+    maxHeight: Platform.OS === 'android' ? '82%' : '90%',
+    borderWidth: 1,
+    borderColor: isDark ? '#2A2E39' : 'transparent',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.2,
@@ -421,7 +431,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+    borderBottomColor: isDark ? '#20232B' : '#F3F4F6',
   },
   titleRow: {
     flexDirection: 'row',
@@ -433,33 +443,33 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 8,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: isDark ? '#20232B' : '#F3F4F6',
     alignItems: 'center',
     justifyContent: 'center',
   },
   titleText: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#111827',
+    color: isDark ? '#FFFFFF' : '#111827',
     letterSpacing: -0.3,
   },
   subText: {
     fontSize: 12.5,
-    color: '#6B7280',
+    color: isDark ? '#94A3B8' : '#6B7280',
     lineHeight: 17,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: isDark ? '#20232B' : '#F3F4F6',
     alignItems: 'center',
     justifyContent: 'center',
   },
   errorBanner: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#FEE2E2',
+    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FEE2E2',
     borderRadius: 10,
     padding: 10,
     marginTop: 12,
@@ -476,42 +486,42 @@ const styles = StyleSheet.create({
   fieldLabel: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#4B5563',
+    color: isDark ? '#94A3B8' : '#4B5563',
     letterSpacing: 0.5,
     marginBottom: 6,
     marginTop: 10,
   },
   fieldInput: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: isDark ? '#20232B' : '#F9FAFB',
     borderWidth: 1.5,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#2E3544' : '#E5E7EB',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 14.5,
-    color: '#111827',
+    color: isDark ? '#FFFFFF' : '#111827',
     fontWeight: '600',
   },
   readOnlyEmailBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F3F4F6',
+    backgroundColor: isDark ? '#12141A' : '#F3F4F6',
     borderWidth: 1.5,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#20232B' : '#E5E7EB',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
   },
   readOnlyEmailText: {
     fontSize: 14,
-    color: '#4B5563',
+    color: isDark ? '#94A3B8' : '#4B5563',
     fontWeight: '600',
   },
   readOnlyNote: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#9CA3AF',
+    color: isDark ? '#64748B' : '#9CA3AF',
     textTransform: 'uppercase',
   },
   roleRow: {
@@ -520,15 +530,15 @@ const styles = StyleSheet.create({
   },
   roleBox: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: isDark ? '#20232B' : '#F9FAFB',
     borderWidth: 1.5,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#2E3544' : '#E5E7EB',
     borderRadius: 12,
     padding: 12,
   },
   roleBoxActive: {
-    borderColor: '#111827',
-    backgroundColor: '#FFFFFF',
+    borderColor: isDark ? '#FFFFFF' : '#111827',
+    backgroundColor: isDark ? '#1E2433' : '#FFFFFF',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
@@ -544,14 +554,14 @@ const styles = StyleSheet.create({
   roleBoxTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#6B7280',
+    color: isDark ? '#94A3B8' : '#6B7280',
   },
   roleBoxTitleActive: {
-    color: '#111827',
+    color: isDark ? '#FFFFFF' : '#111827',
   },
   roleBoxDesc: {
     fontSize: 11,
-    color: '#9CA3AF',
+    color: isDark ? '#64748B' : '#9CA3AF',
     lineHeight: 15,
   },
   statusRow: {
@@ -564,19 +574,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: isDark ? '#20232B' : '#F9FAFB',
     borderWidth: 1.5,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#2E3544' : '#E5E7EB',
     borderRadius: 12,
     paddingVertical: 10,
   },
   statusPillActive: {
-    borderColor: '#10B981',
-    backgroundColor: '#ECFDF5',
+    borderColor: isDark ? '#065F46' : '#10B981',
+    backgroundColor: isDark ? '#132E20' : '#ECFDF5',
   },
   statusPillDisabled: {
-    borderColor: '#EF4444',
-    backgroundColor: '#FEF2F2',
+    borderColor: isDark ? 'rgba(239, 68, 68, 0.4)' : '#EF4444',
+    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FEF2F2',
   },
   statusDot: {
     width: 8,
@@ -590,31 +600,31 @@ const styles = StyleSheet.create({
     backgroundColor: '#EF4444',
   },
   statusDotMuted: {
-    backgroundColor: '#D1D5DB',
+    backgroundColor: isDark ? '#4B5563' : '#D1D5DB',
   },
   statusPillText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#6B7280',
+    color: isDark ? '#94A3B8' : '#6B7280',
   },
   statusPillTextActive: {
-    color: '#065F46',
+    color: isDark ? '#34D399' : '#065F46',
   },
   statusPillTextDisabled: {
-    color: '#991B1B',
+    color: isDark ? '#F87171' : '#991B1B',
   },
   statusHelperText: {
     fontSize: 11,
-    color: '#6B7280',
+    color: isDark ? '#64748B' : '#6B7280',
     marginTop: 6,
     marginLeft: 2,
   },
   passwordContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F9FAFB',
+    backgroundColor: isDark ? '#20232B' : '#F9FAFB',
     borderWidth: 1.5,
-    borderColor: '#E5E7EB',
+    borderColor: isDark ? '#2E3544' : '#E5E7EB',
     borderRadius: 12,
     paddingHorizontal: 14,
   },
@@ -622,7 +632,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 11,
     fontSize: 14.5,
-    color: '#111827',
+    color: isDark ? '#FFFFFF' : '#111827',
     fontWeight: '500',
   },
   eyeBtn: {
@@ -640,28 +650,28 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
+    borderColor: isDark ? '#2A2E39' : '#E5E7EB',
+    backgroundColor: isDark ? '#20232B' : '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cancelBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#4B5563',
+    color: isDark ? '#94A3B8' : '#4B5563',
   },
   saveBtn: {
     flex: 1.5,
     paddingVertical: 13,
     borderRadius: 12,
-    backgroundColor: '#111827',
+    backgroundColor: isDark ? '#FFFFFF' : '#111827',
     alignItems: 'center',
     justifyContent: 'center',
   },
   saveBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: isDark ? '#0F1115' : '#FFFFFF',
   },
   btnDisabled: {
     opacity: 0.6,
@@ -677,21 +687,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   quickToggleBtnDisable: {
-    backgroundColor: '#FFF1F2',
-    borderColor: '#FECDD3',
+    backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FFF1F2',
+    borderColor: isDark ? 'rgba(239, 68, 68, 0.3)' : '#FECDD3',
   },
   quickToggleBtnEnable: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
+    backgroundColor: isDark ? '#132E20' : '#ECFDF5',
+    borderColor: isDark ? '#065F46' : '#A7F3D0',
   },
   quickToggleBtnTextDisable: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#DC2626',
+    color: '#EF4444',
   },
   quickToggleBtnTextEnable: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#059669',
+    color: isDark ? '#34D399' : '#059669',
   },
-});
+  });
+}

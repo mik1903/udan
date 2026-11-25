@@ -20,6 +20,25 @@ export interface Organization {
   owners?: string[];
 }
 
+export interface BusinessSuggestion {
+  category: string;
+  title: string;
+  detail: string;
+  automation: string;
+  impact: string;
+  tone: 'amber' | 'green' | 'blue';
+}
+
+export interface BusinessSuggestionContext {
+  period: string;
+  revenue: number;
+  orderCount: number;
+  stock: Array<{ name: string; stock: number; threshold: number; cost: number; price: number }>;
+  topSellers: Array<{ name: string; units: number; revenue: number }>;
+  slowMovers: Array<{ name: string; stock: number; cost: number }>;
+  thinMargins: Array<{ name: string; margin: number }>;
+}
+
 export interface UpiAccount {
   id: string;
   upiId: string;
