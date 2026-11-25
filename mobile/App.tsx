@@ -499,6 +499,7 @@ export default function App() {
   };
 
   const handleAuthSuccess = async (profile: UserProfile) => {
+    const cleanGst = profile.gstNumber && profile.gstNumber !== 'Not Registered' ? profile.gstNumber : undefined;
     setUser({
       id: profile.id,
       name: profile.name,
@@ -511,7 +512,7 @@ export default function App() {
       id: profile.orgId,
       name: profile.orgName || 'udan',
       phone: profile.phone,
-      gstNumber: profile.gstNumber || undefined,
+      gstNumber: cleanGst,
       address: profile.address || undefined,
       currency: 'INR',
       orgImage: profile.orgImage,
@@ -534,10 +535,12 @@ export default function App() {
     constitution?: string;
     owners?: string[];
   }) => {
-    const orgId = organization?.id || user?.id;
+    const orgId = organization?.id || user?.orgId || user?.id;
     if (!orgId) return;
     try {
-      const targetGst = updates.hasGst && updates.gstNumber ? updates.gstNumber.trim().toUpperCase() : 'Not Registered';
+      const targetGst = updates.hasGst && updates.gstNumber && updates.gstNumber.trim().toUpperCase() !== 'NOT REGISTERED'
+        ? updates.gstNumber.trim().toUpperCase()
+        : undefined;
       const updated = await SupabaseData.updateOrganization(orgId, {
         name: updates.name,
         gstNumber: targetGst,
@@ -557,7 +560,7 @@ export default function App() {
         ...prev,
         id: orgId,
         name: updated.name,
-        gstNumber: targetGst !== 'Not Registered' ? targetGst : undefined,
+        gstNumber: updated.gstNumber,
         address: updated.address,
         phone: updated.phone,
         orgImage: updates.orgImage !== undefined ? updates.orgImage : prev?.orgImage,
@@ -566,7 +569,13 @@ export default function App() {
         owners: updated.owners || updates.owners,
       }));
 
-      setUser((prev: any) => (prev ? { ...prev, orgName: updated.name } : prev));
+      setUser((prev: any) => (prev ? {
+        ...prev,
+        orgName: updated.name,
+        phone: updated.phone || prev.phone,
+        address: updated.address || prev.address,
+        gstNumber: updated.gstNumber || prev.gstNumber,
+      } : prev));
 
       showToast({
         id: Date.now().toString(),
@@ -714,31 +723,22 @@ export default function App() {
 
   async function loadOrganization(orgId?: string) {
     try {
-      const targetOrg = orgId || organization?.id;
+      const targetOrg = orgId || organization?.id || user?.orgId;
       const org = await SupabaseData.getOrganization(targetOrg);
       if (org) {
-        setOrganization((prev: any) => {
-          if (
-            prev?.name === org.name &&
-            prev?.phone === org.phone &&
-            prev?.address === org.address &&
-            prev?.gstNumber === org.gstNumber
-          ) {
-            return prev;
-          }
-          return {
-            ...prev,
-            id: org.id,
-            name: org.name,
-            phone: org.phone || prev?.phone,
-            address: org.address || prev?.address,
-            gstNumber: org.gstNumber || prev?.gstNumber,
-            currency: org.currency || 'INR',
-            legalName: org.legalName || prev?.legalName,
-            constitution: org.constitution || prev?.constitution,
-            owners: org.owners || prev?.owners,
-          };
-        });
+        setOrganization((prev: any) => ({
+          ...prev,
+          id: org.id,
+          name: org.name || prev?.name || 'udan',
+          phone: org.phone || prev?.phone,
+          address: org.address || prev?.address,
+          gstNumber: org.gstNumber || prev?.gstNumber,
+          currency: org.currency || prev?.currency || 'INR',
+          legalName: org.legalName || prev?.legalName,
+          constitution: org.constitution || prev?.constitution,
+          owners: org.owners || prev?.owners,
+          orgImage: prev?.orgImage || org.orgImage,
+        }));
       }
     } catch (e) {
       console.warn('Failed to load organization:', e);
@@ -3203,7 +3203,7 @@ export default function App() {
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={[styles.settingsHeaderTitle, isDarkMode && { color: '#FFFFFF' }]}>POS & App Settings</Text>
                 <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#86EFAC' }}>
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#15803D' }}>v1.0.5 (Build 18)</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#15803D' }}>v1.0.6 (Build 19)</Text>
                 </View>
               </View>
               <Text style={[styles.settingsHeaderSub, isDarkMode && { color: '#94A3B8' }]}>
@@ -3646,7 +3646,7 @@ export default function App() {
               <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>App Version</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={[styles.settingsFieldValue, { fontWeight: '700' }, isDarkMode && { color: '#FFFFFF' }]}>v1.0.5 (Build 18)</Text>
+                  <Text style={[styles.settingsFieldValue, { fontWeight: '700' }, isDarkMode && { color: '#FFFFFF' }]}>v1.0.6 (Build 19)</Text>
                   <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
                     <Text style={{ fontSize: 10, fontWeight: '800', color: '#15803D' }}>LATEST</Text>
                   </View>

@@ -1150,35 +1150,69 @@ export const SupabaseData = {
         .limit(1)
         .maybeSingle();
 
-      if (error || !data) return null;
+      if (error || !data) {
+        if (orgId) {
+          try {
+            const cached = await AsyncStorage.getItem(`@udan_organization_${orgId}`);
+            if (cached) return JSON.parse(cached);
+          } catch {}
+        }
+        return null;
+      }
 
       let resolvedName = data.name;
-      let resolvedGst = data.gst_number || undefined;
+      let resolvedGst = (data.gst_number && data.gst_number !== 'Not Registered') ? data.gst_number : undefined;
+      let resolvedPhone = data.phone || undefined;
+      let resolvedAddress = data.address || undefined;
+      let resolvedCurrency = data.currency || 'INR';
       let resolvedConstitution: string | undefined = undefined;
       let resolvedOwners: string[] | undefined = undefined;
       let resolvedLegalName: string | undefined = undefined;
 
+      // 1. Check Supabase Auth user metadata
       try {
         const { data: { user } } = await supabase.auth.getUser();
-        if (user?.user_metadata?.orgName) {
-          resolvedName = user.user_metadata.orgName;
-        }
-        if (user?.user_metadata?.gstNumber && user.user_metadata.gstNumber !== 'Not Registered') {
-          resolvedGst = user.user_metadata.gstNumber;
-        }
-        if (user?.user_metadata?.constitution) {
-          resolvedConstitution = user.user_metadata.constitution;
-        }
-        if (user?.user_metadata?.owners) {
-          resolvedOwners = user.user_metadata.owners;
-        }
-        if (user?.user_metadata?.legalName) {
-          resolvedLegalName = user.user_metadata.legalName;
+        if (user?.user_metadata) {
+          const meta = user.user_metadata;
+          if (meta.orgName) resolvedName = meta.orgName;
+          if (meta.gstNumber && meta.gstNumber !== 'Not Registered') resolvedGst = meta.gstNumber;
+          if (meta.phone && !resolvedPhone) resolvedPhone = meta.phone;
+          if (meta.address && !resolvedAddress) resolvedAddress = meta.address;
+          if (meta.constitution) resolvedConstitution = meta.constitution;
+          if (meta.owners) resolvedOwners = meta.owners;
+          if (meta.legalName) resolvedLegalName = meta.legalName;
         }
       } catch {}
 
-      // Fallback to local storage if not in auth metadata
+      // 2. If phone is not in organizations table or user metadata, check profiles table
+      if (!resolvedPhone && data.id) {
+        try {
+          const { data: adminProf } = await supabase
+            .from('profiles')
+            .select('phone')
+            .eq('org_id', data.id)
+            .not('phone', 'is', null)
+            .limit(1)
+            .maybeSingle();
+          if (adminProf?.phone) {
+            resolvedPhone = adminProf.phone;
+          }
+        } catch {}
+      }
+
+      // 3. Fallback to local storage cache if any field remains unset
       try {
+        const storedOrgRaw = await AsyncStorage.getItem(`@udan_organization_${data.id}`);
+        if (storedOrgRaw) {
+          const parsedOrg = JSON.parse(storedOrgRaw);
+          if (!resolvedPhone && parsedOrg.phone) resolvedPhone = parsedOrg.phone;
+          if (!resolvedAddress && parsedOrg.address) resolvedAddress = parsedOrg.address;
+          if (!resolvedGst && parsedOrg.gstNumber && parsedOrg.gstNumber !== 'Not Registered') resolvedGst = parsedOrg.gstNumber;
+          if (!resolvedConstitution && parsedOrg.constitution) resolvedConstitution = parsedOrg.constitution;
+          if (!resolvedOwners && parsedOrg.owners) resolvedOwners = parsedOrg.owners;
+          if (!resolvedLegalName && parsedOrg.legalName) resolvedLegalName = parsedOrg.legalName;
+        }
+
         const storedExtra = await AsyncStorage.getItem(`@udan_org_extra_${data.id}`);
         if (storedExtra) {
           const parsed = JSON.parse(storedExtra);
@@ -1188,17 +1222,24 @@ export const SupabaseData = {
         }
       } catch {}
 
-      return {
+      const resolvedOrg: Organization = {
         id: data.id,
         name: resolvedName,
-        phone: data.phone || undefined,
-        address: data.address || undefined,
-        gstNumber: resolvedGst,
-        currency: data.currency || 'INR',
+        phone: resolvedPhone || undefined,
+        address: resolvedAddress || undefined,
+        gstNumber: resolvedGst && resolvedGst !== 'Not Registered' ? resolvedGst : undefined,
+        currency: resolvedCurrency,
         legalName: resolvedLegalName,
         constitution: resolvedConstitution,
         owners: resolvedOwners,
       };
+
+      // Keep local persistent storage synchronized
+      try {
+        await AsyncStorage.setItem(`@udan_organization_${data.id}`, JSON.stringify(resolvedOrg));
+      } catch {}
+
+      return resolvedOrg;
     } catch {
       return null;
     }
@@ -1217,23 +1258,25 @@ export const SupabaseData = {
       owners?: string[];
     }
   ): Promise<Organization> {
+    const cleanGst = updates.gstNumber && updates.gstNumber !== 'Not Registered'
+      ? updates.gstNumber.trim().toUpperCase()
+      : undefined;
+
     const payload: any = { updated_at: new Date().toISOString() };
     if (updates.name !== undefined) payload.name = updates.name;
     if (updates.phone !== undefined) payload.phone = updates.phone;
     if (updates.address !== undefined) payload.address = updates.address;
-    if (updates.gstNumber !== undefined) payload.gst_number = updates.gstNumber;
+    if (updates.gstNumber !== undefined) payload.gst_number = cleanGst || null;
     if (updates.currency !== undefined) payload.currency = updates.currency;
 
     let savedName = updates.name || 'udan';
     let savedPhone = updates.phone;
     let savedAddress = updates.address;
-    let savedGst = updates.gstNumber;
+    let savedGst = cleanGst;
     let savedCurrency = updates.currency || 'INR';
     let savedConstitution = updates.constitution;
     let savedOwners = updates.owners;
     let savedLegalName = updates.legalName;
-
-    let updateSuccess = false;
 
     // 1. Update organizations table in Supabase
     try {
@@ -1244,13 +1287,12 @@ export const SupabaseData = {
         .select();
 
       if (!error && data && data.length > 0) {
-        updateSuccess = true;
         const row = data[0];
         savedName = row.name || savedName;
-        savedPhone = row.phone || undefined;
-        savedAddress = row.address || undefined;
-        savedGst = row.gst_number || undefined;
-        savedCurrency = row.currency || 'INR';
+        if (row.phone) savedPhone = row.phone;
+        if (row.address) savedAddress = row.address;
+        if (row.gst_number) savedGst = row.gst_number;
+        if (row.currency) savedCurrency = row.currency;
       } else if (error) {
         console.warn('Organizations table update error:', error.message);
       }
@@ -1258,30 +1300,16 @@ export const SupabaseData = {
       console.warn('Organizations table direct update error:', dbErr?.message || dbErr);
     }
 
-    // 2. If update didn't match rows, try upserting
-    if (!updateSuccess) {
-      try {
-        const { data: upsertData, error: upsertErr } = await supabase
-          .from('organizations')
-          .upsert({
-            id: orgId,
-            ...payload,
-          })
-          .select();
-        if (!upsertErr && upsertData && upsertData.length > 0) {
-          updateSuccess = true;
-          const row = upsertData[0];
-          savedName = row.name || savedName;
-          savedPhone = row.phone || undefined;
-          savedAddress = row.address || undefined;
-          savedGst = row.gst_number || undefined;
-          savedCurrency = row.currency || 'INR';
-        } else if (upsertErr) {
-          console.warn('Organizations table upsert error:', upsertErr.message);
-        }
-      } catch (uErr: any) {
-        console.warn('Organizations table upsert exception:', uErr?.message || uErr);
+    // 2. Also sync phone to profiles table in database for the active admin user
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const profPayload: any = { updated_at: new Date().toISOString() };
+        if (savedPhone) profPayload.phone = savedPhone;
+        await supabase.from('profiles').update(profPayload).eq('id', user.id);
       }
+    } catch (pErr: any) {
+      console.warn('Profile table sync warning:', pErr?.message || pErr);
     }
 
     // 3. Always persist organization details to Supabase Auth metadata for seamless cross-device synchronization
@@ -1292,7 +1320,7 @@ export const SupabaseData = {
           phone: savedPhone || undefined,
           address: savedAddress || undefined,
           gstNumber: savedGst || undefined,
-          hasGst: !!(savedGst && savedGst !== 'Not Registered'),
+          hasGst: !!savedGst,
           constitution: savedConstitution || undefined,
           owners: savedOwners || undefined,
           legalName: savedLegalName || undefined,
@@ -1302,19 +1330,8 @@ export const SupabaseData = {
       console.warn('Supabase auth metadata update warning:', authErr);
     }
 
-    // 4. Save extra fields locally for instant persistence
-    try {
-      await AsyncStorage.setItem(
-        `@udan_org_extra_${orgId}`,
-        JSON.stringify({
-          constitution: savedConstitution,
-          owners: savedOwners,
-          legalName: savedLegalName,
-        })
-      );
-    } catch {}
-
-    return {
+    // 4. Save to local storage for instant persistent caching
+    const resultOrg: Organization = {
       id: orgId,
       name: savedName,
       phone: savedPhone || undefined,
@@ -1325,6 +1342,20 @@ export const SupabaseData = {
       owners: savedOwners,
       legalName: savedLegalName,
     };
+
+    try {
+      await AsyncStorage.setItem(`@udan_organization_${orgId}`, JSON.stringify(resultOrg));
+      await AsyncStorage.setItem(
+        `@udan_org_extra_${orgId}`,
+        JSON.stringify({
+          constitution: savedConstitution,
+          owners: savedOwners,
+          legalName: savedLegalName,
+        })
+      );
+    } catch {}
+
+    return resultOrg;
   },
 
   // ===================== TEAM & STAFF MEMBERS =====================

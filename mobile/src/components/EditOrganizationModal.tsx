@@ -237,6 +237,9 @@ export function EditOrganizationModal({
   const handleGstinChange = (text: string) => {
     const clean = text.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
     setGstNumber(clean);
+    if (clean.length > 0 && !hasGst) {
+      setHasGst(true);
+    }
     if (clean.length === 15) {
       fetchGstDetails(clean);
     } else if (clean.length === 0) {
@@ -288,25 +291,27 @@ export function EditOrganizationModal({
       return;
     }
 
+    const isGst15 = gstNumber.trim().length === 15;
     if (hasGst && !gstNumber.trim()) {
       setError('Please provide a valid GST number or select No.');
       return;
     }
 
-    if (hasGst && gstNumber.trim().length !== 15) {
+    if (hasGst && !isGst15) {
       setError('GSTIN must be 15 alphanumeric characters.');
       return;
     }
 
     const cleanedOwners = owners.map((o) => o.trim()).filter((o) => o.length > 0);
+    const finalHasGst = (hasGst || isGst15) && isGst15;
 
     try {
       setLoading(true);
       setError(null);
       await onSave({
         name: name.trim(),
-        hasGst,
-        gstNumber: hasGst ? gstNumber.trim().toUpperCase() : null,
+        hasGst: finalHasGst,
+        gstNumber: finalHasGst ? gstNumber.trim().toUpperCase() : null,
         address: address.trim() || undefined,
         phone: phone.trim() || undefined,
         orgImage,

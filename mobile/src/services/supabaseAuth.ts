@@ -57,7 +57,7 @@ export const SupabaseAuth = {
       const orgId = profile?.org_id || metadata.orgId;
 
       let orgName = metadata.orgName || 'udan';
-      let gstNumber = metadata.gstNumber || undefined;
+      let gstNumber = (metadata.gstNumber && metadata.gstNumber !== 'Not Registered') ? metadata.gstNumber : undefined;
       let address = metadata.address || undefined;
       let phone = profile?.phone || metadata.phone;
 
@@ -74,10 +74,15 @@ export const SupabaseAuth = {
 
       if (org) {
         resolvedOrgId = org.id;
-        orgName = metadata.orgName || org.name || orgName;
-        gstNumber = metadata.gstNumber || org.gst_number || undefined;
-        address = metadata.address || org.address || undefined;
-        phone = metadata.phone || org.phone || phone;
+        orgName = org.name || metadata.orgName || orgName;
+        const candidateGst = (org.gst_number && org.gst_number !== 'Not Registered')
+          ? org.gst_number
+          : (metadata.gstNumber && metadata.gstNumber !== 'Not Registered')
+            ? metadata.gstNumber
+            : undefined;
+        gstNumber = candidateGst;
+        address = org.address || metadata.address || undefined;
+        phone = org.phone || metadata.phone || profile?.phone || phone;
       }
 
       const cachedProfileImg = await ImageService.getProfileAvatar(user.id);
@@ -153,7 +158,7 @@ export const SupabaseAuth = {
 
     const orgId = profile?.org_id || metadata.orgId;
     let orgName = metadata.orgName || 'udan';
-    let gstNumber = metadata.gstNumber || undefined;
+    let gstNumber = (metadata.gstNumber && metadata.gstNumber !== 'Not Registered') ? metadata.gstNumber : undefined;
     let address = metadata.address || undefined;
     let phone = profile?.phone || metadata.phone;
 
@@ -170,10 +175,15 @@ export const SupabaseAuth = {
 
     if (org) {
       resolvedOrgId = org.id;
-      orgName = metadata.orgName || org.name || orgName;
-      gstNumber = metadata.gstNumber || org.gst_number || undefined;
-      address = metadata.address || org.address || undefined;
-      phone = metadata.phone || org.phone || phone;
+      orgName = org.name || metadata.orgName || orgName;
+      const candidateGst = (org.gst_number && org.gst_number !== 'Not Registered')
+        ? org.gst_number
+        : (metadata.gstNumber && metadata.gstNumber !== 'Not Registered')
+          ? metadata.gstNumber
+          : undefined;
+      gstNumber = candidateGst;
+      address = org.address || metadata.address || undefined;
+      phone = org.phone || metadata.phone || profile?.phone || phone;
     }
 
     const cachedProfileImg = await ImageService.getProfileAvatar(user.id);

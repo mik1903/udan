@@ -2,7 +2,7 @@
   "expo": {
     "name": "Udan",
     "slug": "udan",
-    "version": "1.0.5",
+    "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "udan",
@@ -25,7 +25,7 @@
     },
     "android": {
       "package": "com.udan.app",
-      "versionCode": 18,
+      "versionCode": 19,
       "adaptiveIcon": {
         "backgroundColor": "#0B0D13",
         "foregroundImage": "./assets/adaptive-icon.png"
