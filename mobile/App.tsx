@@ -18,6 +18,7 @@ import {
   Alert,
   ActivityIndicator,
   Switch,
+  RefreshControl,
 } from 'react-native';
 import { io, Socket } from 'socket.io-client';
 import { Product, UpiAccount, Order, PaymentLog, ParkedCart, BusinessSuggestionContext } from './src/types';
@@ -761,6 +762,12 @@ export default function App() {
     setIsRefreshing(true);
     try {
       await refreshAllData();
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Data Synced',
+        message: 'Store profile & database details updated.',
+      });
     } catch (err: any) {
       showToast({
         id: Date.now().toString(),
@@ -2719,10 +2726,38 @@ export default function App() {
             style={[styles.profileContainer, isDarkMode && { backgroundColor: '#0B0D13' }]}
             contentContainerStyle={{ paddingBottom: 50 }}
             showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefreshing}
+                onRefresh={handleUserPullToRefresh}
+                tintColor={isDarkMode ? '#10B981' : Colors.black}
+                colors={['#10B981']}
+              />
+            }
           >
             {/* Store & Team Profile Header */}
             <View style={styles.settingsHeader}>
-              <Text style={[styles.settingsHeaderTitle, isDarkMode && { color: '#FFFFFF' }]}>Store & Team Profile</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={[styles.settingsHeaderTitle, isDarkMode && { color: '#FFFFFF' }]}>Store & Team Profile</Text>
+                <TouchableOpacity
+                  style={[
+                    styles.profileHeaderRefreshBtn,
+                    isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' },
+                  ]}
+                  onPress={handleUserPullToRefresh}
+                  disabled={isRefreshing}
+                  activeOpacity={0.7}
+                >
+                  {isRefreshing ? (
+                    <ActivityIndicator size="small" color={isDarkMode ? '#34D399' : '#059669'} />
+                  ) : (
+                    <>
+                      <RefreshIcon size={12} color={isDarkMode ? '#34D399' : '#059669'} />
+                      <Text style={[styles.profileHeaderRefreshText, isDarkMode && { color: '#34D399' }]}>Refresh</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
               <Text style={[styles.settingsHeaderSub, isDarkMode && { color: '#94A3B8' }]}>
                 Manage organization identity, operator profile & staff permissions
               </Text>
@@ -2730,19 +2765,33 @@ export default function App() {
 
             {/* Organization Settings Card */}
             <View style={[styles.profileCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-              <View style={[styles.settingsSectionHeader, isDarkMode && { borderBottomColor: '#20232B' }]}>
+              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <StoreIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} />
                   <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Organization Details</Text>
                 </View>
-                <TouchableOpacity
-                  style={[styles.editOrgBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
-                  onPress={() => setEditOrgModalVisible(true)}
-                  activeOpacity={0.8}
-                >
-                  <EditIcon size={13} color={isDarkMode ? '#FFFFFF' : Colors.textPrimary} />
-                  <Text style={[styles.editOrgBtnText, isDarkMode && { color: '#FFFFFF' }]}>Edit</Text>
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <TouchableOpacity
+                    style={[styles.profileRefreshBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
+                    onPress={handleUserPullToRefresh}
+                    disabled={isRefreshing}
+                    activeOpacity={0.7}
+                  >
+                    {isRefreshing ? (
+                      <ActivityIndicator size="small" color={isDarkMode ? '#FFFFFF' : Colors.black} />
+                    ) : (
+                      <RefreshIcon size={13} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+                    )}
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.editOrgBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
+                    onPress={() => setEditOrgModalVisible(true)}
+                    activeOpacity={0.8}
+                  >
+                    <EditIcon size={13} color={isDarkMode ? '#FFFFFF' : Colors.textPrimary} />
+                    <Text style={[styles.editOrgBtnText, isDarkMode && { color: '#FFFFFF' }]}>Edit</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
 
               <View style={styles.profileHeader}>
@@ -6015,6 +6064,22 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  profileHeaderRefreshBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  profileHeaderRefreshText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#059669',
   },
   settingsHeader: {
     marginBottom: 16,
