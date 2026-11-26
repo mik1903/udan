@@ -656,7 +656,7 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0,
+    paddingTop: 0,
   },
   keyboardContainer: {
     flex: 1,

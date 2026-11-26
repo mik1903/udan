@@ -409,8 +409,6 @@ function createStyles(isDark: boolean) {
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
     justifyContent: 'center',
     padding: 16,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 16 : 16,
-    paddingBottom: Platform.OS === 'android' ? 24 : 16,
   },
   card: {
     backgroundColor: isDark ? '#16181F' : '#FFFFFF',

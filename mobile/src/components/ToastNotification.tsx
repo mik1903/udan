@@ -170,7 +170,7 @@ export function ToastNotification({ toast, onDismiss }: ToastNotificationProps) 
 const styles = StyleSheet.create({
   safeContainer: {
     position: 'absolute',
-    top: Platform.OS === 'ios' ? 44 : (StatusBar.currentHeight || 28) + 10,
+    top: Platform.OS === 'ios' ? 44 : 12,
     left: 0,
     right: 0,
     zIndex: 99999,

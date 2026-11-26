@@ -6048,7 +6048,7 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#F8F9FA',
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 0,
+    paddingTop: 0,
   },
   topHeader: {
     backgroundColor: '#F8F9FA',
@@ -6848,8 +6848,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 16 : 20,
-    paddingBottom: Platform.OS === 'android' ? 24 : 20,
+    paddingTop: 20,
+    paddingBottom: 20,
   },
   notificationCard: {
     width: '100%',

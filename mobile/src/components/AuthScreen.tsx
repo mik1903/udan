@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
     paddingHorizontal: 28,
-    paddingTop: Platform.OS === 'ios' ? 20 : (StatusBar.currentHeight || 28) + 16,
+    paddingTop: Platform.OS === 'ios' ? 20 : (StatusBar.currentHeight || 20),
     paddingBottom: Platform.OS === 'ios' ? 24 : 20,
   },
   headerRow: {

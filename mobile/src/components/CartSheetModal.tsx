@@ -993,7 +993,7 @@ function createStyles(isDark: boolean) {
     fullScreenBackdrop: {
       flex: 1,
       backgroundColor: isDark ? '#0B0D13' : '#FFFFFF',
-      paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 4 : 0,
+      paddingTop: 0,
     },
     keyboardContainer: {
       flex: 1,
