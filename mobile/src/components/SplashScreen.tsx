@@ -109,18 +109,10 @@ export function SplashScreen({ onSessionCheckComplete }: SplashScreenProps) {
     async function checkUserSession() {
       try {
         const presentationDuration = new Promise((resolve) => setTimeout(resolve, 1400));
-        let [profile] = await Promise.all([
+        const [profile] = await Promise.all([
           SupabaseAuth.getCurrentUser(),
           presentationDuration,
         ]);
-
-        if (!profile) {
-          try {
-            profile = await SupabaseAuth.signIn('mihirjariwala334@gmail.com', '123456');
-          } catch (autoLoginErr) {
-            console.warn('Auto login fallback failed:', autoLoginErr);
-          }
-        }
 
         if (isMounted) {
           // Smooth fade out into main app
