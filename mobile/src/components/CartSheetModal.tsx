@@ -566,13 +566,7 @@ export function CartSheetModal({
 
                         <TouchableOpacity
                           style={styles.stepBtn}
-                          onPress={() => {
-                            if (isWeighedOrMeasured(product.unit) && onOpenManualQuantity) {
-                              onOpenManualQuantity(product);
-                            } else {
-                              onAddToCart(product);
-                            }
-                          }}
+                          onPress={() => onAddToCart(product)}
                           hitSlop={{ top: 6, bottom: 6, left: 4, right: 6 }}
                         >
                           <PlusIcon size={12} color={isDark ? '#FFFFFF' : Colors.black} />

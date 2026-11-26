@@ -60,16 +60,12 @@ export function ProductCard({
   };
 
   const handleAddPress = () => {
-    if (isWeighed && onOpenManualQuantity) {
-      onOpenManualQuantity(product);
-    } else {
-      onAddToCart(product);
-    }
+    onAddToCart(product);
   };
 
   if (viewMode === 'list') {
     return (
-      <View
+      <TouchableOpacity
         style={[
           styles.listCard,
           inCart && styles.listCardInCart,
@@ -79,12 +75,11 @@ export function ProductCard({
             borderColor: inCart ? '#FFFFFF' : '#2A2E39',
           },
         ]}
+        onPress={handleCardPress}
+        activeOpacity={0.88}
       >
-        {/* Left: Avatar Touchable */}
-        <TouchableOpacity
-          onPress={handleCardPress}
-          activeOpacity={0.8}
-        >
+        {/* Left: Avatar */}
+        <View>
           {product.imageUrl ? (
             <Image
               source={{ uri: product.imageUrl }}
@@ -96,16 +91,12 @@ export function ProductCard({
               <Text style={[styles.listMonogramText, isDarkMode && { color: '#FFFFFF' }]}>{monogram}</Text>
             </View>
           )}
-        </TouchableOpacity>
+        </View>
 
         {/* Right: Main 2-row layout */}
         <View style={styles.listMainContent}>
           {/* Row 1: Product Name (left) & Price (right) */}
-          <TouchableOpacity
-            style={styles.listTopRow}
-            onPress={handleCardPress}
-            activeOpacity={0.8}
-          >
+          <View style={styles.listTopRow}>
             <Text
               style={[styles.listProductName, isDarkMode && { color: '#FFFFFF' }]}
               numberOfLines={1}
@@ -127,15 +118,11 @@ export function ProductCard({
                 </Text>
               ) : null}
             </View>
-          </TouchableOpacity>
+          </View>
 
           {/* Row 2: SKU & Stock pill (left) & Action button / Stepper (right) */}
           <View style={styles.listBottomRow}>
-            <TouchableOpacity
-              style={styles.listMetaArea}
-              onPress={handleCardPress}
-              activeOpacity={0.8}
-            >
+            <View style={styles.listMetaArea}>
               <Text
                 style={[styles.listSkuText, isDarkMode && { color: '#94A3B8' }]}
                 numberOfLines={1}
@@ -168,7 +155,7 @@ export function ProductCard({
                   {isOut ? 'Out' : `${formatQuantityWithUnit(availableStock, product.unit)} left`}
                 </Text>
               </View>
-            </TouchableOpacity>
+            </View>
 
             <View style={styles.listActionArea}>
               {isOut ? (
@@ -221,13 +208,7 @@ export function ProductCard({
 
                   <TouchableOpacity
                     style={styles.stepBtn}
-                    onPress={() => {
-                      if (isWeighed && onOpenManualQuantity) {
-                        onOpenManualQuantity(product);
-                      } else {
-                        onAddToCart(product);
-                      }
-                    }}
+                    onPress={() => onAddToCart(product)}
                   >
                     <PlusIcon size={12} color={isDarkMode ? '#FFFFFF' : Colors.black} />
                   </TouchableOpacity>
@@ -244,12 +225,12 @@ export function ProductCard({
             </View>
           </View>
         </View>
-      </View>
+      </TouchableOpacity>
     );
   }
 
   return (
-    <View
+    <TouchableOpacity
       style={[
         styles.card,
         inCart && styles.cardInCart,
@@ -259,12 +240,10 @@ export function ProductCard({
           borderColor: inCart ? '#FFFFFF' : '#2A2E39',
         },
       ]}
+      onPress={handleCardPress}
+      activeOpacity={0.88}
     >
-      <TouchableOpacity
-        style={styles.gridTouchableArea}
-        onPress={handleCardPress}
-        activeOpacity={0.85}
-      >
+      <View style={styles.gridTouchableArea}>
         {/* Top Section: Monogram Avatar or Product Image + Category + Stock Pill */}
         <View style={styles.topRow}>
           {product.imageUrl ? (
@@ -330,7 +309,7 @@ export function ProductCard({
             ]}
           />
         </View>
-      </TouchableOpacity>
+      </View>
 
       {/* Footer: Price & Cart Action */}
       <View style={styles.footerRow}>
@@ -402,13 +381,7 @@ export function ProductCard({
 
             <TouchableOpacity
               style={styles.stepBtn}
-              onPress={() => {
-                if (isWeighed && onOpenManualQuantity) {
-                  onOpenManualQuantity(product);
-                } else {
-                  onAddToCart(product);
-                }
-              }}
+              onPress={() => onAddToCart(product)}
             >
               <PlusIcon size={12} color={isDarkMode ? '#FFFFFF' : Colors.black} />
             </TouchableOpacity>
@@ -424,7 +397,7 @@ export function ProductCard({
           </TouchableOpacity>
         )}
       </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 

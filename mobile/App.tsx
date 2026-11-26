@@ -1462,12 +1462,6 @@ export default function App() {
       return;
     }
 
-    if (isWeighedOrMeasured(product.unit)) {
-      const existing = cart.find((item) => item.product.id === product.id);
-      setManualQtyProduct({ product, quantity: existing ? existing.quantity : 0 });
-      return;
-    }
-
     setCart((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       if (existing) {
