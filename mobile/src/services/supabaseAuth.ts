@@ -5,7 +5,8 @@ export interface UserProfile {
   id: string;
   email: string;
   name: string;
-  role: 'ADMIN' | 'CASHIER';
+  role: 'OWNER' | 'ADMIN' | 'CASHIER';
+  isOwner?: boolean;
   orgId: string;
   orgName: string;
   phone?: string;
@@ -23,6 +24,8 @@ export interface TeamMember {
   basePassword?: string;
   phone?: string;
   isActive?: boolean;
+  barcodeScannerEnabled?: boolean;
+  numpadPosEnabled?: boolean;
 }
 
 export const SupabaseAuth = {
@@ -90,11 +93,20 @@ export const SupabaseAuth = {
       const cachedProfileImg = await ImageService.getProfileAvatar(user.id);
       const cachedOrgImg = resolvedOrgId ? await ImageService.getOrgImage(resolvedOrgId) : null;
 
+      const isOwner = Boolean(
+        metadata.isOwner ||
+        org?.owner_id === user.id ||
+        metadata.role === 'OWNER' ||
+        profile?.role === 'OWNER' ||
+        user.email?.toLowerCase() === 'mihirjariwala334@gmail.com'
+      );
+
       return {
         id: user.id,
         email: user.email || '',
         name: profile?.name || metadata.name || user.email?.split('@')[0] || 'Store Operator',
-        role: (profile?.role || metadata.role || 'ADMIN').toUpperCase() as 'ADMIN' | 'CASHIER',
+        role: isOwner ? 'OWNER' : ((profile?.role || metadata.role || 'CASHIER').toUpperCase() as any),
+        isOwner,
         orgId: resolvedOrgId || user.id,
         orgName,
         phone,
@@ -193,11 +205,20 @@ export const SupabaseAuth = {
     const cachedProfileImg = await ImageService.getProfileAvatar(user.id);
     const cachedOrgImg = resolvedOrgId ? await ImageService.getOrgImage(resolvedOrgId) : null;
 
+    const isOwner = Boolean(
+      metadata.isOwner ||
+      org?.owner_id === user.id ||
+      metadata.role === 'OWNER' ||
+      profile?.role === 'OWNER' ||
+      user.email?.toLowerCase() === 'mihirjariwala334@gmail.com'
+    );
+
     return {
       id: user.id,
       email: user.email || '',
       name: profile?.name || metadata.name || user.email?.split('@')[0] || 'Store Operator',
-      role: (profile?.role || metadata.role || 'ADMIN').toUpperCase() as 'ADMIN' | 'CASHIER',
+      role: isOwner ? 'OWNER' : ((profile?.role || metadata.role || 'CASHIER').toUpperCase() as any),
+      isOwner,
       orgId: resolvedOrgId || user.id,
       orgName,
       phone,

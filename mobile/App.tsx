@@ -144,7 +144,14 @@ export default function App() {
   const [user, setUser] = useState<any>(null);
   const [organization, setOrganization] = useState<any>(null);
   const isGstStore = Boolean(organization?.gstNumber && organization.gstNumber !== 'Not Registered');
-  const [activeUserRole, setActiveUserRole] = useState<'OWNER' | 'CASHIER'>('OWNER');
+  const [activeUserRole, setActiveUserRole] = useState<'OWNER' | 'ADMIN' | 'CASHIER'>('OWNER');
+  const isStoreOwner = Boolean(
+    user?.isOwner ||
+    user?.role === 'OWNER' ||
+    activeUserRole === 'OWNER' ||
+    organization?.owner_id === user?.id ||
+    user?.email?.toLowerCase() === 'mihirjariwala334@gmail.com'
+  );
   const [authModalVisible, setAuthModalVisible] = useState<boolean>(true);
   const [editOrgModalVisible, setEditOrgModalVisible] = useState<boolean>(false);
 
@@ -311,6 +318,10 @@ export default function App() {
   const [newMemberPassword, setNewMemberPassword] = useState<string>('UdanPass2026!');
   const [isAddingUser, setIsAddingUser] = useState<boolean>(false);
   const [addUserError, setAddUserError] = useState<string | null>(null);
+  const [newMemberBarcodeEnabled, setNewMemberBarcodeEnabled] = useState<boolean>(true);
+  const [newMemberNumpadEnabled, setNewMemberNumpadEnabled] = useState<boolean>(true);
+  const [orgBarcodeDefault, setOrgBarcodeDefault] = useState<boolean>(true);
+  const [orgNumpadDefault, setOrgNumpadDefault] = useState<boolean>(true);
 
   // Edit Staff Member State
   const [editUserModalVisible, setEditUserModalVisible] = useState<boolean>(false);
@@ -379,6 +390,66 @@ export default function App() {
       current[key] = value;
       await AsyncStorage.setItem('@udan_app_settings', JSON.stringify(current));
     } catch {}
+  };
+
+  const loadOrgFeatureDefaults = async (orgId?: string) => {
+    try {
+      const targetOrg = orgId || organization?.id || user?.orgId;
+      if (!targetOrg) return;
+      const stored = await AsyncStorage.getItem(`@udan_org_feature_defaults_${targetOrg}`);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed.barcodeScannerEnabled !== undefined) setOrgBarcodeDefault(parsed.barcodeScannerEnabled);
+        if (parsed.numpadPosEnabled !== undefined) setOrgNumpadDefault(parsed.numpadPosEnabled);
+      }
+    } catch {}
+  };
+
+  const updateBarcodeSetting = async (val: boolean) => {
+    setBarcodeScannerEnabled(val);
+    await updateAppSetting('barcodeScannerEnabled', val);
+    if (isStoreOwner) {
+      setOrgBarcodeDefault(val);
+      const targetOrg = organization?.id || user?.orgId;
+      if (targetOrg) {
+        try {
+          const stored = await AsyncStorage.getItem(`@udan_org_feature_defaults_${targetOrg}`);
+          const parsed = stored ? JSON.parse(stored) : {};
+          parsed.barcodeScannerEnabled = val;
+          await AsyncStorage.setItem(`@udan_org_feature_defaults_${targetOrg}`, JSON.stringify(parsed));
+          await supabase.auth.updateUser({
+            data: {
+              orgFeatureDefaults: parsed,
+            },
+          });
+        } catch {}
+      }
+    }
+  };
+
+  const updateNumpadSetting = async (val: boolean) => {
+    setNumpadPosEnabled(val);
+    await updateAppSetting('numpadPosEnabled', val);
+    if (!val && posMode === 'NUMPAD') {
+      setPosMode('CATALOG');
+    }
+    if (isStoreOwner) {
+      setOrgNumpadDefault(val);
+      const targetOrg = organization?.id || user?.orgId;
+      if (targetOrg) {
+        try {
+          const stored = await AsyncStorage.getItem(`@udan_org_feature_defaults_${targetOrg}`);
+          const parsed = stored ? JSON.parse(stored) : {};
+          parsed.numpadPosEnabled = val;
+          await AsyncStorage.setItem(`@udan_org_feature_defaults_${targetOrg}`, JSON.stringify(parsed));
+          await supabase.auth.updateUser({
+            data: {
+              orgFeatureDefaults: parsed,
+            },
+          });
+        } catch {}
+      }
+    }
   };
 
   const updateCatalogLayout = (layout: 'grid' | 'list') => {
@@ -771,11 +842,21 @@ export default function App() {
 
   const handleAuthSuccess = async (profile: UserProfile) => {
     const cleanGst = profile.gstNumber && profile.gstNumber !== 'Not Registered' ? profile.gstNumber : undefined;
+    const isOwner = Boolean(
+      profile.isOwner ||
+      profile.role === 'OWNER' ||
+      profile.email?.toLowerCase() === 'mihirjariwala334@gmail.com'
+    );
+    const resolvedRole: 'OWNER' | 'ADMIN' | 'CASHIER' = isOwner
+      ? 'OWNER'
+      : (profile.role === 'ADMIN' ? 'ADMIN' : 'CASHIER');
+
     setUser({
       id: profile.id,
       name: profile.name,
       email: profile.email,
-      role: profile.role,
+      role: resolvedRole,
+      isOwner,
       phone: profile.phone,
       avatarUrl: profile.profileImage,
     });
@@ -788,9 +869,36 @@ export default function App() {
       currency: 'INR',
       orgImage: profile.orgImage,
     });
-    setActiveUserRole(profile.role === 'ADMIN' ? 'OWNER' : 'CASHIER');
+    setActiveUserRole(resolvedRole);
     setIsAuthenticated(true);
     setAuthModalVisible(false);
+
+    await loadOrgFeatureDefaults(profile.orgId);
+
+    // Apply terminal settings: user's personal settings, or inherit from org default
+    try {
+      const userSettingsKey = `@udan_app_settings_${profile.id}`;
+      const storedUser = await AsyncStorage.getItem(userSettingsKey);
+      if (storedUser) {
+        const parsed = JSON.parse(storedUser);
+        if (parsed.barcodeScannerEnabled !== undefined) setBarcodeScannerEnabled(parsed.barcodeScannerEnabled);
+        if (parsed.numpadPosEnabled !== undefined) setNumpadPosEnabled(parsed.numpadPosEnabled);
+      } else if (!isOwner) {
+        const orgDefaultsKey = `@udan_org_feature_defaults_${profile.orgId}`;
+        const storedOrgDef = await AsyncStorage.getItem(orgDefaultsKey);
+        const orgDef = storedOrgDef ? JSON.parse(storedOrgDef) : {};
+
+        const initBarcode = orgDef.barcodeScannerEnabled !== undefined ? orgDef.barcodeScannerEnabled : true;
+        const initNumpad = orgDef.numpadPosEnabled !== undefined ? orgDef.numpadPosEnabled : true;
+
+        setBarcodeScannerEnabled(initBarcode);
+        setNumpadPosEnabled(initNumpad);
+        await AsyncStorage.setItem(userSettingsKey, JSON.stringify({
+          barcodeScannerEnabled: initBarcode,
+          numpadPosEnabled: initNumpad,
+        }));
+      }
+    } catch {}
 
     await refreshAllData(profile.orgId);
   };
@@ -806,6 +914,10 @@ export default function App() {
     constitution?: string;
     owners?: string[];
   }) => {
+    if (!isStoreOwner) {
+      Alert.alert('Access Denied', 'Only the organization owner can edit business details.');
+      return;
+    }
     const orgId = organization?.id || user?.orgId || user?.id;
     if (!orgId) return;
     try {
@@ -1169,6 +1281,10 @@ export default function App() {
   }
 
   const handleAddUserSubmit = async () => {
+    if (!isStoreOwner) {
+      setAddUserError('Only the store owner can add team members.');
+      return;
+    }
     setAddUserError(null);
     if (!newMemberName.trim()) {
       setAddUserError('Please enter full name.');
@@ -1190,6 +1306,8 @@ export default function App() {
       email: newMemberEmail.trim().toLowerCase(),
       role: newMemberRole,
       basePassword: newMemberPassword.trim() || 'UdanPass2026!',
+      barcodeScannerEnabled: newMemberBarcodeEnabled,
+      numpadPosEnabled: newMemberNumpadEnabled,
     };
 
     setIsAddingUser(true);
@@ -1218,6 +1336,10 @@ export default function App() {
   };
 
   const handleRemoveTeamMember = (member: TeamMember) => {
+    if (!isStoreOwner) {
+      Alert.alert('Access Denied', 'Only the store owner can remove team members.');
+      return;
+    }
     Alert.alert(
       'Remove Staff Member',
       `Revoke retail terminal access for ${member.name} (${member.email})?`,
@@ -1249,6 +1371,10 @@ export default function App() {
   };
 
   const handleToggleMemberActive = (member: TeamMember) => {
+    if (!isStoreOwner) {
+      Alert.alert('Access Denied', 'Only the store owner can modify account status.');
+      return;
+    }
     const isCurrentlyActive = member.isActive !== false;
     const actionWord = isCurrentlyActive ? 'Disable' : 'Reactivate';
     Alert.alert(
@@ -1288,7 +1414,13 @@ export default function App() {
     phone?: string;
     isActive: boolean;
     newPassword?: string;
+    barcodeScannerEnabled?: boolean;
+    numpadPosEnabled?: boolean;
   }) => {
+    if (!isStoreOwner && updates.id !== user?.id) {
+      Alert.alert('Access Denied', 'Only the store owner can edit team members.');
+      return;
+    }
     const orgId = organization?.id || user?.id || 'cb64a099-71de-4be8-b809-09d93605ca05';
 
     if (isEditingOwner || updates.id === user?.id) {
@@ -2626,7 +2758,7 @@ export default function App() {
             products={products}
             organization={organization}
             holdOrdersCount={holdOrdersCount}
-            isAdmin={activeUserRole === 'OWNER'}
+            isAdmin={isStoreOwner || activeUserRole === 'ADMIN'}
             refreshing={isRefreshing}
             onRefresh={handleUserPullToRefresh}
             onOpenNewProduct={handleOpenNewProduct}
@@ -3041,14 +3173,16 @@ export default function App() {
                   <StoreIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} />
                   <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Organization Details</Text>
                 </View>
-                <TouchableOpacity
-                  style={[styles.editOrgBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
-                  onPress={() => setEditOrgModalVisible(true)}
-                  activeOpacity={0.8}
-                >
-                  <EditIcon size={13} color={isDarkMode ? '#FFFFFF' : Colors.textPrimary} />
-                  <Text style={[styles.editOrgBtnText, isDarkMode && { color: '#FFFFFF' }]}>Edit</Text>
-                </TouchableOpacity>
+                {isStoreOwner && (
+                  <TouchableOpacity
+                    style={[styles.editOrgBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
+                    onPress={() => setEditOrgModalVisible(true)}
+                    activeOpacity={0.8}
+                  >
+                    <EditIcon size={13} color={isDarkMode ? '#FFFFFF' : Colors.textPrimary} />
+                    <Text style={[styles.editOrgBtnText, isDarkMode && { color: '#FFFFFF' }]}>Edit</Text>
+                  </TouchableOpacity>
+                )}
               </View>
 
               <View style={styles.profileHeader}>
@@ -3096,12 +3230,12 @@ export default function App() {
                   style={[styles.editOrgBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
                   onPress={() => handleOpenEditMember({
                     id: user?.id || 'admin-profile',
-                    name: user?.name || 'Store Owner',
+                    name: user?.name || (isStoreOwner ? 'Store Owner' : 'Store Operator'),
                     email: user?.email || '',
-                    role: 'ADMIN',
+                    role: isStoreOwner ? 'ADMIN' : (user?.role || 'CASHIER'),
                     phone: user?.phone,
                     isActive: true,
-                  }, true)}
+                  }, isStoreOwner)}
                   activeOpacity={0.8}
                 >
                   <Text style={[styles.editOrgBtnText, isDarkMode && { color: '#FFFFFF' }]}>Edit</Text>
@@ -3146,10 +3280,16 @@ export default function App() {
 
               <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>Access Role</Text>
-                <View style={[styles.roleBadge, user?.role === 'ADMIN' ? styles.roleBadgeAdmin : styles.roleBadgeCashier]}>
-                  <ShieldCheckIcon size={12} color={user?.role === 'ADMIN' ? '#92400E' : '#1E40AF'} />
-                  <Text style={[styles.roleBadgeText, user?.role === 'ADMIN' ? styles.roleBadgeTextAdmin : styles.roleBadgeTextCashier]}>
-                    {user?.role === 'ADMIN' ? 'ADMIN (Full Access)' : 'CASHIER (Billing Only)'}
+                <View style={[
+                  styles.roleBadge,
+                  isStoreOwner ? styles.roleBadgeOwner : (user?.role === 'ADMIN' ? styles.roleBadgeAdmin : styles.roleBadgeCashier)
+                ]}>
+                  <ShieldCheckIcon size={12} color={isStoreOwner ? '#059669' : (user?.role === 'ADMIN' ? '#92400E' : '#1E40AF')} />
+                  <Text style={[
+                    styles.roleBadgeText,
+                    isStoreOwner ? styles.roleBadgeTextOwner : (user?.role === 'ADMIN' ? styles.roleBadgeTextAdmin : styles.roleBadgeTextCashier)
+                  ]}>
+                    {isStoreOwner ? 'OWNER (Store & Staff Control)' : (user?.role === 'ADMIN' ? 'ADMIN (Store Operations)' : 'CASHIER (Billing Only)')}
                   </Text>
                 </View>
               </View>
@@ -3162,14 +3302,20 @@ export default function App() {
                   <UsersIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} />
                   <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Team & Staff Access</Text>
                 </View>
-                <TouchableOpacity
-                  style={[styles.addStaffHeaderBtn, isDarkMode && { backgroundColor: '#FFFFFF' }]}
-                  onPress={() => setAddUserModalVisible(true)}
-                  activeOpacity={0.85}
-                >
-                  <PlusIcon size={12} color={isDarkMode ? '#0F1115' : '#FFFFFF'} strokeWidth={2.6} />
-                  <Text style={[styles.addStaffHeaderBtnText, isDarkMode && { color: '#0F1115' }]}>Add User</Text>
-                </TouchableOpacity>
+                {isStoreOwner && (
+                  <TouchableOpacity
+                    style={[styles.addStaffHeaderBtn, isDarkMode && { backgroundColor: '#FFFFFF' }]}
+                    onPress={() => {
+                      setNewMemberBarcodeEnabled(orgBarcodeDefault);
+                      setNewMemberNumpadEnabled(orgNumpadDefault);
+                      setAddUserModalVisible(true);
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <PlusIcon size={12} color={isDarkMode ? '#0F1115' : '#FFFFFF'} strokeWidth={2.6} />
+                    <Text style={[styles.addStaffHeaderBtnText, isDarkMode && { color: '#0F1115' }]}>Add User</Text>
+                  </TouchableOpacity>
+                )}
               </View>
 
               <Text style={[styles.profileSectionSubtitle, isDarkMode && { color: '#94A3B8' }]}>
@@ -3187,12 +3333,12 @@ export default function App() {
                   style={styles.memberInfo}
                   onPress={() => handleOpenEditMember({
                     id: user?.id || 'admin-profile',
-                    name: user?.name || 'Store Owner',
+                    name: user?.name || (isStoreOwner ? 'Store Owner' : 'Store Operator'),
                     email: user?.email || '',
-                    role: 'ADMIN',
+                    role: isStoreOwner ? 'ADMIN' : (user?.role || 'CASHIER'),
                     phone: user?.phone,
                     isActive: true,
-                  }, true)}
+                  }, isStoreOwner)}
                   activeOpacity={0.7}
                 >
                   <View style={styles.memberNameRow}>
@@ -3204,20 +3350,22 @@ export default function App() {
                   <Text style={[styles.memberEmail, isDarkMode && { color: '#94A3B8' }]}>{user?.email || 'admin@store.in'}</Text>
                 </TouchableOpacity>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <View style={[styles.roleBadge, styles.roleBadgeAdmin]}>
-                    <ShieldCheckIcon size={11} color="#92400E" />
-                    <Text style={[styles.roleBadgeText, styles.roleBadgeTextAdmin]}>ADMIN</Text>
+                  <View style={[styles.roleBadge, isStoreOwner ? styles.roleBadgeOwner : (user?.role === 'ADMIN' ? styles.roleBadgeAdmin : styles.roleBadgeCashier)]}>
+                    <ShieldCheckIcon size={11} color={isStoreOwner ? '#059669' : (user?.role === 'ADMIN' ? '#92400E' : '#1E40AF')} />
+                    <Text style={[styles.roleBadgeText, isStoreOwner ? styles.roleBadgeTextOwner : (user?.role === 'ADMIN' ? styles.roleBadgeTextAdmin : styles.roleBadgeTextCashier)]}>
+                      {isStoreOwner ? 'OWNER' : (user?.role === 'ADMIN' ? 'ADMIN' : 'CASHIER')}
+                    </Text>
                   </View>
                   <TouchableOpacity
                     style={[styles.memberEditBtn, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}
                     onPress={() => handleOpenEditMember({
                       id: user?.id || 'admin-profile',
-                      name: user?.name || 'Store Owner',
+                      name: user?.name || (isStoreOwner ? 'Store Owner' : 'Store Operator'),
                       email: user?.email || '',
-                      role: 'ADMIN',
+                      role: isStoreOwner ? 'ADMIN' : (user?.role || 'CASHIER'),
                       phone: user?.phone,
                       isActive: true,
-                    }, true)}
+                    }, isStoreOwner)}
                     hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                     activeOpacity={0.75}
                   >
@@ -3255,8 +3403,8 @@ export default function App() {
                       </View>
                       <TouchableOpacity
                         style={styles.memberInfo}
-                        onPress={() => handleOpenEditMember(member, false)}
-                        activeOpacity={0.7}
+                        onPress={() => isStoreOwner && handleOpenEditMember(member, false)}
+                        activeOpacity={isStoreOwner ? 0.7 : 1}
                       >
                         <View style={styles.memberNameRow}>
                           <Text
@@ -3279,14 +3427,72 @@ export default function App() {
                         </Text>
                       </TouchableOpacity>
 
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <View
-                          style={[
-                            styles.roleBadge,
-                            member.role === 'ADMIN' ? styles.roleBadgeAdmin : styles.roleBadgeCashier,
-                            !isMemberActive && { opacity: 0.6 },
-                          ]}
-                        >
+                      {isStoreOwner && (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <View
+                            style={[
+                              styles.roleBadge,
+                              member.role === 'ADMIN' ? styles.roleBadgeAdmin : styles.roleBadgeCashier,
+                              !isMemberActive && { opacity: 0.6 },
+                            ]}
+                          >
+                            <ShieldCheckIcon
+                              size={11}
+                              color={member.role === 'ADMIN' ? '#92400E' : '#1E40AF'}
+                            />
+                            <Text
+                              style={[
+                                styles.roleBadgeText,
+                                member.role === 'ADMIN'
+                                  ? styles.roleBadgeTextAdmin
+                                  : styles.roleBadgeTextCashier,
+                              ]}
+                            >
+                              {member.role}
+                            </Text>
+                          </View>
+
+                          {/* Quick Toggle Active / Disabled Button */}
+                          <TouchableOpacity
+                            style={[
+                              styles.memberActionBtn,
+                              isMemberActive ? styles.memberDisableBtn : styles.memberEnableBtn,
+                            ]}
+                            onPress={() => handleToggleMemberActive(member)}
+                            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                            activeOpacity={0.75}
+                          >
+                            {isMemberActive ? (
+                              <PowerIcon size={13} color="#64748B" strokeWidth={2.2} />
+                            ) : (
+                              <UserCheckIcon size={13} color="#10B981" strokeWidth={2.4} />
+                            )}
+                          </TouchableOpacity>
+
+                          {/* Edit Button */}
+                          <TouchableOpacity
+                            style={styles.memberEditBtn}
+                            onPress={() => handleOpenEditMember(member, false)}
+                            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                            activeOpacity={0.75}
+                          >
+                            <EditIcon size={12} color="#4B5563" strokeWidth={2.2} />
+                          </TouchableOpacity>
+
+                          {/* Delete Button */}
+                          <TouchableOpacity
+                            style={styles.memberDeleteBtn}
+                            onPress={() => handleRemoveTeamMember(member)}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            activeOpacity={0.75}
+                          >
+                            <TrashIcon size={13} color={Colors.red} />
+                          </TouchableOpacity>
+                        </View>
+                      )}
+
+                      {!isStoreOwner && (
+                        <View style={[styles.roleBadge, member.role === 'ADMIN' ? styles.roleBadgeAdmin : styles.roleBadgeCashier]}>
                           <ShieldCheckIcon
                             size={11}
                             color={member.role === 'ADMIN' ? '#92400E' : '#1E40AF'}
@@ -3302,52 +3508,19 @@ export default function App() {
                             {member.role}
                           </Text>
                         </View>
-
-                        {/* Quick Toggle Active / Disabled Button */}
-                        <TouchableOpacity
-                          style={[
-                            styles.memberActionBtn,
-                            isMemberActive ? styles.memberDisableBtn : styles.memberEnableBtn,
-                          ]}
-                          onPress={() => handleToggleMemberActive(member)}
-                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                          activeOpacity={0.75}
-                        >
-                          {isMemberActive ? (
-                            <PowerIcon size={13} color="#64748B" strokeWidth={2.2} />
-                          ) : (
-                            <UserCheckIcon size={13} color="#10B981" strokeWidth={2.4} />
-                          )}
-                        </TouchableOpacity>
-
-                        {/* Edit Button */}
-                        <TouchableOpacity
-                          style={styles.memberEditBtn}
-                          onPress={() => handleOpenEditMember(member, false)}
-                          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                          activeOpacity={0.75}
-                        >
-                          <EditIcon size={12} color="#4B5563" strokeWidth={2.2} />
-                        </TouchableOpacity>
-
-                        {/* Delete Button */}
-                        <TouchableOpacity
-                          style={styles.memberDeleteBtn}
-                          onPress={() => handleRemoveTeamMember(member)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          activeOpacity={0.75}
-                        >
-                          <TrashIcon size={13} color={Colors.red} />
-                        </TouchableOpacity>
-                      </View>
+                      )}
                     </View>
                   );
                 })}
 
-              {teamMembers.filter((member) => member.email?.toLowerCase() !== user?.email?.toLowerCase()).length === 0 && (
+              {isStoreOwner && teamMembers.filter((member) => member.email?.toLowerCase() !== user?.email?.toLowerCase()).length === 0 && (
                 <TouchableOpacity
                   style={styles.emptyTeamPrompt}
-                  onPress={() => setAddUserModalVisible(true)}
+                  onPress={() => {
+                    setNewMemberBarcodeEnabled(orgBarcodeDefault);
+                    setNewMemberNumpadEnabled(orgNumpadDefault);
+                    setAddUserModalVisible(true);
+                  }}
                   activeOpacity={0.8}
                 >
                   <PlusIcon size={13} color={Colors.muted} strokeWidth={2.4} />
@@ -3647,20 +3820,23 @@ export default function App() {
 
               <View style={[styles.settingToggleRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={styles.settingToggleContent}>
-                  <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Quick Numpad POS (Calculator)</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Quick Numpad POS (Calculator)</Text>
+                    {isStoreOwner && (
+                      <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 4, borderWidth: 1, borderColor: '#86EFAC' }}>
+                        <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#15803D' }}>ORG DEFAULT</Text>
+                      </View>
+                    )}
+                  </View>
                   <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
-                    Fast calculator screen in POS for instant ₹ billing without selecting catalog items
+                    {isStoreOwner
+                      ? 'Store default: Fast calculator ₹ billing mode. New staff inherit this default setting (staff can optionally customize in their settings).'
+                      : 'Fast calculator screen in POS for instant ₹ billing without selecting catalog items (optional)'}
                   </Text>
                 </View>
                 <Switch
                   value={numpadPosEnabled}
-                  onValueChange={(val) => {
-                    setNumpadPosEnabled(val);
-                    updateAppSetting('numpadPosEnabled', val);
-                    if (!val && posMode === 'NUMPAD') {
-                      setPosMode('CATALOG');
-                    }
-                  }}
+                  onValueChange={updateNumpadSetting}
                   trackColor={{ false: '#E2E8F0', true: '#10B981' }}
                   thumbColor="#FFFFFF"
                 />
@@ -3668,17 +3844,23 @@ export default function App() {
 
               <View style={[styles.settingToggleRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={styles.settingToggleContent}>
-                  <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Continuous Barcode Scanner</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Continuous Barcode Scanner</Text>
+                    {isStoreOwner && (
+                      <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 4, borderWidth: 1, borderColor: '#86EFAC' }}>
+                        <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#15803D' }}>ORG DEFAULT</Text>
+                      </View>
+                    )}
+                  </View>
                   <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
-                    Enable "Beep-Beep" camera viewfinder and barcode icon in search bar
+                    {isStoreOwner
+                      ? 'Store default: "Beep-Beep" camera viewfinder & search scanner. New staff inherit this default setting (staff can optionally customize in their settings).'
+                      : 'Enable "Beep-Beep" camera viewfinder and barcode icon in search bar (optional)'}
                   </Text>
                 </View>
                 <Switch
                   value={barcodeScannerEnabled}
-                  onValueChange={(val) => {
-                    setBarcodeScannerEnabled(val);
-                    updateAppSetting('barcodeScannerEnabled', val);
-                  }}
+                  onValueChange={updateBarcodeSetting}
                   trackColor={{ false: '#E2E8F0', true: '#10B981' }}
                   thumbColor="#FFFFFF"
                 />
@@ -5913,6 +6095,39 @@ export default function App() {
                 editable={!isAddingUser}
               />
 
+              <Text style={[styles.fieldLabel, isDarkMode && { color: '#94A3B8' }]}>DEFAULT FEATURE ACCESS</Text>
+              <View style={[styles.modalFeatureCard, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}>
+                <View style={styles.modalFeatureRow}>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={[styles.modalFeatureTitle, isDarkMode && { color: '#FFFFFF' }]}>Continuous Barcode Scanner</Text>
+                    <Text style={[styles.modalFeatureDesc, isDarkMode && { color: '#94A3B8' }]}>
+                      Initial default: {newMemberBarcodeEnabled ? 'Enabled' : 'Disabled'} (inherited from store settings)
+                    </Text>
+                  </View>
+                  <Switch
+                    value={newMemberBarcodeEnabled}
+                    onValueChange={setNewMemberBarcodeEnabled}
+                    trackColor={{ false: '#E2E8F0', true: '#10B981' }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
+
+                <View style={[styles.modalFeatureRow, { borderTopWidth: 1, borderTopColor: isDarkMode ? '#2A2E39' : '#F1F5F9', marginTop: 10, paddingTop: 10 }]}>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={[styles.modalFeatureTitle, isDarkMode && { color: '#FFFFFF' }]}>Quick Numpad POS (Calculator)</Text>
+                    <Text style={[styles.modalFeatureDesc, isDarkMode && { color: '#94A3B8' }]}>
+                      Initial default: {newMemberNumpadEnabled ? 'Enabled' : 'Disabled'} (inherited from store settings)
+                    </Text>
+                  </View>
+                  <Switch
+                    value={newMemberNumpadEnabled}
+                    onValueChange={setNewMemberNumpadEnabled}
+                    trackColor={{ false: '#E2E8F0', true: '#10B981' }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
+              </View>
+
               {addUserError && (
                 <View style={styles.modalErrorBanner}>
                   <Text style={styles.modalErrorBannerText}>{addUserError}</Text>
@@ -6467,6 +6682,9 @@ const styles = StyleSheet.create({
   roleBadgeCashier: {
     backgroundColor: '#DBEAFE',
   },
+  roleBadgeOwner: {
+    backgroundColor: '#DCFCE7',
+  },
   roleBadgeText: {
     fontSize: 11,
     fontWeight: '700',
@@ -6476,6 +6694,33 @@ const styles = StyleSheet.create({
   },
   roleBadgeTextCashier: {
     color: '#1E40AF',
+  },
+  roleBadgeTextOwner: {
+    color: '#15803D',
+  },
+  modalFeatureCard: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 16,
+  },
+  modalFeatureRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalFeatureTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginBottom: 2,
+  },
+  modalFeatureDesc: {
+    fontSize: 11.5,
+    color: '#64748B',
+    lineHeight: 16,
   },
   cloudBadge: {
     flexDirection: 'row',

@@ -11,6 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   StatusBar,
+  Switch,
 } from 'react-native';
 import {
   CloseIcon,
@@ -37,6 +38,8 @@ interface EditUserModalProps {
     phone?: string;
     isActive: boolean;
     newPassword?: string;
+    barcodeScannerEnabled?: boolean;
+    numpadPosEnabled?: boolean;
   }) => Promise<void>;
   onToggleStatus?: (member: TeamMember) => void | Promise<void>;
 }
@@ -59,6 +62,8 @@ export function EditUserModal({
   const [isActive, setIsActive] = useState(true);
   const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [barcodeScannerEnabled, setBarcodeScannerEnabled] = useState(true);
+  const [numpadPosEnabled, setNumpadPosEnabled] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,6 +74,8 @@ export function EditUserModal({
       setRole((member.role as 'ADMIN' | 'CASHIER') || 'CASHIER');
       setPhone(member.phone || '');
       setIsActive(member.isActive !== false);
+      setBarcodeScannerEnabled(member.barcodeScannerEnabled !== false);
+      setNumpadPosEnabled(member.numpadPosEnabled !== false);
       setNewPassword('');
       setShowPassword(false);
       setError(null);
@@ -98,6 +105,8 @@ export function EditUserModal({
         phone: phone.trim() || undefined,
         isActive: isOwner ? true : isActive,
         newPassword: newPassword.trim() || undefined,
+        barcodeScannerEnabled,
+        numpadPosEnabled,
       });
       onClose();
     } catch (err: any) {
@@ -310,6 +319,36 @@ export function EditUserModal({
                     ? 'Account is active. Staff can log into POS terminal.'
                     : 'Account is suspended. Staff cannot log in until reactivated.'}
                 </Text>
+
+                {/* Feature Permissions managed by Owner */}
+                <Text style={styles.fieldLabel}>FEATURE ACCESS & TERMINAL DEFAULTS</Text>
+                <View style={styles.featureCard}>
+                  <View style={styles.featureRow}>
+                    <View style={{ flex: 1, paddingRight: 10 }}>
+                      <Text style={styles.featureTitle}>Continuous Barcode Scanner</Text>
+                      <Text style={styles.featureDesc}>Allow camera viewfinder & barcode lookup for this user</Text>
+                    </View>
+                    <Switch
+                      value={barcodeScannerEnabled}
+                      onValueChange={setBarcodeScannerEnabled}
+                      trackColor={{ false: '#E2E8F0', true: '#10B981' }}
+                      thumbColor="#FFFFFF"
+                    />
+                  </View>
+
+                  <View style={[styles.featureRow, { borderTopWidth: 1, borderTopColor: isDark ? '#2A2E39' : '#F1F5F9', marginTop: 10, paddingTop: 10 }]}>
+                    <View style={{ flex: 1, paddingRight: 10 }}>
+                      <Text style={styles.featureTitle}>Quick Numpad POS (Calculator)</Text>
+                      <Text style={styles.featureDesc}>Allow fast calculator billing mode for this user</Text>
+                    </View>
+                    <Switch
+                      value={numpadPosEnabled}
+                      onValueChange={setNumpadPosEnabled}
+                      trackColor={{ false: '#E2E8F0', true: '#10B981' }}
+                      thumbColor="#FFFFFF"
+                    />
+                  </View>
+                </View>
               </>
             )}
 
@@ -616,6 +655,30 @@ function createStyles(isDark: boolean) {
     color: isDark ? '#64748B' : '#6B7280',
     marginTop: 6,
     marginLeft: 2,
+  },
+  featureCard: {
+    backgroundColor: isDark ? '#181B22' : '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: isDark ? '#2E3544' : '#E2E8F0',
+    borderRadius: 14,
+    padding: 14,
+    marginTop: 6,
+  },
+  featureRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  featureTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: isDark ? '#F1F5F9' : '#1E293B',
+    marginBottom: 2,
+  },
+  featureDesc: {
+    fontSize: 11.5,
+    color: isDark ? '#94A3B8' : '#64748B',
+    lineHeight: 16,
   },
   passwordContainer: {
     flexDirection: 'row',

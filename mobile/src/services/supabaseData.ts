@@ -1428,26 +1428,38 @@ export const SupabaseData = {
       }
       const { data: profiles, error } = await query;
 
+      const { data: { user } } = await supabase.auth.getUser();
+      const metaMembers: TeamMember[] = Array.isArray(user?.user_metadata?.teamMembers) ? user.user_metadata.teamMembers : [];
+      const cachedRaw = await AsyncStorage.getItem(`@udan_team_${orgId}`);
+      const cachedMembers: TeamMember[] = cachedRaw ? JSON.parse(cachedRaw) : [];
+
       if (!error && profiles && profiles.length > 0) {
-        return profiles.map((p) => ({
-          id: p.id,
-          name: p.name,
-          email: p.email || '',
-          role: (p.role || 'CASHIER').toUpperCase() as 'ADMIN' | 'CASHIER',
-          phone: p.phone || undefined,
-          isActive: p.is_active !== false,
-        }));
+        return profiles.map((p) => {
+          const fromMeta = metaMembers.find((m) => m.id === p.id || m.email?.toLowerCase() === p.email?.toLowerCase());
+          const fromCache = cachedMembers.find((m) => m.id === p.id || m.email?.toLowerCase() === p.email?.toLowerCase());
+          return {
+            id: p.id,
+            name: p.name,
+            email: p.email || '',
+            role: (p.role || 'CASHIER').toUpperCase() as 'ADMIN' | 'CASHIER',
+            phone: p.phone || undefined,
+            isActive: p.is_active !== false,
+            barcodeScannerEnabled: fromMeta?.barcodeScannerEnabled !== undefined
+              ? fromMeta.barcodeScannerEnabled
+              : fromCache?.barcodeScannerEnabled,
+            numpadPosEnabled: fromMeta?.numpadPosEnabled !== undefined
+              ? fromMeta.numpadPosEnabled
+              : fromCache?.numpadPosEnabled,
+          };
+        });
       }
 
-      const { data: { user } } = await supabase.auth.getUser();
-      const metaMembers = user?.user_metadata?.teamMembers;
-      if (Array.isArray(metaMembers) && metaMembers.length > 0) {
+      if (metaMembers.length > 0) {
         return metaMembers;
       }
 
-      const cached = await AsyncStorage.getItem(`@udan_team_${orgId}`);
-      if (cached) {
-        return JSON.parse(cached);
+      if (cachedMembers.length > 0) {
+        return cachedMembers;
       }
       return [];
     } catch {
@@ -1474,6 +1486,8 @@ export const SupabaseData = {
             orgId: orgId,
             orgName: orgName || 'udan store',
             isOwner: false,
+            barcodeScannerEnabled: member.barcodeScannerEnabled,
+            numpadPosEnabled: member.numpadPosEnabled,
           },
         },
       });
@@ -1541,6 +1555,16 @@ export const SupabaseData = {
     } catch {}
 
     try {
+      await AsyncStorage.setItem(
+        `@udan_app_settings_${assignedId}`,
+        JSON.stringify({
+          barcodeScannerEnabled: member.barcodeScannerEnabled,
+          numpadPosEnabled: member.numpadPosEnabled,
+        })
+      );
+    } catch {}
+
+    try {
       await supabase.auth.updateUser({
         data: {
           teamMembers: updated,
@@ -1586,6 +1610,8 @@ export const SupabaseData = {
       phone?: string;
       isActive?: boolean;
       newPassword?: string;
+      barcodeScannerEnabled?: boolean;
+      numpadPosEnabled?: boolean;
     }
   ): Promise<TeamMember[]> {
     try {
@@ -1609,9 +1635,38 @@ export const SupabaseData = {
         await supabase.from('profiles').update(profileUpdates).eq('id', memberId);
       }
 
-      // Re-fetch updated list
-      const updated = await this.getTeamMembers(orgId);
+      // Re-fetch updated list & merge settings
+      const current = await this.getTeamMembers(orgId);
+      const updated = current.map((m) => {
+        if (m.id === memberId) {
+          return {
+            ...m,
+            ...(updates.name !== undefined ? { name: updates.name } : {}),
+            ...(updates.role !== undefined ? { role: updates.role } : {}),
+            ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
+            ...(updates.isActive !== undefined ? { isActive: updates.isActive } : {}),
+            ...(updates.barcodeScannerEnabled !== undefined ? { barcodeScannerEnabled: updates.barcodeScannerEnabled } : {}),
+            ...(updates.numpadPosEnabled !== undefined ? { numpadPosEnabled: updates.numpadPosEnabled } : {}),
+          };
+        }
+        return m;
+      });
+
       await AsyncStorage.setItem(`@udan_team_${orgId}`, JSON.stringify(updated));
+
+      // Persist per-user terminal preferences in local storage
+      try {
+        const userSettingsKey = `@udan_app_settings_${memberId}`;
+        const rawUserSet = await AsyncStorage.getItem(userSettingsKey);
+        const userSet = rawUserSet ? JSON.parse(rawUserSet) : {};
+        if (updates.barcodeScannerEnabled !== undefined) {
+          userSet.barcodeScannerEnabled = updates.barcodeScannerEnabled;
+        }
+        if (updates.numpadPosEnabled !== undefined) {
+          userSet.numpadPosEnabled = updates.numpadPosEnabled;
+        }
+        await AsyncStorage.setItem(userSettingsKey, JSON.stringify(userSet));
+      } catch {}
 
       try {
         await supabase.auth.updateUser({
