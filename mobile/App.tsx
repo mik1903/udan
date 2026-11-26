@@ -1,5 +1,5 @@
 import 'react-native-url-polyfill/auto';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   SafeAreaView,
   View,
@@ -19,6 +19,8 @@ import {
   ActivityIndicator,
   Switch,
   RefreshControl,
+  BackHandler,
+  ToastAndroid,
 } from 'react-native';
 import { io, Socket } from 'socket.io-client';
 import { Product, UpiAccount, Order, PaymentLog, ParkedCart, BusinessSuggestionContext } from './src/types';
@@ -29,6 +31,7 @@ LogBox.ignoreAllLogs(true);
 import { Colors } from './src/theme/colors';
 import {
   HomeIcon,
+  ArrowLeftIcon,
   CheckIcon,
   IsometricCubeIcon,
   ReceiptIcon,
@@ -383,6 +386,273 @@ export default function App() {
     updateAppSetting('catalogLayout', layout);
   };
 
+  // Tab Navigation History & Hardware Back Handler
+  const [tabHistory, setTabHistory] = useState<('HOME' | 'INVOICES' | 'POS' | 'REPORTS' | 'PROFILE' | 'SETTINGS')[]>(['HOME']);
+  const lastBackPressRef = useRef<number>(0);
+
+  useEffect(() => {
+    setTabHistory((prev) => {
+      if (prev.length === 0) return [activeTab];
+      if (prev[prev.length - 1] === activeTab) return prev;
+      return [...prev.slice(-20), activeTab];
+    });
+  }, [activeTab]);
+
+  const closeNewProductModal = useCallback(() => {
+    setNewProductModalVisible(false);
+    setNewProdImage(null);
+    setNewProdCategory('');
+    setNewProdIsNewCategory(false);
+    setNewProdCustomCategory('');
+    setNewProdCatDropdownVisible(false);
+    setNewProdScannerActive(false);
+    setNewProdGstDropdownVisible(false);
+  }, []);
+
+  const closeEditStockModal = useCallback(() => {
+    setEditStockModalVisible(false);
+    setEditStockImage(null);
+    setEditStockCatDropdownVisible(false);
+    setEditStockGstDropdownVisible(false);
+    setEditStockScannerActive(false);
+  }, []);
+
+  const navStateRef = useRef<any>({});
+  navStateRef.current = {
+    isAuthenticated,
+    activeTab,
+    tabHistory,
+    posMode,
+    searchQuery,
+    newProdCatDropdownVisible,
+    newProdGstDropdownVisible,
+    editStockCatDropdownVisible,
+    editStockGstDropdownVisible,
+    newProdScannerActive,
+    editStockScannerActive,
+    fabMenuVisible,
+    notificationModalVisible,
+    qrSheetVisible,
+    cartSheetVisible,
+    manualQtyOpen: manualQtyProduct !== null,
+    parkedCartsModalVisible,
+    checkoutModalVisible,
+    restockModalVisible,
+    newProductModalVisible,
+    addUpiModalVisible,
+    editStockModalVisible,
+    editUpiModalVisible,
+    deleteUpiModalVisible,
+    deleteProductModalVisible,
+    editOrgModalVisible,
+    editUserModalVisible,
+    addUserModalVisible,
+    isAddingUser,
+    whatsAppModalVisible,
+    customerDirectoryModalVisible,
+    thermalReceiptModalVisible,
+    continuousScannerVisible,
+    dayEndClosingModalVisible,
+  };
+
+  const handleGoBack = useCallback(() => {
+    const state = navStateRef.current;
+
+    // Unauthenticated state: Double back to exit
+    if (!state.isAuthenticated) {
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        BackHandler.exitApp();
+        return true;
+      }
+      lastBackPressRef.current = now;
+      if (Platform.OS === 'android') {
+        ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
+      }
+      return true;
+    }
+
+    // 1. Form dropdowns & scanner overlays inside modal views
+    if (state.newProdScannerActive) {
+      setNewProdScannerActive(false);
+      return true;
+    }
+    if (state.editStockScannerActive) {
+      setEditStockScannerActive(false);
+      return true;
+    }
+    if (state.newProdCatDropdownVisible) {
+      setNewProdCatDropdownVisible(false);
+      return true;
+    }
+    if (state.newProdGstDropdownVisible) {
+      setNewProdGstDropdownVisible(false);
+      return true;
+    }
+    if (state.editStockCatDropdownVisible) {
+      setEditStockCatDropdownVisible(false);
+      return true;
+    }
+    if (state.editStockGstDropdownVisible) {
+      setEditStockGstDropdownVisible(false);
+      return true;
+    }
+
+    // 2. Modals, Sheets & Overlays
+    if (state.fabMenuVisible) {
+      setFabMenuVisible(false);
+      return true;
+    }
+    if (state.notificationModalVisible) {
+      setNotificationModalVisible(false);
+      return true;
+    }
+    if (state.qrSheetVisible) {
+      setQrSheetVisible(false);
+      setCurrentOrder(null);
+      setQrCodeData(null);
+      return true;
+    }
+    if (state.cartSheetVisible) {
+      setCartSheetVisible(false);
+      return true;
+    }
+    if (state.manualQtyOpen) {
+      setManualQtyProduct(null);
+      return true;
+    }
+    if (state.parkedCartsModalVisible) {
+      setParkedCartsModalVisible(false);
+      return true;
+    }
+    if (state.checkoutModalVisible) {
+      setCheckoutModalVisible(false);
+      return true;
+    }
+    if (state.restockModalVisible) {
+      setRestockModalVisible(false);
+      return true;
+    }
+    if (state.newProductModalVisible) {
+      closeNewProductModal();
+      return true;
+    }
+    if (state.addUpiModalVisible) {
+      setAddUpiModalVisible(false);
+      return true;
+    }
+    if (state.editStockModalVisible) {
+      closeEditStockModal();
+      return true;
+    }
+    if (state.editUpiModalVisible) {
+      setEditUpiModalVisible(false);
+      return true;
+    }
+    if (state.deleteUpiModalVisible) {
+      setDeleteUpiModalVisible(false);
+      setUpiToDelete(null);
+      return true;
+    }
+    if (state.deleteProductModalVisible) {
+      setDeleteProductModalVisible(false);
+      setProductToDelete(null);
+      return true;
+    }
+    if (state.editOrgModalVisible) {
+      setEditOrgModalVisible(false);
+      return true;
+    }
+    if (state.editUserModalVisible) {
+      setEditUserModalVisible(false);
+      return true;
+    }
+    if (state.addUserModalVisible) {
+      if (!state.isAddingUser) {
+        setAddUserModalVisible(false);
+        setAddUserError(null);
+      }
+      return true;
+    }
+    if (state.whatsAppModalVisible) {
+      setWhatsAppModalVisible(false);
+      return true;
+    }
+    if (state.customerDirectoryModalVisible) {
+      setCustomerDirectoryModalVisible(false);
+      return true;
+    }
+    if (state.thermalReceiptModalVisible) {
+      setThermalReceiptModalVisible(false);
+      return true;
+    }
+    if (state.continuousScannerVisible) {
+      setContinuousScannerVisible(false);
+      return true;
+    }
+    if (state.dayEndClosingModalVisible) {
+      setDayEndClosingModalVisible(false);
+      return true;
+    }
+
+    // 3. Sub-modes (POS Numpad calculator -> switch back to Catalog)
+    if (state.activeTab === 'POS' && state.posMode === 'NUMPAD') {
+      setPosMode('CATALOG');
+      return true;
+    }
+
+    // 4. POS / Inventory Search Query
+    if (state.searchQuery && state.searchQuery.trim().length > 0) {
+      setSearchQuery('');
+      return true;
+    }
+
+    // 5. Tab Navigation History Stack
+    const currentHist = state.tabHistory;
+    if (currentHist && currentHist.length > 1) {
+      const nextHist = [...currentHist];
+      nextHist.pop(); // Remove active tab
+      const prevTab = nextHist[nextHist.length - 1];
+      navStateRef.current.tabHistory = nextHist;
+      setTabHistory(nextHist);
+      setActiveTab(prevTab);
+      return true;
+    }
+
+    // If active tab is not HOME, transition back to HOME
+    if (state.activeTab !== 'HOME') {
+      navStateRef.current.tabHistory = ['HOME'];
+      setTabHistory(['HOME']);
+      setActiveTab('HOME');
+      return true;
+    }
+
+    // 6. At HOME root: Double back press within 2000ms exits app
+    const now = Date.now();
+    if (now - lastBackPressRef.current < 2000) {
+      BackHandler.exitApp();
+      return true;
+    }
+
+    lastBackPressRef.current = now;
+    if (Platform.OS === 'android') {
+      ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
+    } else {
+      showToast({
+        id: Date.now().toString(),
+        title: 'Press back again to exit',
+        message: 'Tap back once more to close udan',
+        type: 'INFO',
+      });
+    }
+    return true;
+  }, [closeNewProductModal, closeEditStockModal]);
+
+  useEffect(() => {
+    const backSubscription = BackHandler.addEventListener('hardwareBackPress', handleGoBack);
+    return () => backSubscription.remove();
+  }, [handleGoBack]);
+
   // Load persisted parked customer carts on app launch
   useEffect(() => {
     async function loadParkedCarts() {
@@ -665,7 +935,7 @@ export default function App() {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'organizations' },
         (payload: any) => {
-          if (payload.new) {
+          if (payload.new && (!organization?.id || payload.new.id === organization.id)) {
             setOrganization((prev: any) => ({
               ...prev,
               id: payload.new.id,
@@ -724,7 +994,7 @@ export default function App() {
 
   async function loadOrganization(orgId?: string) {
     try {
-      const targetOrg = orgId || organization?.id || user?.orgId;
+      const targetOrg = orgId || organization?.id || user?.orgId || 'cb64a099-71de-4be8-b809-09d93605ca05';
       const org = await SupabaseData.getOrganization(targetOrg);
       if (org) {
         setOrganization((prev: any) => ({
@@ -747,7 +1017,7 @@ export default function App() {
   }
 
   async function refreshAllData(orgId?: string) {
-    const targetOrgId = orgId || organization?.id;
+    const targetOrgId = orgId || organization?.id || user?.orgId || 'cb64a099-71de-4be8-b809-09d93605ca05';
     await Promise.all([
       loadOrganization(targetOrgId),
       loadProducts(targetOrgId),
@@ -780,10 +1050,31 @@ export default function App() {
     }
   }
 
+  // Ensure inventory is always loaded when user is active
+  useEffect(() => {
+    if (isAuthenticated && products.length === 0) {
+      loadProducts(organization?.id || user?.orgId);
+    }
+  }, [isAuthenticated, organization?.id, user?.orgId, products.length]);
+
   async function loadProducts(orgId?: string) {
     try {
-      const targetOrg = orgId || organization?.id;
-      const list = await SupabaseData.getProducts(targetOrg);
+      const targetOrg = orgId || organization?.id || user?.orgId || 'cb64a099-71de-4be8-b809-09d93605ca05';
+      let list = await SupabaseData.getProducts(targetOrg);
+      if ((!list || list.length === 0) && targetOrg) {
+        list = await SupabaseData.getProducts();
+      }
+      if (!list || list.length === 0) {
+        try {
+          const cached = await AsyncStorage.getItem('@udan_cached_products_v1');
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed) && parsed.length > 0) list = parsed;
+          }
+        } catch {}
+      }
+      if (!list) list = [];
+
       const maxMap = await getMaxStockMap();
       let hasUpdates = false;
 
@@ -2311,7 +2602,7 @@ export default function App() {
             ]}
             onPress={() => {
               if (activeTab === 'SETTINGS') {
-                setActiveTab('POS');
+                handleGoBack();
               } else {
                 setActiveTab('SETTINGS');
               }
@@ -2737,27 +3028,7 @@ export default function App() {
           >
             {/* Store & Team Profile Header */}
             <View style={styles.settingsHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={[styles.settingsHeaderTitle, isDarkMode && { color: '#FFFFFF' }]}>Store & Team Profile</Text>
-                <TouchableOpacity
-                  style={[
-                    styles.profileHeaderRefreshBtn,
-                    isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' },
-                  ]}
-                  onPress={handleUserPullToRefresh}
-                  disabled={isRefreshing}
-                  activeOpacity={0.7}
-                >
-                  {isRefreshing ? (
-                    <ActivityIndicator size="small" color={isDarkMode ? '#34D399' : '#059669'} />
-                  ) : (
-                    <>
-                      <RefreshIcon size={12} color={isDarkMode ? '#34D399' : '#059669'} />
-                      <Text style={[styles.profileHeaderRefreshText, isDarkMode && { color: '#34D399' }]}>Refresh</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
+              <Text style={[styles.settingsHeaderTitle, isDarkMode && { color: '#FFFFFF' }]}>Store & Team Profile</Text>
               <Text style={[styles.settingsHeaderSub, isDarkMode && { color: '#94A3B8' }]}>
                 Manage organization identity, operator profile & staff permissions
               </Text>
@@ -2765,33 +3036,19 @@ export default function App() {
 
             {/* Organization Settings Card */}
             <View style={[styles.profileCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-              <View style={[styles.settingsSectionHeader, { justifyContent: 'space-between' }, isDarkMode && { borderBottomColor: '#20232B' }]}>
+              <View style={[styles.settingsSectionHeader, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <StoreIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} />
                   <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Organization Details</Text>
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <TouchableOpacity
-                    style={[styles.profileRefreshBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
-                    onPress={handleUserPullToRefresh}
-                    disabled={isRefreshing}
-                    activeOpacity={0.7}
-                  >
-                    {isRefreshing ? (
-                      <ActivityIndicator size="small" color={isDarkMode ? '#FFFFFF' : Colors.black} />
-                    ) : (
-                      <RefreshIcon size={13} color={isDarkMode ? '#FFFFFF' : Colors.black} />
-                    )}
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.editOrgBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
-                    onPress={() => setEditOrgModalVisible(true)}
-                    activeOpacity={0.8}
-                  >
-                    <EditIcon size={13} color={isDarkMode ? '#FFFFFF' : Colors.textPrimary} />
-                    <Text style={[styles.editOrgBtnText, isDarkMode && { color: '#FFFFFF' }]}>Edit</Text>
-                  </TouchableOpacity>
-                </View>
+                <TouchableOpacity
+                  style={[styles.editOrgBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
+                  onPress={() => setEditOrgModalVisible(true)}
+                  activeOpacity={0.8}
+                >
+                  <EditIcon size={13} color={isDarkMode ? '#FFFFFF' : Colors.textPrimary} />
+                  <Text style={[styles.editOrgBtnText, isDarkMode && { color: '#FFFFFF' }]}>Edit</Text>
+                </TouchableOpacity>
               </View>
 
               <View style={styles.profileHeader}>
@@ -3250,7 +3507,19 @@ export default function App() {
             {/* Settings Header */}
             <View style={styles.settingsHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={[styles.settingsHeaderTitle, isDarkMode && { color: '#FFFFFF' }]}>POS & App Settings</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <TouchableOpacity
+                    onPress={handleGoBack}
+                    style={[
+                      styles.settingsBackBtn,
+                      isDarkMode && { backgroundColor: '#1E2330', borderColor: '#2A2E39' },
+                    ]}
+                    activeOpacity={0.7}
+                  >
+                    <ArrowLeftIcon size={18} color={isDarkMode ? '#FFFFFF' : '#0F172A'} strokeWidth={2.4} />
+                  </TouchableOpacity>
+                  <Text style={[styles.settingsHeaderTitle, isDarkMode && { color: '#FFFFFF' }]}>POS & App Settings</Text>
+                </View>
                 <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#86EFAC' }}>
                   <Text style={{ fontSize: 11, fontWeight: '800', color: '#15803D' }}>v1.0.6 (Build 19)</Text>
                 </View>
@@ -3841,7 +4110,7 @@ export default function App() {
       </View>
 
       {/* ===================== MEANINGFUL STORE NOTIFICATIONS MODAL ===================== */}
-      <Modal visible={notificationModalVisible} animationType="slide" transparent>
+      <Modal visible={notificationModalVisible} animationType="slide" transparent onRequestClose={() => setNotificationModalVisible(false)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.notificationCard, { maxHeight: '85%' }, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
             <View style={styles.dialogHeader}>
@@ -4035,7 +4304,7 @@ export default function App() {
       </Modal>
 
       {/* ===================== FAB QUICK ACTION SHEET MODAL ===================== */}
-      <Modal visible={fabMenuVisible} animationType="fade" transparent>
+      <Modal visible={fabMenuVisible} animationType="fade" transparent onRequestClose={() => setFabMenuVisible(false)}>
         <TouchableOpacity
           style={styles.modalBackdrop}
           activeOpacity={1}
@@ -4290,7 +4559,7 @@ export default function App() {
       />
 
       {/* ===================== RESTOCK MODAL ===================== */}
-      <Modal visible={restockModalVisible} animationType="fade" transparent>
+      <Modal visible={restockModalVisible} animationType="fade" transparent onRequestClose={() => setRestockModalVisible(false)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.dialogCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
             <Text style={[styles.dialogTitle, isDarkMode && { color: '#FFFFFF' }]}>Restock Inventory</Text>
@@ -4323,7 +4592,22 @@ export default function App() {
       </Modal>
 
       {/* ===================== NEW PRODUCT MODAL ===================== */}
-      <Modal visible={newProductModalVisible} animationType="slide" transparent>
+      <Modal
+        visible={newProductModalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => {
+          if (newProdScannerActive) {
+            setNewProdScannerActive(false);
+          } else if (newProdCatDropdownVisible) {
+            setNewProdCatDropdownVisible(false);
+          } else if (newProdGstDropdownVisible) {
+            setNewProdGstDropdownVisible(false);
+          } else {
+            closeNewProductModal();
+          }
+        }}
+      >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalBackdrop}
@@ -4784,7 +5068,7 @@ export default function App() {
       </Modal>
 
       {/* ===================== ADD UPI MODAL ===================== */}
-      <Modal visible={addUpiModalVisible} animationType="slide" transparent>
+      <Modal visible={addUpiModalVisible} animationType="slide" transparent onRequestClose={() => setAddUpiModalVisible(false)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.dialogCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
             <View style={styles.formHeader}>
@@ -4832,7 +5116,22 @@ export default function App() {
       </Modal>
 
       {/* ===================== EDIT STOCK & PRODUCT DETAILS MODAL ===================== */}
-      <Modal visible={editStockModalVisible} animationType="slide" transparent>
+      <Modal
+        visible={editStockModalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => {
+          if (editStockScannerActive) {
+            setEditStockScannerActive(false);
+          } else if (editStockCatDropdownVisible) {
+            setEditStockCatDropdownVisible(false);
+          } else if (editStockGstDropdownVisible) {
+            setEditStockGstDropdownVisible(false);
+          } else {
+            closeEditStockModal();
+          }
+        }}
+      >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalBackdrop}
@@ -5317,7 +5616,7 @@ export default function App() {
 
 
       {/* ===================== EDIT UPI MODAL ===================== */}
-      <Modal visible={editUpiModalVisible} animationType="slide" transparent>
+      <Modal visible={editUpiModalVisible} animationType="slide" transparent onRequestClose={() => setEditUpiModalVisible(false)}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalBackdrop}
@@ -5393,7 +5692,15 @@ export default function App() {
       </Modal>
 
       {/* ===================== DELETE UPI CONFIRMATION MODAL ===================== */}
-      <Modal visible={deleteUpiModalVisible} animationType="fade" transparent>
+      <Modal
+        visible={deleteUpiModalVisible}
+        animationType="fade"
+        transparent
+        onRequestClose={() => {
+          setDeleteUpiModalVisible(false);
+          setUpiToDelete(null);
+        }}
+      >
         <View style={styles.modalBackdrop}>
           <View style={[styles.dialogCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
             <Text style={[styles.dialogTitle, isDarkMode && { color: '#FFFFFF' }]}>Remove UPI Account?</Text>
@@ -5423,7 +5730,15 @@ export default function App() {
       </Modal>
 
       {/* ===================== DELETE PRODUCT CONFIRMATION MODAL ===================== */}
-      <Modal visible={deleteProductModalVisible} animationType="fade" transparent>
+      <Modal
+        visible={deleteProductModalVisible}
+        animationType="fade"
+        transparent
+        onRequestClose={() => {
+          setDeleteProductModalVisible(false);
+          setProductToDelete(null);
+        }}
+      >
         <View style={styles.modalBackdrop}>
           <View style={[styles.dialogCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
             <Text style={[styles.dialogTitle, isDarkMode && { color: '#FFFFFF' }]}>Remove Product?</Text>
@@ -6080,6 +6395,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#059669',
+  },
+  settingsBackBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   settingsHeader: {
     marginBottom: 16,

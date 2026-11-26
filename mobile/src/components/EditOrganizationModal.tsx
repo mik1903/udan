@@ -332,7 +332,7 @@ export function EditOrganizationModal({
   const isHuf = constitution.toLowerCase().includes('huf') || constitution.toLowerCase().includes('hindu');
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.backdrop}

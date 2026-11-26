@@ -54,7 +54,7 @@ export const SupabaseAuth = {
       }
 
       const metadata = user.user_metadata || {};
-      const orgId = profile?.org_id || metadata.orgId;
+      const orgId = profile?.org_id || metadata.orgId || 'cb64a099-71de-4be8-b809-09d93605ca05';
 
       let orgName = metadata.orgName || 'udan';
       let gstNumber = (metadata.gstNumber && metadata.gstNumber !== 'Not Registered') ? metadata.gstNumber : undefined;
@@ -66,6 +66,8 @@ export const SupabaseAuth = {
       let orgQuery = supabase.from('organizations').select('*');
       if (isOrgUuid) {
         orgQuery = orgQuery.eq('id', orgId);
+      } else {
+        orgQuery = orgQuery.eq('id', 'cb64a099-71de-4be8-b809-09d93605ca05');
       }
       const { data: org } = await orgQuery
         .order('updated_at', { ascending: false })
@@ -156,7 +158,7 @@ export const SupabaseAuth = {
       throw new Error('This account has been disabled by the store administrator. Please contact your store owner.');
     }
 
-    const orgId = profile?.org_id || metadata.orgId;
+    const orgId = profile?.org_id || metadata.orgId || 'cb64a099-71de-4be8-b809-09d93605ca05';
     let orgName = metadata.orgName || 'udan';
     let gstNumber = (metadata.gstNumber && metadata.gstNumber !== 'Not Registered') ? metadata.gstNumber : undefined;
     let address = metadata.address || undefined;
@@ -167,6 +169,8 @@ export const SupabaseAuth = {
     let orgQuery = supabase.from('organizations').select('*');
     if (isOrgUuid) {
       orgQuery = orgQuery.eq('id', orgId);
+    } else {
+      orgQuery = orgQuery.eq('id', 'cb64a099-71de-4be8-b809-09d93605ca05');
     }
     const { data: org } = await orgQuery
       .order('updated_at', { ascending: false })

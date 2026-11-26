@@ -532,7 +532,7 @@ export function InvoicesView({
       />
 
       {/* ===================== INVOICE DETAIL MODAL ===================== */}
-      <Modal visible={!!selectedOrder} animationType="slide" transparent>
+      <Modal visible={!!selectedOrder} animationType="slide" transparent onRequestClose={() => setSelectedOrder(null)}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, isDarkMode && { backgroundColor: '#16181F' }]}>
             {/* Modal Header */}
