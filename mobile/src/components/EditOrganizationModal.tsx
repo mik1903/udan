@@ -111,9 +111,14 @@ export function EditOrganizationModal({
   useEffect(() => {
     if (visible && organization) {
       setName(organization.name || '');
-      const existingGst = organization.gstNumber && organization.gstNumber !== 'Not Registered';
-      setHasGst(!!existingGst);
-      const cleanGst = existingGst ? organization.gstNumber! : '';
+      const rawGst = organization.gstNumber && organization.gstNumber !== 'Not Registered'
+        ? organization.gstNumber.trim()
+        : '';
+      const initialHasGst = organization.hasGst !== undefined
+        ? Boolean(organization.hasGst && rawGst)
+        : Boolean(rawGst);
+      setHasGst(initialHasGst);
+      const cleanGst = initialHasGst ? rawGst : '';
       setGstNumber(cleanGst);
       setAddress(organization.address && organization.address !== 'Not Configured' ? organization.address : '');
       setPhone(organization.phone || '');
@@ -122,7 +127,7 @@ export function EditOrganizationModal({
 
       const initConst =
         organization.constitution ||
-        (existingGst ? getConstitutionFromGstin(cleanGst) : 'Individual / Proprietorship');
+        (initialHasGst ? getConstitutionFromGstin(cleanGst) : 'Individual / Proprietorship');
       setConstitution(initConst);
 
       if (organization.owners && organization.owners.length > 0) {
@@ -135,7 +140,7 @@ export function EditOrganizationModal({
         setOwners([organization.legalName || '']);
       }
 
-      if (existingGst && cleanGst.length === 15) {
+      if (initialHasGst && cleanGst.length === 15) {
         const parsed = GstinService.parseOffline(cleanGst);
         setGstVerifiedInfo({
           tradeName: organization.name || 'Registered Taxpayer',
@@ -303,7 +308,7 @@ export function EditOrganizationModal({
     }
 
     const cleanedOwners = owners.map((o) => o.trim()).filter((o) => o.length > 0);
-    const finalHasGst = (hasGst || isGst15) && isGst15;
+    const finalHasGst = Boolean(hasGst && isGst15);
 
     try {
       setLoading(true);

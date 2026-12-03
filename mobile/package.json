@@ -1,6 +1,6 @@
 {
   "name": "udan-pos-mobile",
-  "version": "1.0.6",
+  "version": "1.0.12",
   "main": "expo/AppEntry.js",
   "scripts": {
     "start": "expo start",
@@ -13,6 +13,7 @@
     "@supabase/supabase-js": "^2.78.0",
     "expo": "~51.0.38",
     "expo-av": "~14.0.7",
+    "expo-battery": "8.0.1",
     "expo-camera": "~15.0.16",
     "expo-image-picker": "~15.0.7",
     "expo-print": "~13.0.1",

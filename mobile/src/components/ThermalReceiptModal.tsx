@@ -74,9 +74,31 @@ export function ThermalReceiptModal({
     setPairedList(paired);
   };
 
-  if (!visible || !order) return null;
+  if (!visible) return null;
 
-  const receiptSlipText = ThermalPrinterService.formatReceiptText(order, organization, paperWidth);
+  const displayOrder: Order = order || {
+    id: 'sample-slip',
+    orderNumber: 'SAMPLE-101',
+    createdAt: new Date().toISOString(),
+    items: [
+      {
+        productName: 'Sample Product Pack',
+        quantity: 2,
+        unitPrice: 100,
+        taxRate: 5,
+        totalPrice: 200,
+      },
+    ],
+    totalAmount: 200,
+    subtotal: 190.48,
+    taxableSubtotal: 190.48,
+    taxAmount: 9.52,
+    discount: 0,
+    paymentMode: 'CASH',
+    paymentStatus: 'PAID',
+  };
+
+  const receiptSlipText = ThermalPrinterService.formatReceiptText(displayOrder, organization, paperWidth);
 
   const handleSelectPrinter = async (dev: BluetoothPrinterDevice) => {
     await ThermalPrinterService.setActivePrinter(dev);
@@ -87,7 +109,7 @@ export function ThermalReceiptModal({
   const handlePrint = async () => {
     setIsPrinting(true);
     try {
-      const res = await ThermalPrinterService.printOrder(order, organization, paperWidth);
+      const res = await ThermalPrinterService.printOrder(displayOrder, organization, paperWidth);
       if (res.success) {
         if (onPrinted) onPrinted();
       }
@@ -208,29 +230,50 @@ export function ThermalReceiptModal({
           </View>
 
           {/* Authentic Physical Thermal Receipt Preview Paper Slip */}
-          <ScrollView style={styles.slipScrollArea} showsVerticalScrollIndicator={false}>
-            <View style={styles.paperSlipOuter}>
-              {/* Jagged / Perforated Top Edge */}
-              <View style={styles.perforatedEdgeTop} />
-
-              <View style={styles.paperSlipBody}>
-                <View style={styles.paperWatermark}>
-                  <Text style={styles.watermarkText}>
-                    {paperWidth === '80mm' ? '80MM THERMAL SLIP' : '58MM THERMAL SLIP'}
-                  </Text>
-                </View>
-
-                {/* Monospaced Receipt Content */}
-                <Text style={styles.receiptMonoText}>{receiptSlipText}</Text>
+          <ScrollView
+            style={styles.slipScrollArea}
+            contentContainerStyle={styles.slipScrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={[styles.paperSlipOuter, { width: paperWidth === '80mm' ? 340 : 285 }]}>
+              {/* Top Serrated Cutter Tear Edge */}
+              <View style={styles.perforatedEdgeTop}>
+                <Text style={styles.cutterScissors}>✂ - - - - - - - - - - - - - - - - - ✂</Text>
               </View>
 
-              {/* Jagged / Perforated Bottom Edge */}
-              <View style={styles.perforatedEdgeBottom} />
+              <View style={styles.paperSlipBody}>
+                {/* Paper Roll Indicator Header */}
+                <View style={styles.paperWatermark}>
+                  <View style={styles.rollDot} />
+                  <Text style={styles.watermarkText}>
+                    {paperWidth === '80mm' ? '80MM THERMAL PAPER ROLL' : '58MM THERMAL PAPER ROLL'}
+                  </Text>
+                  <View style={styles.rollDot} />
+                </View>
+
+                {/* Monospaced Receipt Content - Strict Character Grid */}
+                <Text
+                  style={[
+                    styles.receiptMonoText,
+                    {
+                      fontSize: paperWidth === '80mm' ? 10.2 : 11.5,
+                      lineHeight: paperWidth === '80mm' ? 15 : 17,
+                    },
+                  ]}
+                >
+                  {receiptSlipText}
+                </Text>
+              </View>
+
+              {/* Bottom Serrated Cutter Tear Edge */}
+              <View style={styles.perforatedEdgeBottom}>
+                <Text style={styles.cutterScissors}>✂ - - - - - - - - - - - - - - - - - ✂</Text>
+              </View>
             </View>
 
             {/* Auto-Print Toggle Card */}
             <View style={styles.autoPrintRow}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, marginRight: 12 }}>
                 <Text style={styles.autoPrintTitle}>Auto-Print on Checkout</Text>
                 <Text style={styles.autoPrintSub}>
                   Instantly dispatch paper slip whenever a sale is completed
@@ -454,162 +497,86 @@ function createStyles(isDark: boolean) {
   slipScrollArea: {
     flex: 1,
     backgroundColor: isDark ? '#0B0D13' : '#E2E8F0',
-    paddingHorizontal: 24,
+    paddingHorizontal: 16,
+  },
+  slipScrollContent: {
+    alignItems: 'center',
     paddingVertical: 14,
+    paddingBottom: 28,
   },
   paperSlipOuter: {
-    backgroundColor: '#FFFFFC',
-    borderRadius: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 4,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 4,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    elevation: 8,
     borderWidth: 1,
-    borderColor: isDark ? '#2A2E39' : '#D1D5DB',
-  },
-  paperSlipInner: {
-    padding: 14,
-  },
-  slipCenter: {
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  slipStoreName: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#000000',
-    letterSpacing: -0.3,
-    textAlign: 'center',
-  },
-  slipStoreSub: {
-    fontSize: 9.5,
-    color: '#475569',
-    marginTop: 1,
-    textAlign: 'center',
-  },
-  slipStoreGst: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#000000',
-    marginTop: 2,
-    textAlign: 'center',
-  },
-  slipDottedDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#CBD5E1',
-    borderStyle: 'dashed',
-    marginVertical: 6,
-  },
-  slipMetaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 1,
-  },
-  slipMetaText: {
-    fontSize: 9,
-    color: '#475569',
-  },
-  slipTableHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 2,
-  },
-  slipTableHeadText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#000000',
-    letterSpacing: 0.2,
-  },
-  slipItemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    paddingVertical: 2,
-  },
-  slipItemLeft: {
-    flex: 1,
-    marginRight: 6,
-  },
-  slipItemName: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#000000',
-  },
-  slipItemSub: {
-    fontSize: 8.5,
-    color: '#64748B',
-  },
-  slipItemTotal: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#000000',
-  },
-  slipTotalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 2,
-  },
-  slipTotalLabel: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: '#000000',
-  },
-  slipTotalVal: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#000000',
-  },
-  slipFooter: {
-    alignItems: 'center',
-    marginTop: 8,
-    paddingTop: 4,
-  },
-  slipThanksText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#000000',
-    letterSpacing: 0.5,
-  },
-  slipPoweredText: {
-    fontSize: 8,
-    color: '#94A3B8',
-    marginTop: 2,
+    borderColor: '#D4D8E2',
+    alignSelf: 'center',
+    overflow: 'hidden',
+    marginBottom: 14,
   },
   perforatedEdgeTop: {
-    height: 6,
-    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
+    height: 14,
+    backgroundColor: '#F8FAFC',
     borderBottomWidth: 1,
-    borderBottomColor: isDark ? '#2A2E39' : '#E2E8F0',
+    borderBottomColor: '#E2E8F0',
     borderStyle: 'dashed',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cutterScissors: {
+    fontSize: 9,
+    color: '#94A3B8',
+    letterSpacing: 2,
+    fontWeight: '700',
   },
   paperSlipBody: {
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 14,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
   },
   paperWatermark: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
+    justifyContent: 'center',
+    gap: 6,
+    marginBottom: 10,
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    width: '100%',
+  },
+  rollDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#94A3B8',
   },
   watermarkText: {
     fontSize: 9,
     fontWeight: '800',
     color: '#94A3B8',
-    letterSpacing: 1,
+    letterSpacing: 1.2,
   },
   receiptMonoText: {
-    fontSize: 11,
-    color: isDark ? '#FFFFFF' : '#111827',
-    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-    lineHeight: 16,
-    letterSpacing: -0.2,
+    color: '#050505',
+    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+    letterSpacing: 0,
+    textAlign: 'left',
+    includeFontPadding: false,
   },
   perforatedEdgeBottom: {
-    height: 8,
-    backgroundColor: isDark ? '#20232B' : '#F8FAFC',
+    height: 14,
+    backgroundColor: '#F8FAFC',
     borderTopWidth: 1,
-    borderTopColor: isDark ? '#2A2E39' : '#E2E8F0',
+    borderTopColor: '#E2E8F0',
     borderStyle: 'dashed',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   autoPrintRow: {
     flexDirection: 'row',
@@ -617,10 +584,12 @@ function createStyles(isDark: boolean) {
     justifyContent: 'space-between',
     backgroundColor: isDark ? '#20232B' : '#FFFFFF',
     borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginTop: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginTop: 6,
     marginBottom: 20,
+    width: '100%',
+    maxWidth: 340,
     borderWidth: 1,
     borderColor: isDark ? '#2A2E39' : '#CBD5E1',
   },

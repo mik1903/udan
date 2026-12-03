@@ -13,6 +13,7 @@ import Svg, { Path, Line, Circle, Polyline, Rect, G } from 'react-native-svg';
 import { Colors } from '../theme/colors';
 import { Order, Product, PaymentLog, BusinessSuggestion, BusinessSuggestionContext } from '../types';
 import { CheckCircleIcon, QrCodeIcon, CheckIcon, TrashIcon, ChevronDownIcon, ChevronUpIcon, WhatsAppIcon, UsersIcon, PrinterIcon, ReceiptIcon, ChevronRightIcon } from './Icons';
+import { sanitizeHoldNote } from '../utils/gstHelper';
 
 // ─── Mini Icons ────────────────────────────────────────────────────────────────
 function TrendUpIcon({ size = 14, color = '#10B981' }: { size?: number; color?: string }) {
@@ -1291,8 +1292,8 @@ export function AnalyzerView({
                       <Text style={styles.totalAmountText}>₹{item.totalAmount.toFixed(2)}</Text>
                     </View>
 
-                    {item.holdNote ? (
-                      <Text style={styles.holdNoteText}>{item.holdNote}</Text>
+                    {sanitizeHoldNote(item.holdNote) ? (
+                      <Text style={styles.holdNoteText}>{sanitizeHoldNote(item.holdNote)}</Text>
                     ) : null}
 
                     <View style={styles.orderActions}>

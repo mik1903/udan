@@ -14,6 +14,9 @@ import { SupabaseAuth, UserProfile } from '../services/supabaseAuth';
 const { width } = Dimensions.get('window');
 const CARD_SIZE = Math.min(width * 0.74, 300);
 
+const appPackage = require('../../package.json');
+const APP_VERSION: string = appPackage?.version || '1.0.9';
+
 // Animated Svg Path wrapper for smooth native vector transitions
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -96,12 +99,22 @@ export function SplashScreen({ onSessionCheckComplete }: SplashScreenProps) {
     ]).start();
 
     // 3. Crisp modern progress bar
-    Animated.timing(progressAnim, {
-      toValue: 1,
-      duration: 1300,
-      easing: Easing.inOut(Easing.quad),
-      useNativeDriver: false,
-    }).start();
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(progressAnim, {
+          toValue: 1,
+          duration: 1100,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: false,
+        }),
+        Animated.timing(progressAnim, {
+          toValue: 0,
+          duration: 800,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: false,
+        }),
+      ])
+    ).start();
 
     let isMounted = true;
 
@@ -115,29 +128,12 @@ export function SplashScreen({ onSessionCheckComplete }: SplashScreenProps) {
         ]);
 
         if (isMounted) {
-          // Smooth fade out into main app
-          Animated.timing(screenOpacity, {
-            toValue: 0,
-            duration: 250,
-            useNativeDriver: true,
-          }).start(() => {
-            if (isMounted) {
-              onSessionCheckComplete(profile);
-            }
-          });
+          onSessionCheckComplete(profile);
         }
       } catch (err) {
         console.warn('Session verification error on splash screen:', err);
         if (isMounted) {
-          Animated.timing(screenOpacity, {
-            toValue: 0,
-            duration: 200,
-            useNativeDriver: true,
-          }).start(() => {
-            if (isMounted) {
-              onSessionCheckComplete(null);
-            }
-          });
+          onSessionCheckComplete(null);
         }
       }
     }
@@ -200,28 +196,41 @@ export function SplashScreen({ onSessionCheckComplete }: SplashScreenProps) {
           </Animated.View>
         </Animated.View>
 
-        {/* Official Wordmark "udan" */}
+        {/* Official Wordmark "udan" & "Udan for Sales" */}
         <Animated.View
           style={{
             opacity: textOpacity,
             transform: [{ translateY: textTranslateY }],
             marginTop: 4,
+            alignItems: 'center',
           }}
         >
           <Text style={styles.brandText}>udan</Text>
+          <Text style={styles.brandSubText}>Udan for Sales</Text>
         </Animated.View>
       </View>
 
-      {/* Sleek, subtle progress line indicator */}
-      <View style={styles.progressTrack}>
-        <Animated.View
-          style={[
-            styles.progressBar,
-            {
-              width: progressWidth,
-            },
-          ]}
-        />
+      {/* Bottom Footer: Progress bar, Made by MJ Studios & Current Version */}
+      <View style={styles.footerContainer}>
+        <View style={styles.progressTrack}>
+          <Animated.View
+            style={[
+              styles.progressBar,
+              {
+                width: progressWidth,
+              },
+            ]}
+          />
+        </View>
+
+        <Animated.View style={[styles.metaContainer, { opacity: textOpacity }]}>
+          <Text style={styles.madeByText}>
+            Made by <Text style={styles.studioHighlight}>MJ Studios</Text>
+          </Text>
+          <View style={styles.versionBadge}>
+            <Text style={styles.versionText}>v{APP_VERSION}</Text>
+          </View>
+        </Animated.View>
       </View>
     </Animated.View>
   );
@@ -263,9 +272,22 @@ const styles = StyleSheet.create({
     fontFamily: 'System',
     includeFontPadding: false,
   },
-  progressTrack: {
+  brandSubText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#10B981',
+    letterSpacing: 1.2,
+    marginTop: 4,
+  },
+  footerContainer: {
     position: 'absolute',
-    bottom: 50,
+    bottom: 42,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    gap: 14,
+  },
+  progressTrack: {
     width: 120,
     height: 2.5,
     borderRadius: 2,
@@ -276,5 +298,34 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: '#10B981',
     borderRadius: 2,
+  },
+  metaContainer: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  madeByText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: 'rgba(255, 255, 255, 0.65)',
+    letterSpacing: 0.6,
+  },
+  studioHighlight: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  versionBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.25)',
+  },
+  versionText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#10B981',
+    letterSpacing: 0.8,
   },
 });

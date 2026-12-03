@@ -117,8 +117,8 @@ export function UdanLogo({
       <View style={styles.textColumn}>
         <View style={styles.titleRow}>
           <Text style={[styles.brandTitle, { color: textColor }]}>UDAN</Text>
-          <View style={styles.posBadge}>
-            <Text style={styles.posBadgeText}>POS</Text>
+          <View style={styles.salesBadge}>
+            <Text style={styles.salesBadgeText}>FOR SALES</Text>
           </View>
         </View>
       </View>
@@ -154,16 +154,16 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 0.8,
   },
-  posBadge: {
-    backgroundColor: '#F59E0B',
-    paddingHorizontal: 5,
+  salesBadge: {
+    backgroundColor: '#10B981',
+    paddingHorizontal: 6,
     paddingVertical: 1.5,
     borderRadius: 5,
   },
-  posBadgeText: {
-    fontSize: 9.5,
+  salesBadgeText: {
+    fontSize: 8.5,
     fontWeight: '900',
     color: '#0F1115',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
 });

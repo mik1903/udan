@@ -322,7 +322,7 @@ ${divider}
 ${topProductsText}
 ${report.closingNotes ? `\n📝 *Cashier Notes:* ${report.closingNotes}\n` : ''}${divider}
 👤 Closed by: ${report.closedBy}
-🚀 _Fast & Paperless Retail by Udan POS_`;
+🚀 _Fast & Paperless Retail by Udan for Sales_`;
   },
 
   /**
@@ -663,7 +663,7 @@ ${report.closingNotes ? `\n📝 *Cashier Notes:* ${report.closingNotes}\n` : ''}
         </div>
 
         <div class="footer">
-          Generated automatically by Udan POS &bull; Official Fiscal Record
+          Generated automatically by Udan for Sales &bull; Official Fiscal Record
         </div>
       </body>
     </html>

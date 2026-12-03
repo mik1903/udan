@@ -8,7 +8,7 @@ import { AuthRequest } from '../middlewares/auth';
 export class AuthController {
   public static async register(req: Request, res: Response) {
     try {
-      const { orgName, name, phone, password, address, gstNumber, defaultUpiId } = req.body;
+      const { orgName, name, phone, password, address, hasGst, gstNumber, defaultUpiId } = req.body;
 
       if (!orgName || !name || !phone || !password) {
         return res.status(400).json({ error: 'orgName, name, phone, and password are required' });
@@ -23,6 +23,11 @@ export class AuthController {
 
       const passwordHash = await bcrypt.hash(password, 10);
 
+      const cleanGst = gstNumber && String(gstNumber).trim().toLowerCase() !== 'not registered'
+        ? String(gstNumber).trim().toUpperCase()
+        : null;
+      const resolvedHasGst = hasGst !== undefined ? Boolean(hasGst && cleanGst) : Boolean(cleanGst);
+
       // Create Organization, Owner User, and default UPI account in a transaction
       const result = await prisma.$transaction(async (tx) => {
         const org = await tx.organization.create({
@@ -30,7 +35,8 @@ export class AuthController {
             name: orgName,
             phone,
             address,
-            gstNumber,
+            hasGst: resolvedHasGst,
+            gstNumber: resolvedHasGst ? cleanGst : null,
           },
         });
 

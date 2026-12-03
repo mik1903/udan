@@ -22,25 +22,57 @@ export const ThermalPrinterService = {
 
   /**
    * Center text within specified line width.
+   * If text is longer than width, cleanly wraps words into centered lines.
    */
   centerText(text: string, width: number): string {
-    if (text.length >= width) return text.slice(0, width);
-    const leftPad = Math.floor((width - text.length) / 2);
-    const rightPad = width - text.length - leftPad;
-    return ' '.repeat(leftPad) + text + ' '.repeat(rightPad);
+    if (!text) return '';
+    const trimmed = text.trim();
+    if (trimmed.length <= width) {
+      const leftPad = Math.floor((width - trimmed.length) / 2);
+      const rightPad = width - trimmed.length - leftPad;
+      return ' '.repeat(leftPad) + trimmed + ' '.repeat(rightPad);
+    }
+    // Multiline word wrap
+    const words = trimmed.split(/\s+/);
+    const resultLines: string[] = [];
+    let curLine = '';
+    for (const w of words) {
+      if (!curLine) {
+        curLine = w.slice(0, width);
+      } else if (curLine.length + 1 + w.length <= width) {
+        curLine += ' ' + w;
+      } else {
+        const leftPad = Math.floor((width - curLine.length) / 2);
+        const rightPad = width - curLine.length - leftPad;
+        resultLines.push(' '.repeat(leftPad) + curLine + ' '.repeat(rightPad));
+        curLine = w.slice(0, width);
+      }
+    }
+    if (curLine) {
+      const leftPad = Math.floor((width - curLine.length) / 2);
+      const rightPad = width - curLine.length - leftPad;
+      resultLines.push(' '.repeat(leftPad) + curLine + ' '.repeat(rightPad));
+    }
+    return resultLines.join('\n');
   },
 
   /**
    * Format a two-column line (Left: Name/Qty, Right: Price).
+   * Strictly guarantees the line is exactly `width` characters.
    */
   padLine(left: string, right: string, width: number): string {
-    const spaceNeeded = width - left.length - right.length;
+    const leftTrim = left.trim();
+    const rightTrim = right.trim();
+    const spaceNeeded = width - leftTrim.length - rightTrim.length;
     if (spaceNeeded > 0) {
-      return left + ' '.repeat(spaceNeeded) + right;
+      return leftTrim + ' '.repeat(spaceNeeded) + rightTrim;
     }
-    // Truncate left if overflow
-    const maxLeft = width - right.length - 1;
-    return left.slice(0, maxLeft) + ' ' + right;
+    if (spaceNeeded === 0) {
+      return leftTrim + rightTrim;
+    }
+    // Truncate left if overflow, ensuring at least 1 space before right
+    const maxLeft = Math.max(0, width - rightTrim.length - 1);
+    return leftTrim.slice(0, maxLeft) + ' ' + rightTrim;
   },
 
   /**
@@ -58,20 +90,24 @@ export const ThermalPrinterService = {
     organization?: any | null,
     paperWidth: '58mm' | '80mm' = '58mm'
   ): string {
+    if (!order) return this.generateTestSlip(paperWidth);
+
     const width = paperWidth === '80mm' ? this.WIDTH_80MM : this.WIDTH_58MM;
     const storeName = organization?.businessName || organization?.name || 'UDAN RETAIL STORE';
     const address = organization?.address || '';
     const phone = organization?.phone || '';
     const gstin = organization?.gstNumber || organization?.taxNumber || '';
 
-    const dateStr = new Date(order.createdAt || Date.now()).toLocaleDateString('en-IN', {
+    const d = new Date(order.createdAt || Date.now());
+    const dateStr = d.toLocaleDateString('en-IN', {
       day: '2-digit',
-      month: 'short',
-      year: 'numeric',
+      month: '2-digit',
+      year: '2-digit',
     });
-    const timeStr = new Date(order.createdAt || Date.now()).toLocaleTimeString('en-IN', {
+    const timeStr = d.toLocaleTimeString('en-IN', {
       hour: '2-digit',
       minute: '2-digit',
+      hour12: true,
     });
 
     const lines: string[] = [];
@@ -84,96 +120,137 @@ export const ThermalPrinterService = {
     lines.push(this.divider('-', width));
 
     // Bill Info
-    lines.push(this.padLine(`Bill: #${order.orderNumber}`, `${dateStr} ${timeStr}`, width));
-    if (order.customerGst || order.customerName) {
-      if (order.customerGst) lines.push(this.padLine('GSTIN (BUYER):', order.customerGst, width));
-      if (order.customerTradeName) lines.push(this.padLine('BUYER:', order.customerTradeName.slice(0, width - 7), width));
-      if (order.customerName) lines.push(this.padLine('CONTACT:', order.customerName.slice(0, width - 9), width));
-      if (order.customerPhone) lines.push(this.padLine('PHONE:', `+91 ${order.customerPhone.replace(/^91/, '')}`, width));
+    const billLabel = `Bill: #${order.orderNumber || '---'}`;
+    const dateTimeLabel = `${dateStr} ${timeStr}`;
+    if (billLabel.length + 1 + dateTimeLabel.length <= width) {
+      lines.push(this.padLine(billLabel, dateTimeLabel, width));
+    } else {
+      lines.push(billLabel.slice(0, width));
+      lines.push(this.padLine('Date:', dateTimeLabel, width));
+    }
+
+    if (order.customerGst || order.customerName || order.customerTradeName) {
+      if (order.customerTradeName) {
+        lines.push(this.padLine('BUYER:', order.customerTradeName.slice(0, width - 7), width));
+      } else if (order.customerName) {
+        lines.push(this.padLine('CUSTOMER:', order.customerName.slice(0, width - 10), width));
+      }
+      if (order.customerGst) {
+        lines.push(this.padLine('GSTIN:', order.customerGst.slice(0, width - 7), width));
+      }
+      if (order.customerPhone) {
+        const cleanPhone = order.customerPhone.replace(/\D/g, '').slice(-10);
+        lines.push(this.padLine('PHONE:', `+91 ${cleanPhone}`, width));
+      }
     }
     lines.push(this.divider('-', width));
 
-    // Column Headers
+    // Column Headers & Items
     if (paperWidth === '80mm') {
-      lines.push(this.padLine('Item Description         Qty   Rate', 'Total', width));
+      // 80mm table: 20 chars name, 5 chars qty, 10 chars rate, 10 chars total, 3 gap spaces = 48 chars
+      lines.push('Item Description        Qty       Rate     Total');
+      lines.push(this.divider('-', width));
+
+      if (order.items && order.items.length > 0) {
+        order.items.forEach((it) => {
+          const qty = Number(it.quantity) || 1;
+          const qtyDisplay = qty < 1 ? formatQuantityWithUnit(qty, 'KG') : `${qty}`;
+          const unitPriceNum = Number(it.unitPrice) || 0;
+          const rate = unitPriceNum.toFixed(2);
+          const totalPriceNum = it.totalPrice !== undefined && it.totalPrice !== null ? Number(it.totalPrice) : qty * unitPriceNum;
+          const itemTotal = totalPriceNum.toFixed(2);
+          const pName = (it.productName || 'Item').trim();
+
+          const nameCol = pName.slice(0, 20).padEnd(20);
+          const qtyCol = `${qtyDisplay}`.padStart(5);
+          const rateCol = `Rs.${rate}`.padStart(10);
+          const totalCol = `Rs.${itemTotal}`.padStart(10);
+          lines.push(`${nameCol} ${qtyCol} ${rateCol} ${totalCol}`);
+        });
+      } else {
+        const orderTotal = Number(order.totalAmount) || 0;
+        lines.push(this.padLine('Quick Sale (1 item)', `Rs.${orderTotal.toFixed(2)}`, width));
+      }
     } else {
+      // 58mm compact layout
       lines.push(this.padLine('Item (Qty x Rate)', 'Total', width));
-    }
-    lines.push(this.divider('-', width));
+      lines.push(this.divider('-', width));
 
-    // Items
-    if (order.items && order.items.length > 0) {
-      order.items.forEach((it) => {
-        const qty = it.quantity;
-        const qtyDisplay = qty < 1 ? formatQuantityWithUnit(qty, 'KG') : `${qty}`;
-        const rate = it.unitPrice.toFixed(2);
-        const itemTotal = (it.totalPrice || qty * it.unitPrice).toFixed(2);
+      if (order.items && order.items.length > 0) {
+        order.items.forEach((it) => {
+          const qty = Number(it.quantity) || 1;
+          const qtyDisplay = qty < 1 ? formatQuantityWithUnit(qty, 'KG') : `${qty}`;
+          const unitPriceNum = Number(it.unitPrice) || 0;
+          const rate = unitPriceNum.toFixed(2);
+          const totalPriceNum = it.totalPrice !== undefined && it.totalPrice !== null ? Number(it.totalPrice) : qty * unitPriceNum;
+          const itemTotal = totalPriceNum.toFixed(2);
+          const pName = (it.productName || 'Item').trim();
 
-        if (paperWidth === '80mm') {
-          const nameCol = it.productName.slice(0, 22).padEnd(22);
-          const qtyCol = `${qtyDisplay}`.padStart(7);
-          const rateCol = `₹${rate}`.padStart(9);
-          const left = `${nameCol}${qtyCol}${rateCol}`;
-          lines.push(this.padLine(left, `₹${itemTotal}`, width));
-        } else {
-          // 58mm (2-inch compact)
-          lines.push(it.productName.slice(0, width));
-          const subDetails = ` ${qtyDisplay} x ₹${rate}`;
-          lines.push(this.padLine(subDetails, `₹${itemTotal}`, width));
-        }
-      });
-    } else {
-      lines.push(this.padLine('Quick Sale (1 item)', `₹${order.totalAmount.toFixed(2)}`, width));
+          lines.push(pName.slice(0, width));
+          const subDetails = `  ${qtyDisplay} x Rs.${rate}`;
+          lines.push(this.padLine(subDetails, `Rs.${itemTotal}`, width));
+        });
+      } else {
+        const orderTotal = Number(order.totalAmount) || 0;
+        lines.push(this.padLine('Quick Sale (1 item)', `Rs.${orderTotal.toFixed(2)}`, width));
+      }
     }
 
     lines.push(this.divider('-', width));
 
     // Financial Breakdown
-    const subtotal = (order.taxableSubtotal || order.subtotal || order.totalAmount).toFixed(2);
-    lines.push(this.padLine('Taxable Amount:', `₹${subtotal}`, width));
+    const rawSubtotal = order.taxableSubtotal !== undefined && order.taxableSubtotal !== null
+      ? Number(order.taxableSubtotal)
+      : (order.subtotal !== undefined && order.subtotal !== null ? Number(order.subtotal) : Number(order.totalAmount || 0));
+    const subtotal = (rawSubtotal || 0).toFixed(2);
+    lines.push(this.padLine('Taxable Amount:', `Rs.${subtotal}`, width));
 
-    if (order.discount && order.discount > 0) {
-      lines.push(this.padLine('Discount:', `-₹${order.discount.toFixed(2)}`, width));
+    const discountNum = Number(order.discount) || 0;
+    if (discountNum > 0) {
+      lines.push(this.padLine('Discount:', `-Rs.${discountNum.toFixed(2)}`, width));
     }
 
-    if (order.taxAmount && order.taxAmount > 0) {
-      if (order.isInterState || (order.igstAmount && order.igstAmount > 0)) {
-        lines.push(this.padLine('IGST:', `₹${(order.igstAmount || order.taxAmount).toFixed(2)}`, width));
+    const taxAmountNum = Number(order.taxAmount) || 0;
+    if (taxAmountNum > 0) {
+      const igstNum = Number(order.igstAmount) || 0;
+      if (order.isInterState || igstNum > 0) {
+        lines.push(this.padLine('IGST:', `Rs.${(igstNum || taxAmountNum).toFixed(2)}`, width));
       } else if (order.cgstAmount !== undefined && order.sgstAmount !== undefined) {
-        lines.push(this.padLine('CGST:', `₹${order.cgstAmount.toFixed(2)}`, width));
-        lines.push(this.padLine('SGST:', `₹${order.sgstAmount.toFixed(2)}`, width));
+        lines.push(this.padLine('CGST:', `Rs.${Number(order.cgstAmount).toFixed(2)}`, width));
+        lines.push(this.padLine('SGST:', `Rs.${Number(order.sgstAmount).toFixed(2)}`, width));
       } else {
-        const half = (order.taxAmount / 2).toFixed(2);
-        lines.push(this.padLine('CGST:', `₹${half}`, width));
-        lines.push(this.padLine('SGST:', `₹${half}`, width));
+        const half = (taxAmountNum / 2).toFixed(2);
+        lines.push(this.padLine('CGST:', `Rs.${half}`, width));
+        lines.push(this.padLine('SGST:', `Rs.${half}`, width));
       }
-      lines.push(this.padLine('Total GST:', `₹${order.taxAmount.toFixed(2)}`, width));
+      lines.push(this.padLine('Total GST:', `Rs.${taxAmountNum.toFixed(2)}`, width));
     }
 
+    const grandTotalNum = Number(order.totalAmount) || 0;
     lines.push(this.divider('=', width));
-    lines.push(this.padLine('GRAND TOTAL:', `Rs.${order.totalAmount.toFixed(2)}`, width));
+    lines.push(this.padLine('GRAND TOTAL:', `Rs.${grandTotalNum.toFixed(2)}`, width));
     lines.push(this.divider('=', width));
 
     // Payment Settlement
     const status = order.paymentStatus === 'PAID' ? 'PAID' : 'PENDING';
     if (order.paymentMode === 'SPLIT') {
-      const cashPart = order.cashAmount !== undefined ? order.cashAmount.toFixed(2) : '0.00';
-      const upiPart = order.upiAmount !== undefined ? order.upiAmount.toFixed(2) : order.totalAmount.toFixed(2);
+      const cashPart = order.cashAmount !== undefined && order.cashAmount !== null ? Number(order.cashAmount).toFixed(2) : '0.00';
+      const upiPart = order.upiAmount !== undefined && order.upiAmount !== null ? Number(order.upiAmount).toFixed(2) : grandTotalNum.toFixed(2);
       lines.push(this.padLine('Mode: SPLIT (CASH+UPI)', `Status: ${status}`, width));
       lines.push(this.padLine(' Cash Tendered:', `Rs.${cashPart}`, width));
       lines.push(this.padLine(' UPI Received:', `Rs.${upiPart}`, width));
     } else {
       const mode = order.paymentMode === 'UPI' ? 'UPI PAYMENT' : 'CASH PAYMENT';
-      lines.push(this.padLine(`Mode: ${mode}`, `Status: ${status}`, width));
+      lines.push(this.padLine(`Payment: ${mode}`, `Status: ${status}`, width));
       if (order.paymentReference) {
-        lines.push(this.padLine('Ref/UTR:', order.paymentReference, width));
+        lines.push(this.padLine('Ref/UTR:', order.paymentReference.slice(0, width - 9), width));
       }
     }
 
     lines.push(this.divider('-', width));
     lines.push(this.centerText('THANK YOU FOR YOUR VISIT!', width));
-    lines.push(this.centerText('PLEASE COME AGAIN', width));
-    lines.push(this.centerText('*** Powered by Udan POS ***', width));
+    lines.push(this.centerText('PLEASE VISIT AGAIN', width));
+    lines.push(this.centerText('*** Udan for Sales ***', width));
 
     return lines.join('\n');
   },
@@ -209,7 +286,7 @@ export const ThermalPrinterService = {
   generateTestSlip(paperWidth: '58mm' | '80mm' = '58mm'): string {
     const width = paperWidth === '80mm' ? this.WIDTH_80MM : this.WIDTH_58MM;
     const lines = [
-      this.centerText('UDAN POS PRINTER TEST', width),
+      this.centerText('UDAN PRINTER TEST', width),
       this.centerText(`Format: ${paperWidth} Monospace`, width),
       this.divider('=', width),
       this.padLine('Paper Width:', paperWidth, width),
@@ -424,7 +501,7 @@ export const ThermalPrinterService = {
     lines.push('');
     lines.push(this.centerText('Manager: _______________', width));
     lines.push(this.divider('=', width));
-    lines.push(this.centerText('Udan POS Fiscal Summary', width));
+    lines.push(this.centerText('Udan for Sales • Summary', width));
 
     return lines.join('\n');
   },

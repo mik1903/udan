@@ -94,7 +94,7 @@ export function LoginScreen({
           <View style={styles.headerBlock}>
             <Text style={styles.title}>Sign In</Text>
             <Text style={styles.subtitle}>
-              Access your retail POS terminal, inventory catalog, and real-time payment sync.
+              Access Udan for Sales, your inventory catalog, and real-time payment sync.
             </Text>
           </View>
 

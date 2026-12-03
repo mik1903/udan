@@ -12,6 +12,7 @@ model Organization {
   name        String
   phone       String?
   address     String?
+  hasGst      Boolean  @default(false)
   gstNumber   String?
   currency    String   @default("INR")
   createdAt   DateTime @default(now())

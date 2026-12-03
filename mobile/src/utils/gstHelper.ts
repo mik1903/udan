@@ -23,3 +23,44 @@ export function getGstSlabDisplay(rateStr: string | number | undefined | null): 
   if (match) return match.shortLabel;
   return `${num}% GST (Custom)`;
 }
+
+/**
+ * Strips internal metadata prefixes and payloads (GST_META, DELETED_BACKUP)
+ * from order hold notes, returning only human-readable text.
+ */
+export function sanitizeHoldNote(note?: string | null): string | undefined {
+  if (!note || typeof note !== 'string') return undefined;
+
+  // Split lines to remove any internal metadata blocks
+  const lines = note.split('\n');
+  const validLines: string[] = [];
+  let inMetaBlock = false;
+
+  for (const line of lines) {
+    if (line.includes('GST_META:') || line.includes('DELETED_BACKUP:')) {
+      inMetaBlock = true;
+      const beforeMeta = line.split(/(?:GST_META:|DELETED_BACKUP:)/)[0].trim();
+      if (beforeMeta) validLines.push(beforeMeta);
+      continue;
+    }
+    // If inside a multiline JSON block, skip continuation lines
+    if (inMetaBlock) {
+      if (
+        line.trim().startsWith('{') ||
+        line.trim().endsWith('}') ||
+        line.trim().startsWith('"') ||
+        line.trim().endsWith(',')
+      ) {
+        continue;
+      }
+      inMetaBlock = false;
+    }
+    const trimmed = line.trim();
+    if (trimmed.length > 0) {
+      validLines.push(trimmed);
+    }
+  }
+
+  const result = validLines.join('\n').trim();
+  return result.length > 0 ? result : undefined;
+}

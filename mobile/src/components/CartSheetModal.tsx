@@ -38,6 +38,7 @@ import { GstCalculationService } from '../services/gstCalculationService';
 interface CartItem {
   product: Product;
   quantity: number;
+  customPrice?: number;
 }
 
 interface CartSheetModalProps {
@@ -336,7 +337,7 @@ export function CartSheetModal({
       productId: it.product.id,
       productName: it.product.name,
       quantity: it.quantity,
-      unitPrice: it.product.sellingPrice,
+      unitPrice: it.customPrice !== undefined ? it.customPrice : it.product.sellingPrice,
       taxRate: it.product.taxRate || 0,
     })),
     discount,
@@ -452,7 +453,7 @@ export function CartSheetModal({
                 <Text style={styles.emptySub}>Select products to begin creating an invoice.</Text>
               </View>
             ) : (
-              cart.map(({ product, quantity }) => {
+              cart.map(({ product, quantity, customPrice }) => {
                 const words = product.name.trim().split(/\s+/);
                 const monogram =
                   words.length >= 2
@@ -463,6 +464,9 @@ export function CartSheetModal({
                 const displayQtyStr = isEditingThis
                   ? editingItemQty[product.id]
                   : String(quantity);
+
+                const effectiveRate = customPrice !== undefined ? customPrice : product.sellingPrice;
+                const isCustomRate = customPrice !== undefined && Math.abs(customPrice - product.sellingPrice) > 0.01;
 
                 return (
                   <View key={product.id} style={styles.itemRow}>
@@ -482,17 +486,25 @@ export function CartSheetModal({
                       <Text style={styles.itemName} numberOfLines={1}>
                         {product.name}
                       </Text>
-                      <Text style={styles.itemPriceSub} numberOfLines={1}>
-                        ₹{product.sellingPrice} × {formatQuantityWithUnit(quantity, product.unit)}
-                        {product.taxRate > 0 ? (
-                          <Text style={styles.taxSub}> • +{product.taxRate}% GST</Text>
-                        ) : null}
-                      </Text>
+                      <TouchableOpacity
+                        onPress={() => onOpenManualQuantity?.(product)}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.itemPriceSub} numberOfLines={1}>
+                          ₹{effectiveRate} × {formatQuantityWithUnit(quantity, product.unit)}
+                          {isCustomRate ? (
+                            <Text style={{ color: '#0284C7', fontWeight: '700' }}> (Custom Rate)</Text>
+                          ) : null}
+                          {product.taxRate > 0 ? (
+                            <Text style={styles.taxSub}> • +{product.taxRate}% GST</Text>
+                          ) : null}
+                        </Text>
+                      </TouchableOpacity>
                     </View>
 
                     <View style={styles.itemRight}>
                       <Text style={styles.itemTotal}>
-                        ₹{(product.sellingPrice * quantity).toFixed(2)}
+                        ₹{(effectiveRate * quantity).toFixed(2)}
                       </Text>
 
                       {/* Direct Inline Editable Stepper */}

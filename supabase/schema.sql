@@ -11,8 +11,14 @@ CREATE TABLE IF NOT EXISTS public.organizations (
     name TEXT NOT NULL,
     phone TEXT,
     address TEXT,
+    has_gst BOOLEAN NOT NULL DEFAULT FALSE,
     gst_number TEXT,
     currency TEXT DEFAULT 'INR',
+    legal_name TEXT,
+    constitution TEXT,
+    owners JSONB DEFAULT '[]'::jsonb,
+    org_image TEXT,
+    feature_defaults JSONB DEFAULT '{}'::jsonb,
     owner_id UUID,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -26,6 +32,9 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     email TEXT,
     phone TEXT,
     role TEXT NOT NULL DEFAULT 'CASHIER', -- 'ADMIN', 'MANAGER', 'CASHIER'
+    avatar_url TEXT,
+    barcode_scanner_enabled BOOLEAN DEFAULT TRUE,
+    numpad_pos_enabled BOOLEAN DEFAULT TRUE,
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -153,19 +162,17 @@ CREATE POLICY "Allow users read profiles" ON public.profiles FOR SELECT TO authe
 CREATE POLICY "Allow users update own profile" ON public.profiles FOR UPDATE TO authenticated USING (auth.uid() = id);
 CREATE POLICY "Allow users insert profile" ON public.profiles FOR INSERT TO authenticated WITH CHECK (auth.uid() = id);
 
--- Product access policies
+-- Product & Stock Logs access policies
 CREATE POLICY "Allow read products" ON public.products FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Allow admin manage products" ON public.products FOR ALL TO authenticated USING (
-    EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role = 'ADMIN')
-);
+CREATE POLICY "Allow authenticated manage products" ON public.products FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+CREATE POLICY "Allow authenticated manage stock_logs" ON public.stock_logs FOR ALL TO authenticated USING (true) WITH CHECK (true);
 
 -- Orders access policies
-CREATE POLICY "Allow authenticated manage orders" ON public.orders FOR ALL TO authenticated USING (true);
-CREATE POLICY "Allow authenticated manage order items" ON public.order_items FOR ALL TO authenticated USING (true);
+CREATE POLICY "Allow authenticated manage orders" ON public.orders FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated manage order items" ON public.order_items FOR ALL TO authenticated USING (true) WITH CHECK (true);
 
 -- UPI and payment logs access
 CREATE POLICY "Allow authenticated read upi" ON public.upi_accounts FOR SELECT TO authenticated USING (true);
-CREATE POLICY "Allow admin manage upi" ON public.upi_accounts FOR ALL TO authenticated USING (
-    EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role = 'ADMIN')
-);
-CREATE POLICY "Allow authenticated manage payment logs" ON public.payment_logs FOR ALL TO authenticated USING (true);
+CREATE POLICY "Allow authenticated manage upi_accounts" ON public.upi_accounts FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Allow authenticated manage payment logs" ON public.payment_logs FOR ALL TO authenticated USING (true) WITH CHECK (true);

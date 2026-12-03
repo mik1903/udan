@@ -10,6 +10,7 @@ import {
   Modal,
   ScrollView,
   Platform,
+  Alert,
 } from 'react-native';
 import { Order, OrderItem } from '../types';
 import {
@@ -18,6 +19,7 @@ import {
   WhatsAppIcon,
   PrinterIcon,
   EyeIcon,
+  TrashIcon,
   CheckCircleIcon,
   ClockIcon,
   BanknoteIcon,
@@ -28,10 +30,13 @@ import {
 } from './Icons';
 import { Colors } from '../theme/colors';
 import { formatQuantityWithUnit } from '../utils/unitHelper';
+import { sanitizeHoldNote } from '../utils/gstHelper';
 
 interface InvoicesViewProps {
   orders: Order[];
   organization?: any;
+  isOwner?: boolean;
+  onDeleteOrder?: (orderId: string, orderNumber: string) => void | Promise<void>;
   onOpenWhatsAppInvoice: (order: Order) => void;
   onOpenThermalPrint: (order: Order) => void;
   onRefresh?: () => void;
@@ -44,6 +49,8 @@ type FilterType = 'ALL' | 'PAID' | 'UPI' | 'CASH' | 'SPLIT' | 'PENDING' | 'CANCE
 export function InvoicesView({
   orders,
   organization,
+  isOwner = false,
+  onDeleteOrder,
   onOpenWhatsAppInvoice,
   onOpenThermalPrint,
   onRefresh,
@@ -54,9 +61,15 @@ export function InvoicesView({
   const [activeFilter, setActiveFilter] = useState<FilterType>('ALL');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
+  // Exclude soft-deleted orders so deleted invoices disappear from Invoices & move to Profile Recycle Bin
+  const activeOrders = useMemo(
+    () => orders.filter((o) => o.paymentStatus !== 'DELETED'),
+    [orders],
+  );
+
   // Compute KPI statistics
   const stats = useMemo(() => {
-    const paid = orders.filter((o) => o.paymentStatus === 'PAID');
+    const paid = activeOrders.filter((o) => o.paymentStatus === 'PAID');
     const totalRevenue = paid.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
     const avgBill = paid.length > 0 ? totalRevenue / paid.length : 0;
 
@@ -79,11 +92,11 @@ export function InvoicesView({
       todayRevenue,
       avgBill,
     };
-  }, [orders]);
+  }, [activeOrders]);
 
   // Filter & Search Logic
   const filteredOrders = useMemo(() => {
-    return orders.filter((o) => {
+    return activeOrders.filter((o) => {
       // 1. Filter Tab
       if (activeFilter === 'PAID' && o.paymentStatus !== 'PAID') return false;
       if (activeFilter === 'PENDING' && o.paymentStatus !== 'PENDING' && o.paymentStatus !== 'HOLD') return false;
@@ -96,7 +109,7 @@ export function InvoicesView({
       if (searchQuery.trim()) {
         const query = searchQuery.trim().toLowerCase();
         const orderNum = (o.orderNumber || '').toLowerCase();
-        const note = (o.holdNote || '').toLowerCase();
+        const note = (sanitizeHoldNote(o.holdNote) || '').toLowerCase();
         const hasItem = o.items?.some((it) => (it.productName || '').toLowerCase().includes(query));
         const amountStr = (o.totalAmount || 0).toString();
 
@@ -112,21 +125,42 @@ export function InvoicesView({
 
       return true;
     });
-  }, [orders, activeFilter, searchQuery]);
+  }, [activeOrders, activeFilter, searchQuery]);
 
   // Counts for filter pills
   const counts = useMemo(() => {
-    const paid = orders.filter((o) => o.paymentStatus === 'PAID');
+    const paid = activeOrders.filter((o) => o.paymentStatus === 'PAID');
     return {
-      all: orders.length,
+      all: activeOrders.length,
       paid: paid.length,
       upi: paid.filter((o) => o.paymentMode === 'UPI').length,
       cash: paid.filter((o) => o.paymentMode === 'CASH').length,
       split: paid.filter((o) => o.paymentMode === 'SPLIT').length,
-      pending: orders.filter((o) => o.paymentStatus === 'PENDING' || o.paymentStatus === 'HOLD').length,
-      cancelled: orders.filter((o) => o.paymentStatus === 'CANCELLED').length,
+      pending: activeOrders.filter((o) => o.paymentStatus === 'PENDING' || o.paymentStatus === 'HOLD').length,
+      cancelled: activeOrders.filter((o) => o.paymentStatus === 'CANCELLED').length,
     };
-  }, [orders]);
+  }, [activeOrders]);
+
+  const confirmDeleteCancelledOrder = (order: Order) => {
+    if (!isOwner || !onDeleteOrder || order.paymentStatus !== 'CANCELLED') return;
+    Alert.alert(
+      'Delete Cancelled Invoice',
+      `Remove cancelled invoice #${order.orderNumber} from active invoices? You can restore it anytime from Profile.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            if (selectedOrder?.id === order.id) {
+              setSelectedOrder(null);
+            }
+            void onDeleteOrder(order.id, order.orderNumber);
+          },
+        },
+      ],
+    );
+  };
 
   const formatDate = (isoString?: string) => {
     if (!isoString) return 'Recent';
@@ -172,9 +206,9 @@ export function InvoicesView({
             <View
               style={[
                 styles.statusBadge,
-                isPaid && (isDarkMode ? { backgroundColor: 'rgba(22, 163, 74, 0.18)' } : styles.statusBadgePaid),
-                isPending && (isDarkMode ? { backgroundColor: 'rgba(217, 119, 6, 0.18)' } : styles.statusBadgePending),
-                !isPaid && !isPending && (isDarkMode ? { backgroundColor: 'rgba(220, 38, 38, 0.18)' } : styles.statusBadgeCancelled),
+                isPaid && (isDarkMode ? { backgroundColor: 'rgba(16, 185, 129, 0.15)' } : styles.statusBadgePaid),
+                isPending && (isDarkMode ? { backgroundColor: 'rgba(245, 158, 11, 0.15)' } : styles.statusBadgePending),
+                !isPaid && !isPending && (isDarkMode ? { backgroundColor: 'rgba(239, 68, 68, 0.15)' } : styles.statusBadgeCancelled),
               ]}
             >
               <View
@@ -206,23 +240,23 @@ export function InvoicesView({
             <Text style={[styles.totalAmountText, isDarkMode && { color: '#FFFFFF' }]}>{item.totalAmount.toFixed(2)}</Text>
           </View>
 
-          <View style={[styles.paymentModePill, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
+          <View style={[styles.paymentModePill, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}>
             {item.paymentMode === 'UPI' && (
               <>
-                <QrCodeIcon size={12} color={isDarkMode ? '#60A5FA' : '#1D4ED8'} strokeWidth={2.4} />
-                <Text style={[styles.paymentModeText, { color: isDarkMode ? '#60A5FA' : '#1D4ED8' }]}>UPI</Text>
+                <QrCodeIcon size={12} color={isDarkMode ? '#FFFFFF' : '#111827'} strokeWidth={2.4} />
+                <Text style={[styles.paymentModeText, { color: isDarkMode ? '#FFFFFF' : '#111827' }]}>UPI</Text>
               </>
             )}
             {item.paymentMode === 'CASH' && (
               <>
-                <BanknoteIcon size={12} color={isDarkMode ? '#34D399' : '#15803D'} strokeWidth={2.2} />
-                <Text style={[styles.paymentModeText, { color: isDarkMode ? '#34D399' : '#15803D' }]}>CASH</Text>
+                <BanknoteIcon size={12} color={isDarkMode ? '#34D399' : '#065F46'} strokeWidth={2.2} />
+                <Text style={[styles.paymentModeText, { color: isDarkMode ? '#34D399' : '#065F46' }]}>CASH</Text>
               </>
             )}
             {item.paymentMode === 'SPLIT' && (
               <>
-                <SplitIcon size={12} color={isDarkMode ? '#FBBF24' : '#B45309'} strokeWidth={2.2} />
-                <Text style={[styles.paymentModeText, { color: isDarkMode ? '#FBBF24' : '#B45309' }]}>SPLIT</Text>
+                <SplitIcon size={12} color={isDarkMode ? '#FBBF24' : '#92400E'} strokeWidth={2.2} />
+                <Text style={[styles.paymentModeText, { color: isDarkMode ? '#FBBF24' : '#92400E' }]}>SPLIT</Text>
               </>
             )}
           </View>
@@ -234,7 +268,7 @@ export function InvoicesView({
             <Text style={[styles.itemsSummaryText, isDarkMode && { color: '#94A3B8' }]} numberOfLines={1}>
               {item.items.map((it) => `${it.quantity < 1 ? formatQuantityWithUnit(it.quantity, 'KG') : `${it.quantity}×`} ${it.productName}`).join('  ·  ')}
             </Text>
-            <View style={[styles.itemCountBadge, isDarkMode && { backgroundColor: '#2E3544' }]}>
+            <View style={[styles.itemCountBadge, isDarkMode && { backgroundColor: '#2A2E39' }]}>
               <Text style={[styles.itemCountBadgeText, isDarkMode && { color: '#FFFFFF' }]}>
                 {itemCount} {itemCount === 1 ? 'item' : 'items'}
               </Text>
@@ -243,9 +277,9 @@ export function InvoicesView({
         ) : (
           <View style={[styles.itemsSummaryRow, isDarkMode && { backgroundColor: '#20232B' }]}>
             <Text style={[styles.itemsSummaryText, isDarkMode && { color: '#94A3B8' }]} numberOfLines={1}>
-              {item.holdNote && !item.holdNote.startsWith('DELETED_BACKUP:') ? item.holdNote : '1× Quick Sale'}
+              {sanitizeHoldNote(item.holdNote) || '1× Quick Sale'}
             </Text>
-            <View style={[styles.itemCountBadge, isDarkMode && { backgroundColor: '#2E3544' }]}>
+            <View style={[styles.itemCountBadge, isDarkMode && { backgroundColor: '#2A2E39' }]}>
               <Text style={[styles.itemCountBadgeText, isDarkMode && { color: '#FFFFFF' }]}>
                 1 item
               </Text>
@@ -254,10 +288,10 @@ export function InvoicesView({
         )}
 
         {/* Customer Note if present */}
-        {item.holdNote && !item.holdNote.startsWith('DELETED_BACKUP:') ? (
+        {sanitizeHoldNote(item.holdNote) ? (
           <View style={[styles.noteBox, isDarkMode && { backgroundColor: 'rgba(245, 158, 11, 0.15)', borderColor: 'rgba(245, 158, 11, 0.3)' }]}>
             <Text style={[styles.noteText, isDarkMode && { color: '#FBBF24' }]} numberOfLines={1}>
-              Note: {item.holdNote}
+              Note: {sanitizeHoldNote(item.holdNote)}
             </Text>
           </View>
         ) : null}
@@ -265,28 +299,48 @@ export function InvoicesView({
         {/* Action Buttons Row */}
         <View style={[styles.cardActionsRow, isDarkMode && { borderTopColor: '#20232B' }]}>
           <TouchableOpacity
-            style={[styles.actionBtnWhatsApp, isDarkMode && { backgroundColor: 'rgba(21, 128, 61, 0.25)' }]}
+            style={[
+              styles.actionBtnWhatsApp,
+              isDarkMode && { backgroundColor: 'rgba(16, 185, 129, 0.15)', borderColor: 'rgba(16, 185, 129, 0.30)' },
+            ]}
             onPress={(e) => {
               e.stopPropagation();
               onOpenWhatsAppInvoice(item);
             }}
             activeOpacity={0.8}
           >
-            <WhatsAppIcon size={13} color="#22C55E" strokeWidth={2.2} />
-            <Text style={[styles.actionBtnWhatsAppText, isDarkMode && { color: '#4ADE80' }]}>WhatsApp Bill</Text>
+            <WhatsAppIcon size={13} color={isDarkMode ? '#34D399' : '#065F46'} strokeWidth={2.2} />
+            <Text style={[styles.actionBtnWhatsAppText, isDarkMode && { color: '#34D399' }]}>WhatsApp Bill</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.actionBtnPrint, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
+            style={[styles.actionBtnPrint, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}
             onPress={(e) => {
               e.stopPropagation();
               onOpenThermalPrint(item);
             }}
             activeOpacity={0.8}
+            accessibilityLabel="Print invoice"
           >
-            <PrinterIcon size={13} color={isDarkMode ? '#FFFFFF' : '#000000'} strokeWidth={2.2} />
-            <Text style={[styles.actionBtnPrintText, isDarkMode && { color: '#FFFFFF' }]}>Print</Text>
+            <PrinterIcon size={14} color={isDarkMode ? '#FFFFFF' : '#111827'} strokeWidth={2.2} />
           </TouchableOpacity>
+
+          {isOwner && item.paymentStatus === 'CANCELLED' && onDeleteOrder && (
+            <TouchableOpacity
+              style={[
+                styles.actionBtnDelete,
+                isDarkMode && { backgroundColor: 'rgba(239, 68, 68, 0.15)', borderColor: 'rgba(248, 113, 113, 0.30)' },
+              ]}
+              onPress={(e) => {
+                e.stopPropagation();
+                confirmDeleteCancelledOrder(item);
+              }}
+              activeOpacity={0.8}
+              accessibilityLabel="Delete cancelled invoice"
+            >
+              <TrashIcon size={14} color={isDarkMode ? '#F87171' : '#991B1B'} strokeWidth={2.2} />
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity
             style={styles.actionBtnDetails}
@@ -319,9 +373,9 @@ export function InvoicesView({
                 <Text style={[styles.headerTitle, isDarkMode && { color: '#FFFFFF' }]}>Invoices</Text>
                 <Text style={[styles.headerSub, isDarkMode && { color: '#94A3B8' }]}>Store billing records & receipts</Text>
               </View>
-              <View style={[styles.totalBadge, isDarkMode && { backgroundColor: '#FFFFFF' }]}>
-                <Text style={[styles.totalBadgeNum, isDarkMode && { color: '#0F1115' }]}>{stats.totalCount}</Text>
-                <Text style={[styles.totalBadgeLabel, isDarkMode && { color: '#64748B' }]}>Total Paid</Text>
+              <View style={[styles.totalBadge, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39', borderWidth: 1 }]}>
+                <Text style={[styles.totalBadgeNum, isDarkMode && { color: '#FFFFFF' }]}>{stats.totalCount}</Text>
+                <Text style={[styles.totalBadgeLabel, isDarkMode && { color: '#94A3B8' }]}>Total Paid</Text>
               </View>
             </View>
 
@@ -534,7 +588,7 @@ export function InvoicesView({
       {/* ===================== INVOICE DETAIL MODAL ===================== */}
       <Modal visible={!!selectedOrder} animationType="slide" transparent onRequestClose={() => setSelectedOrder(null)}>
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, isDarkMode && { backgroundColor: '#16181F' }]}>
+          <View style={[styles.modalCard, isDarkMode && { backgroundColor: '#16181F', borderTopWidth: 1, borderColor: '#2A2E39' }]}>
             {/* Modal Header */}
             <View style={[styles.modalHeader, isDarkMode && { borderBottomColor: '#20232B' }]}>
               <View>
@@ -542,20 +596,36 @@ export function InvoicesView({
                 <Text style={[styles.modalInvoiceDate, isDarkMode && { color: '#94A3B8' }]}>{formatDate(selectedOrder?.createdAt)}</Text>
               </View>
               <TouchableOpacity
-                style={[styles.modalCloseBtn, isDarkMode && { backgroundColor: '#20232B' }]}
+                style={[styles.modalCloseBtn, isDarkMode && { backgroundColor: '#20232B', borderWidth: 1, borderColor: '#2A2E39' }]}
                 onPress={() => setSelectedOrder(null)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <CloseIcon size={18} color={isDarkMode ? '#FFFFFF' : '#000000'} />
+                <CloseIcon size={18} color={isDarkMode ? '#FFFFFF' : '#111827'} />
               </TouchableOpacity>
             </View>
 
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
               {/* Payment Status Banner */}
-              <View style={[styles.modalStatusBanner, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
+              <View style={[styles.modalStatusBanner, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}>
                 <View style={styles.modalStatusLeft}>
-                  <CheckCircleIcon size={18} color="#10B981" />
-                  <Text style={[styles.modalStatusText, isDarkMode && { color: '#34D399' }]}>
+                  {selectedOrder?.paymentStatus === 'PAID' ? (
+                    <CheckCircleIcon size={18} color="#10B981" />
+                  ) : (
+                    <ClockIcon
+                      size={18}
+                      color={selectedOrder?.paymentStatus === 'CANCELLED' ? '#EF4444' : '#F59E0B'}
+                    />
+                  )}
+                  <Text
+                    style={[
+                      styles.modalStatusText,
+                      selectedOrder?.paymentStatus === 'PAID'
+                        ? isDarkMode && { color: '#34D399' }
+                        : selectedOrder?.paymentStatus === 'CANCELLED'
+                        ? { color: isDarkMode ? '#F87171' : '#991B1B' }
+                        : { color: isDarkMode ? '#FBBF24' : '#92400E' },
+                    ]}
+                  >
                     {selectedOrder?.paymentStatus === 'PAID' ? 'Payment Completed' : selectedOrder?.paymentStatus}
                   </Text>
                 </View>
@@ -582,9 +652,7 @@ export function InvoicesView({
                   <View style={[styles.tableRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                     <View style={styles.itemColLeft}>
                       <Text style={[styles.tableItemName, isDarkMode && { color: '#FFFFFF' }]}>
-                        {selectedOrder?.holdNote && !selectedOrder.holdNote.startsWith('DELETED_BACKUP:')
-                          ? selectedOrder.holdNote
-                          : 'Quick Sale / Standard Bill'}
+                        {sanitizeHoldNote(selectedOrder?.holdNote) || 'Quick Sale / Standard Bill'}
                       </Text>
                       <Text style={[styles.tableItemUnit, isDarkMode && { color: '#94A3B8' }]}>Over-the-counter transaction</Text>
                     </View>
@@ -638,8 +706,8 @@ export function InvoicesView({
                     {selectedOrder.gstSlabSummaries && selectedOrder.gstSlabSummaries.length > 1 && (
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 4 }}>
                         {selectedOrder.gstSlabSummaries.map((slab) => (
-                          <View key={slab.taxRate} style={{ backgroundColor: isDarkMode ? '#1E2433' : '#F1F5F9', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                            <Text style={{ fontSize: 10, color: isDarkMode ? '#CBD5E1' : '#475569', fontWeight: '600' }}>
+                          <View key={slab.taxRate} style={{ backgroundColor: isDarkMode ? '#16181F' : '#F1F3F5', borderWidth: 1, borderColor: isDarkMode ? '#2A2E39' : '#E5E7EB', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                            <Text style={{ fontSize: 10, color: isDarkMode ? '#94A3B8' : '#4B5563', fontWeight: '600' }}>
                               {slab.taxRate}% Slab: Tax ₹{slab.totalTax.toFixed(2)}
                             </Text>
                           </View>
@@ -648,7 +716,7 @@ export function InvoicesView({
                     )}
                   </>
                 ) : null}
-                <View style={[styles.summaryLine, styles.summaryTotalLine, isDarkMode && { borderTopColor: '#2E3544' }]}>
+                <View style={[styles.summaryLine, styles.summaryTotalLine, isDarkMode && { borderTopColor: '#2A2E39' }]}>
                   <Text style={[styles.summaryTotalLabel, isDarkMode && { color: '#FFFFFF' }]}>Grand Total</Text>
                   <Text style={[styles.summaryTotalVal, isDarkMode && { color: '#FFFFFF' }]}>₹{selectedOrder?.totalAmount.toFixed(2)}</Text>
                 </View>
@@ -662,10 +730,7 @@ export function InvoicesView({
                   {selectedOrder?.paymentReference ? ` · Ref: ${selectedOrder.paymentReference}` : ''}
                 </Text>
                 {(() => {
-                  const cleanNote = selectedOrder?.holdNote
-                    ?.replace(/GST_META:.*$/, '')
-                    ?.replace(/DELETED_BACKUP:.*$/, '')
-                    ?.trim();
+                  const cleanNote = sanitizeHoldNote(selectedOrder?.holdNote);
                   return cleanNote ? (
                     <Text style={[styles.paymentNoteVal, isDarkMode && { color: '#FBBF24' }]}>Note: {cleanNote}</Text>
                   ) : null;
@@ -690,7 +755,7 @@ export function InvoicesView({
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.modalActionPrint, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
+                style={[styles.modalActionPrint, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}
                 onPress={() => {
                   if (selectedOrder) {
                     setSelectedOrder(null);
@@ -699,9 +764,26 @@ export function InvoicesView({
                 }}
                 activeOpacity={0.8}
               >
-                <PrinterIcon size={16} color={isDarkMode ? '#FFFFFF' : '#000000'} strokeWidth={2.4} />
+                <PrinterIcon size={16} color={isDarkMode ? '#FFFFFF' : '#111827'} strokeWidth={2.4} />
                 <Text style={[styles.modalActionPrintText, isDarkMode && { color: '#FFFFFF' }]}>Print Thermal</Text>
               </TouchableOpacity>
+
+              {isOwner && selectedOrder?.paymentStatus === 'CANCELLED' && onDeleteOrder && (
+                <TouchableOpacity
+                  style={[
+                    styles.modalActionDelete,
+                    isDarkMode && { backgroundColor: 'rgba(239, 68, 68, 0.15)', borderColor: 'rgba(248, 113, 113, 0.30)' },
+                  ]}
+                  onPress={() => {
+                    if (selectedOrder) {
+                      confirmDeleteCancelledOrder(selectedOrder);
+                    }
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <TrashIcon size={16} color={isDarkMode ? '#F87171' : '#991B1B'} strokeWidth={2.4} />
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         </View>
@@ -738,7 +820,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   totalBadge: {
-    backgroundColor: '#000000',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 10,
@@ -747,12 +831,12 @@ const styles = StyleSheet.create({
   totalBadgeNum: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: '#111827',
   },
   totalBadgeLabel: {
     fontSize: 9.5,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: '#64748B',
     textTransform: 'uppercase',
   },
   kpiRow: {
@@ -766,7 +850,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E5E7EB',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.03,
@@ -799,7 +883,7 @@ const styles = StyleSheet.create({
     height: 40,
     gap: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E5E7EB',
     marginBottom: 10,
   },
   searchInput: {
@@ -824,7 +908,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E5E7EB',
   },
   filterPillActive: {
     backgroundColor: '#000000',
@@ -848,9 +932,9 @@ const styles = StyleSheet.create({
   invoiceCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
-    padding: 12,
+    padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E5E7EB',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -861,7 +945,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   invoiceIdWrapper: {
     flexDirection: 'row',
@@ -890,16 +974,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 6,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F1F3F5',
   },
   statusBadgePaid: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: '#ECFDF5',
   },
   statusBadgePending: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FFFBEB',
   },
   statusBadgeCancelled: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: '#FEF2F2',
   },
   statusDot: {
     width: 5,
@@ -908,39 +992,39 @@ const styles = StyleSheet.create({
     backgroundColor: '#94A3B8',
   },
   statusDotPaid: {
-    backgroundColor: '#16A34A',
+    backgroundColor: '#10B981',
   },
   statusDotPending: {
-    backgroundColor: '#D97706',
+    backgroundColor: '#F59E0B',
   },
   statusDotCancelled: {
-    backgroundColor: '#DC2626',
+    backgroundColor: '#EF4444',
   },
   statusText: {
     fontSize: 9.5,
     fontWeight: '700',
-    color: '#475569',
+    color: '#4B5563',
     textTransform: 'uppercase',
   },
   statusTextPaid: {
-    color: '#15803D',
+    color: '#065F46',
   },
   statusTextPending: {
-    color: '#B45309',
+    color: '#92400E',
   },
   statusTextCancelled: {
-    color: '#B91C1C',
+    color: '#991B1B',
   },
   cardMainRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 8,
+    alignItems: 'center',
+    marginBottom: 10,
   },
   amountBlock: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 2,
+    gap: 3,
   },
   currencySymbol: {
     fontSize: 15,
@@ -956,13 +1040,13 @@ const styles = StyleSheet.create({
   paymentModePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: '#F8FAFC',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 7,
+    backgroundColor: '#F8F9FA',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E5E7EB',
   },
   paymentModeText: {
     fontSize: 10.5,
@@ -972,21 +1056,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F8F9FA',
     borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    marginBottom: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 10,
   },
   itemsSummaryText: {
     flex: 1,
     fontSize: 11,
-    color: '#475569',
+    color: '#4B5563',
     fontWeight: '500',
     marginRight: 6,
   },
   itemCountBadge: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E5E7EB',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -994,7 +1078,7 @@ const styles = StyleSheet.create({
   itemCountBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#334155',
+    color: '#111827',
   },
   noteBox: {
     backgroundColor: '#FFFBEB',
@@ -1014,45 +1098,55 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingTop: 8,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F3F4F6',
   },
   actionBtnWhatsApp: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
-    backgroundColor: '#DCFCE7',
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    height: 30,
     borderRadius: 7,
   },
   actionBtnWhatsAppText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#15803D',
+    color: '#065F46',
   },
   actionBtnPrint: {
-    flexDirection: 'row',
+    width: 32,
+    height: 30,
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    justifyContent: 'center',
+    backgroundColor: '#F1F3F5',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
     borderRadius: 7,
   },
-  actionBtnPrintText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#000000',
+  actionBtnDelete: {
+    width: 32,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 7,
   },
   actionBtnDetails: {
-    flex: 1,
+    marginLeft: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: 3,
     paddingVertical: 6,
+    paddingLeft: 6,
   },
   actionBtnDetailsText: {
     fontSize: 11,
@@ -1136,11 +1230,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F8F9FA',
     padding: 12,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E5E7EB',
     marginBottom: 14,
   },
   modalStatusLeft: {
@@ -1151,7 +1245,7 @@ const styles = StyleSheet.create({
   modalStatusText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#15803D',
+    color: '#065F46',
   },
   modalTotalAmount: {
     fontSize: 17,
@@ -1161,7 +1255,7 @@ const styles = StyleSheet.create({
   modalSectionHeading: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#475569',
+    color: '#4B5563',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 8,
@@ -1170,7 +1264,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E5E7EB',
     overflow: 'hidden',
     marginBottom: 14,
   },
@@ -1181,7 +1275,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#F3F4F6',
   },
   itemColLeft: {
     flex: 1,
@@ -1199,7 +1293,7 @@ const styles = StyleSheet.create({
   tableQty: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#475569',
+    color: '#4B5563',
     width: 40,
     textAlign: 'center',
   },
@@ -1211,7 +1305,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   modalBillSummary: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F8F9FA',
     borderRadius: 10,
     padding: 12,
     gap: 6,
@@ -1233,7 +1327,7 @@ const styles = StyleSheet.create({
   },
   summaryTotalLine: {
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#E5E7EB',
     paddingTop: 8,
     marginTop: 4,
   },
@@ -1251,7 +1345,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E5E7EB',
     padding: 10,
     marginBottom: 16,
   },
@@ -1268,7 +1362,7 @@ const styles = StyleSheet.create({
   },
   paymentNoteVal: {
     fontSize: 11.5,
-    color: '#B45309',
+    color: '#92400E',
     marginTop: 4,
   },
   modalFooter: {
@@ -1277,7 +1371,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F3F4F6',
   },
   modalActionWhatsApp: {
     flex: 1,
@@ -1285,7 +1379,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#15803D',
+    backgroundColor: '#10B981',
     height: 42,
     borderRadius: 10,
   },
@@ -1300,15 +1394,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F1F3F5',
     height: 42,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#E5E7EB',
   },
   modalActionPrintText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#000000',
+    color: '#111827',
+  },
+  modalActionDelete: {
+    width: 44,
+    height: 42,
+    borderRadius: 10,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

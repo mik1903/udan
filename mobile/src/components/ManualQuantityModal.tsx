@@ -26,8 +26,9 @@ interface ManualQuantityModalProps {
   visible: boolean;
   product: Product | null;
   initialQuantity?: number;
+  initialUnitPrice?: number;
   onClose: () => void;
-  onConfirm: (product: Product, quantity: number) => void;
+  onConfirm: (product: Product, quantity: number, customUnitPrice?: number, updateCatalogPrice?: boolean) => void;
   isModal?: boolean; // if false, renders as an overlay (for use inside another Modal)
   isDarkMode?: boolean;
 }
@@ -36,6 +37,7 @@ export function ManualQuantityModal({
   visible,
   product,
   initialQuantity = 0,
+  initialUnitPrice,
   onClose,
   onConfirm,
   isModal = true,
@@ -43,13 +45,23 @@ export function ManualQuantityModal({
 }: ManualQuantityModalProps) {
   const [subUnit, setSubUnit] = useState<string>('g');
   const [inputValue, setInputValue] = useState<string>('100');
+  const [rateValue, setRateValue] = useState<string>('');
+  const [isEditingRate, setIsEditingRate] = useState<boolean>(false);
+  const [saveToCatalog, setSaveToCatalog] = useState<boolean>(false);
 
   const unitType = getUnitType(product?.unit);
   const baseUnit = normalizeUnit(product?.unit);
 
-  // Initialize subunit and input when modal opens
+  // Initialize subunit, input and dynamic rate when modal opens
   useEffect(() => {
     if (visible && product) {
+      const startingRate = initialUnitPrice !== undefined && initialUnitPrice > 0
+        ? initialUnitPrice
+        : product.sellingPrice;
+      setRateValue(String(startingRate));
+      setIsEditingRate(initialUnitPrice !== undefined && Math.abs(initialUnitPrice - product.sellingPrice) > 0.01);
+      setSaveToCatalog(false);
+
       if (unitType === 'weight') {
         if (initialQuantity > 0) {
           if (initialQuantity < 1) {
@@ -96,7 +108,7 @@ export function ManualQuantityModal({
         setInputValue(initialQuantity > 0 ? String(initialQuantity) : '1');
       }
     }
-  }, [visible, product, initialQuantity, unitType, baseUnit]);
+  }, [visible, product, initialQuantity, initialUnitPrice, unitType, baseUnit]);
 
   if (!visible || !product) return null;
 
@@ -115,7 +127,12 @@ export function ManualQuantityModal({
   const effectiveBaseQty = convertSubUnitToBase(parsedInput, subUnit);
   const maxStock = Math.max(0, product.currentStock);
   const isOverStock = maxStock > 0 && effectiveBaseQty > maxStock;
-  const subtotal = calculateLineTotal(product.sellingPrice, effectiveBaseQty);
+
+  // Dynamic Rate Calculation
+  const parsedRate = parseFloat(rateValue);
+  const effectiveUnitPrice = !isNaN(parsedRate) && parsedRate >= 0 ? parsedRate : product.sellingPrice;
+  const isCustomRate = Math.abs(effectiveUnitPrice - product.sellingPrice) > 0.01;
+  const subtotal = calculateLineTotal(effectiveUnitPrice, effectiveBaseQty);
 
   // Stepper adjustments
   const handleIncrement = () => {
@@ -154,8 +171,9 @@ export function ManualQuantityModal({
 
   // Quick Amount (₹) helper: "give me ₹50 worth of Bhajiya"
   const handlePresetByRupees = (amount: number) => {
-    if (product.sellingPrice <= 0) return;
-    const baseAmount = amount / product.sellingPrice;
+    const activeRate = effectiveUnitPrice > 0 ? effectiveUnitPrice : product.sellingPrice;
+    if (activeRate <= 0) return;
+    const baseAmount = amount / activeRate;
     if (unitType === 'weight') {
       if (baseAmount < 1) {
         setSubUnit('g');
@@ -177,13 +195,24 @@ export function ManualQuantityModal({
     }
   };
 
+  // Quick Rate Adjustments
+  const handleAdjustRate = (delta: number) => {
+    const curr = parseFloat(rateValue) || product.sellingPrice;
+    const next = Math.max(0, Math.round((curr + delta) * 100) / 100);
+    setRateValue(String(next));
+    setIsEditingRate(true);
+  };
+
+  const handleResetRate = () => {
+    setRateValue(String(product.sellingPrice));
+    setSaveToCatalog(false);
+  };
+
   const handleConfirm = () => {
     if (!product) return;
-    if (effectiveBaseQty <= 0) {
-      onConfirm(product, 0);
-    } else {
-      onConfirm(product, effectiveBaseQty);
-    }
+    const finalQty = effectiveBaseQty <= 0 ? 0 : effectiveBaseQty;
+    const finalPrice = isCustomRate ? effectiveUnitPrice : undefined;
+    onConfirm(product, finalQty, finalPrice, saveToCatalog);
     onClose();
   };
 
@@ -221,22 +250,100 @@ export function ManualQuantityModal({
           </TouchableOpacity>
         </View>
 
-        {/* Stock & Unit Price Banner */}
+        {/* Stock & Unit Price Banner with Dynamic Rate Adjustment */}
         <View style={[styles.infoBanner, isDarkMode && { backgroundColor: '#1E2330', borderColor: '#2A3142' }]}>
-          <View>
-            <Text style={[styles.infoPrice, isDarkMode && { color: '#FFFFFF' }]}>
-              ₹{product.sellingPrice.toFixed(0)} <Text style={{ fontSize: 11, fontWeight: '500', color: isDarkMode ? '#94A3B8' : '#64748B' }}>/ {baseUnit.toLowerCase()}</Text>
-            </Text>
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[styles.infoPrice, isDarkMode && { color: '#FFFFFF' }]}>
+                ₹{effectiveUnitPrice.toFixed(0)} <Text style={{ fontSize: 11, fontWeight: '500', color: isDarkMode ? '#94A3B8' : '#64748B' }}>/ {baseUnit.toLowerCase()}</Text>
+              </Text>
+              {isCustomRate && (
+                <View style={styles.customRateBadge}>
+                  <Text style={styles.customRateBadgeText}>Custom Rate</Text>
+                </View>
+              )}
+            </View>
             <Text style={[styles.unitSubHint, isDarkMode && { color: '#94A3B8' }]}>
-              Base billing unit: {baseUnit}
+              Base billing unit: {baseUnit} {isCustomRate ? `(Catalog: ₹${product.sellingPrice})` : ''}
             </Text>
           </View>
-          <View style={[styles.stockPill, isDarkMode && { backgroundColor: 'rgba(16, 185, 129, 0.2)' }]}>
-            <Text style={[styles.stockPillText, isDarkMode && { color: '#34D399' }]}>
-              {maxStock > 0 ? `${formatQuantityWithUnit(maxStock, product.unit)} stock` : 'Out of stock'}
-            </Text>
+          <View style={{ alignItems: 'flex-end' }}>
+            <View style={[styles.stockPill, isDarkMode && { backgroundColor: 'rgba(16, 185, 129, 0.2)' }]}>
+              <Text style={[styles.stockPillText, isDarkMode && { color: '#34D399' }]}>
+                {maxStock > 0 ? `${formatQuantityWithUnit(maxStock, product.unit)} stock` : 'Out of stock'}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => setIsEditingRate(!isEditingRate)}
+              style={styles.adjustRateLink}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            >
+              <Text style={[styles.adjustRateLinkText, isDarkMode && { color: '#38BDF8' }]}>
+                {isEditingRate ? 'Done' : '⚡ Adjust Rate'}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
+
+        {/* Dynamic Rate Adjuster Section */}
+        {isEditingRate && (
+          <View style={[styles.rateAdjustBox, isDarkMode && { backgroundColor: '#1A1F2C', borderColor: '#2E384D' }]}>
+            <View style={styles.rateAdjustHeader}>
+              <Text style={[styles.rateAdjustTitle, isDarkMode && { color: '#E2E8F0' }]}>
+                DYNAMIC RATE ADJUSTMENT
+              </Text>
+              {isCustomRate && (
+                <TouchableOpacity onPress={handleResetRate}>
+                  <Text style={styles.resetRateText}>Reset to ₹{product.sellingPrice}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <View style={styles.rateInputRow}>
+              <Text style={[styles.rateCurrency, isDarkMode && { color: '#94A3B8' }]}>₹</Text>
+              <TextInput
+                style={[styles.rateInput, isDarkMode && { color: '#FFFFFF', backgroundColor: '#111318', borderColor: '#333D52' }]}
+                value={rateValue}
+                onChangeText={(val) => {
+                  setRateValue(val.replace(/[^0-9.]/g, ''));
+                }}
+                keyboardType="decimal-pad"
+                placeholder={String(product.sellingPrice)}
+                placeholderTextColor="#64748B"
+              />
+              <Text style={[styles.rateUnitLabel, isDarkMode && { color: '#94A3B8' }]}>
+                per {baseUnit.toLowerCase()}
+              </Text>
+            </View>
+
+            <View style={styles.rateQuickChips}>
+              {[-10, -5, +5, +10].map((delta) => (
+                <TouchableOpacity
+                  key={delta}
+                  style={[styles.rateChip, isDarkMode && { backgroundColor: '#252B3B', borderColor: '#3A445C' }]}
+                  onPress={() => handleAdjustRate(delta)}
+                >
+                  <Text style={[styles.rateChipText, isDarkMode && { color: '#E2E8F0' }]}>
+                    {delta > 0 ? `+₹${delta}` : `-₹${Math.abs(delta)}`}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TouchableOpacity
+              style={styles.saveCatalogRow}
+              onPress={() => setSaveToCatalog(!saveToCatalog)}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.checkbox, saveToCatalog && styles.checkboxActive]}>
+                {saveToCatalog && <Text style={styles.checkMark}>✓</Text>}
+              </View>
+              <Text style={[styles.saveCatalogText, isDarkMode && { color: '#94A3B8' }]}>
+                Update product base price in store catalog
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Unit Selector Segment (Grams vs KG / ml vs LTR) */}
         {unitType === 'weight' && (
@@ -586,7 +693,7 @@ export function ManualQuantityModal({
               ) : null}
             </Text>
             <Text style={[styles.calcRate, isDarkMode && { color: '#94A3B8' }]}>
-              @ ₹{product.sellingPrice.toFixed(2)} per {baseUnit.toLowerCase()}
+              @ ₹{effectiveUnitPrice.toFixed(2)} per {baseUnit.toLowerCase()}
             </Text>
           </View>
           <View style={styles.calcRight}>
@@ -964,5 +1071,128 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  customRateBadge: {
+    marginLeft: 6,
+    backgroundColor: '#38BDF8',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  customRateBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  adjustRateLink: {
+    marginTop: 4,
+    paddingVertical: 2,
+  },
+  adjustRateLinkText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0284C7',
+  },
+  rateAdjustBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 10,
+    marginBottom: 10,
+  },
+  rateAdjustHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  rateAdjustTitle: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#475569',
+    letterSpacing: 0.5,
+  },
+  resetRateText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#EF4444',
+  },
+  rateInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  rateCurrency: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginRight: 4,
+  },
+  rateInput: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  rateUnitLabel: {
+    fontSize: 12,
+    color: '#64748B',
+    marginLeft: 8,
+    fontWeight: '500',
+  },
+  rateQuickChips: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 8,
+  },
+  rateChip: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 6,
+    paddingVertical: 5,
+    alignItems: 'center',
+  },
+  rateChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  saveCatalogRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: 2,
+  },
+  checkbox: {
+    width: 16,
+    height: 16,
+    borderRadius: 3,
+    borderWidth: 1.5,
+    borderColor: '#64748B',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
+  },
+  checkboxActive: {
+    backgroundColor: '#0F172A',
+    borderColor: '#0F172A',
+  },
+  checkMark: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '900',
+    lineHeight: 12,
+  },
+  saveCatalogText: {
+    fontSize: 11,
+    color: '#64748B',
   },
 });

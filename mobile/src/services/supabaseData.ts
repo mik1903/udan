@@ -2,6 +2,8 @@ import { supabase, createEphemeralClient } from './supabase';
 import { Product, UpiAccount, Order, OrderItem, PaymentLog, Organization } from '../types';
 import { TeamMember } from './supabaseAuth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { offlineSyncService } from './offlineSyncService';
+import { sanitizeHoldNote } from '../utils/gstHelper';
 
 export const SupabaseData = {
   // ===================== PRODUCTS =====================
@@ -21,25 +23,19 @@ export const SupabaseData = {
     if (targetOrgId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetOrgId)) {
       query = query.eq('org_id', targetOrgId);
     }
-    let { data, error } = await query;
+    const { data, error } = await query;
 
-    // Fallback: If filtered query returned 0 rows, query all products accessible to the user
-    if ((!data || data.length === 0) && targetOrgId) {
-      const fallbackQuery = await supabase.from('products').select('*').order('name');
-      if (fallbackQuery.data && fallbackQuery.data.length > 0) {
-        data = fallbackQuery.data;
-      }
-    }
-
-    if (error && (!data || data.length === 0)) {
+    if (error) {
       console.error('SupabaseData.getProducts error:', error);
-      try {
-        const cached = await AsyncStorage.getItem('@udan_cached_products_v1');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      } catch {}
+      if (offlineSyncService.isNetworkError(error)) {
+        try {
+          const cached = await AsyncStorage.getItem('@udan_cached_products_v1');
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed)) return parsed;
+          }
+        } catch {}
+      }
       throw error;
     }
     if (!data) return [];
@@ -56,15 +52,13 @@ export const SupabaseData = {
       unit: p.unit || 'PCS',
       currentStock: parseFloat(p.current_stock || 0),
       lowStockThreshold: parseFloat(p.low_stock_threshold || 5),
-      imageUrl: p.image_url || undefined,
+      imageUrl: (p.image_url && typeof p.image_url === 'string' && (p.image_url.startsWith('http') || p.image_url.length < 200000)) ? p.image_url : undefined,
       isActive: p.is_active ?? true,
     }));
 
-    if (mapped.length > 0) {
-      try {
-        await AsyncStorage.setItem('@udan_cached_products_v1', JSON.stringify(mapped));
-      } catch {}
-    }
+    try {
+      await AsyncStorage.setItem('@udan_cached_products_v1', JSON.stringify(mapped));
+    } catch {}
 
     return mapped;
   },
@@ -127,7 +121,7 @@ export const SupabaseData = {
     };
   },
 
-  async updateProduct(id: string, updates: Partial<Product>): Promise<void> {
+  async updateProduct(id: string, updates: Omit<Partial<Product>, 'imageUrl'> & { imageUrl?: string | null }): Promise<void> {
     const dbPayload: Record<string, any> = {
       updated_at: new Date().toISOString(),
     };
@@ -142,7 +136,7 @@ export const SupabaseData = {
     if (updates.currentStock !== undefined) dbPayload.current_stock = updates.currentStock;
     if (updates.lowStockThreshold !== undefined)
       dbPayload.low_stock_threshold = updates.lowStockThreshold;
-    if (updates.imageUrl !== undefined) dbPayload.image_url = updates.imageUrl;
+    if (updates.imageUrl !== undefined) dbPayload.image_url = updates.imageUrl || null;
     if (updates.isActive !== undefined) dbPayload.is_active = updates.isActive;
 
     const { error } = await supabase.from('products').update(dbPayload).eq('id', id);
@@ -161,69 +155,97 @@ export const SupabaseData = {
   },
 
   async restockProduct(id: string, qty: number, orgId: string): Promise<void> {
-    // Read current stock
-    const { data: current, error: fetchErr } = await supabase
-      .from('products')
-      .select('current_stock')
-      .eq('id', id)
-      .single();
+    try {
+      // Read current stock
+      const { data: current, error: fetchErr } = await supabase
+        .from('products')
+        .select('current_stock')
+        .eq('id', id)
+        .single();
 
-    if (fetchErr || !current) throw fetchErr || new Error('Product not found');
+      if (fetchErr || !current) throw fetchErr || new Error('Product not found');
 
-    const newStock = parseFloat(current.current_stock || 0) + qty;
+      const newStock = parseFloat(current.current_stock || 0) + qty;
 
-    const { error: updateErr } = await supabase
-      .from('products')
-      .update({ current_stock: newStock, updated_at: new Date().toISOString() })
-      .eq('id', id);
+      const { error: updateErr } = await supabase
+        .from('products')
+        .update({ current_stock: newStock, updated_at: new Date().toISOString() })
+        .eq('id', id);
 
-    if (updateErr) throw updateErr;
+      if (updateErr) throw updateErr;
 
-    // Log to stock_logs
-    await supabase.from('stock_logs').insert({
-      org_id: orgId,
-      product_id: id,
-      change_type: 'RESTOCK',
-      quantity_changed: qty,
-      remaining_stock: newStock,
-      notes: `Manual Restock +${qty} units via Terminal`,
-    });
+      // Log to stock_logs
+      const { error: stockLogErr } = await supabase.from('stock_logs').insert({
+        org_id: orgId,
+        product_id: id,
+        change_type: 'RESTOCK',
+        quantity_changed: qty,
+        remaining_stock: newStock,
+        notes: `Manual Restock +${qty} units via Terminal`,
+      });
+      if (stockLogErr) {
+        console.warn('Supabase restockProduct stock_logs warning:', stockLogErr.message);
+      }
+    } catch (err) {
+      if (offlineSyncService.isNetworkError(err)) {
+        console.warn('Network offline during restockProduct, queueing offline restock:', err);
+        await offlineSyncService.restockOffline(id, qty, orgId);
+        return;
+      }
+      throw err;
+    }
   },
 
   // ===================== UPI ACCOUNTS =====================
   async getUpiAccounts(orgId?: string): Promise<UpiAccount[]> {
-    let query = supabase.from('upi_accounts').select('*').order('created_at');
-    if (orgId) {
-      query = query.eq('org_id', orgId);
-    }
-    const { data, error } = await query;
-    if (error) {
-      console.error('SupabaseData.getUpiAccounts error:', error);
-      throw error;
-    }
-    if (!data) return [];
+    try {
+      let query = supabase.from('upi_accounts').select('*').order('created_at');
+      if (orgId) {
+        query = query.eq('org_id', orgId);
+      }
+      const { data, error } = await query;
+      if (error) {
+        console.error('SupabaseData.getUpiAccounts error:', error);
+        throw error;
+      }
+      if (!data) return [];
 
-    return data.map((u: any) => {
-      const dailyCap = parseFloat(u.daily_cap || 50000);
-      const received = parseFloat(u.current_day_received || 0);
-      const remaining = Math.max(0, dailyCap - received);
-      const percentUsed = dailyCap > 0 ? Math.min(100, (received / dailyCap) * 100) : 0;
-      const isThresholdReached = percentUsed >= 90;
+      const mapped = data.map((u: any) => {
+        const dailyCap = parseFloat(u.daily_cap || 50000);
+        const received = parseFloat(u.current_day_received || 0);
+        const remaining = Math.max(0, dailyCap - received);
+        const percentUsed = dailyCap > 0 ? Math.min(100, (received / dailyCap) * 100) : 0;
+        const isThresholdReached = percentUsed >= 90;
 
-      return {
-        id: u.id,
-        upiId: u.upi_id,
-        payeeName: u.payee_name,
-        bankName: u.bank_name || 'HDFC Bank',
-        dailyCap,
-        currentDayReceived: received,
-        remaining,
-        percentUsed,
-        isThresholdReached,
-        isActive: u.is_active ?? true,
-        isDefault: u.is_default ?? false,
-      };
-    });
+        return {
+          id: u.id,
+          upiId: u.upi_id,
+          payeeName: u.payee_name,
+          bankName: u.bank_name || 'HDFC Bank',
+          dailyCap,
+          currentDayReceived: received,
+          remaining,
+          percentUsed,
+          isThresholdReached,
+          isActive: u.is_active ?? true,
+          isDefault: u.is_default ?? false,
+        };
+      });
+
+      try {
+        await AsyncStorage.setItem('@udan_cached_upi_accounts_v1', JSON.stringify(mapped));
+      } catch {}
+
+      return mapped;
+    } catch (err) {
+      if (offlineSyncService.isNetworkError(err)) {
+        try {
+          const cached = await AsyncStorage.getItem('@udan_cached_upi_accounts_v1');
+          if (cached) return JSON.parse(cached);
+        } catch {}
+      }
+      throw err;
+    }
   },
 
   async createUpiAccount(
@@ -236,6 +258,13 @@ export const SupabaseData = {
     },
     orgId: string
   ): Promise<UpiAccount> {
+    if (account.isDefault) {
+      await supabase
+        .from('upi_accounts')
+        .update({ is_default: false, updated_at: new Date().toISOString() })
+        .eq('org_id', orgId);
+    }
+
     const { data, error } = await supabase
       .from('upi_accounts')
       .insert({
@@ -270,6 +299,21 @@ export const SupabaseData = {
   },
 
   async updateUpiAccount(id: string, updates: Partial<UpiAccount>): Promise<void> {
+    if (updates.isDefault) {
+      const { data: currentAcc } = await supabase
+        .from('upi_accounts')
+        .select('org_id')
+        .eq('id', id)
+        .maybeSingle();
+      if (currentAcc?.org_id) {
+        await supabase
+          .from('upi_accounts')
+          .update({ is_default: false, updated_at: new Date().toISOString() })
+          .eq('org_id', currentAcc.org_id)
+          .neq('id', id);
+      }
+    }
+
     const dbPayload: Record<string, any> = {
       updated_at: new Date().toISOString(),
     };
@@ -305,131 +349,144 @@ export const SupabaseData = {
 
   // ===================== ORDERS =====================
   async getOrders(orgId?: string): Promise<Order[]> {
-    let query = supabase
-      .from('orders')
-      .select('*, order_items(*), upi_accounts(*)')
-      .order('created_at', { ascending: false });
+    try {
+      let query = supabase
+        .from('orders')
+        .select('*, order_items(*), upi_accounts(*)')
+        .order('created_at', { ascending: false });
 
-    if (orgId) {
-      query = query.eq('org_id', orgId);
+      if (orgId) {
+        query = query.eq('org_id', orgId);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        console.error('SupabaseData.getOrders error:', error);
+        throw error;
+      }
+      if (!data) return [];
+
+      const mappedOrders: Order[] = data.map((o: any) => {
+        const items: OrderItem[] = (o.order_items || []).map((it: any) => ({
+          id: it.id,
+          productId: it.product_id,
+          productName: it.product_name,
+          quantity: parseFloat(it.quantity || 0),
+          unitPrice: parseFloat(it.unit_price || 0),
+          taxRate: parseFloat(it.tax_rate || 0),
+          totalPrice: parseFloat(it.total_price || 0),
+        }));
+
+        const assignedUpi = o.upi_accounts
+          ? {
+              id: o.upi_accounts.id,
+              upiId: o.upi_accounts.upi_id,
+              payeeName: o.upi_accounts.payee_name,
+              bankName: o.upi_accounts.bank_name,
+              dailyCap: parseFloat(o.upi_accounts.daily_cap || 0),
+              currentDayReceived: parseFloat(o.upi_accounts.current_day_received || 0),
+              remaining: Math.max(
+                0,
+                parseFloat(o.upi_accounts.daily_cap || 0) -
+                  parseFloat(o.upi_accounts.current_day_received || 0)
+              ),
+              percentUsed: 0,
+              isThresholdReached: false,
+              isActive: o.upi_accounts.is_active,
+              isDefault: o.upi_accounts.is_default,
+            }
+          : undefined;
+
+        const totalAmount = parseFloat(o.total_amount || 0);
+
+        // Parse Split amounts if SPLIT payment mode
+        let cashAmount: number | undefined = undefined;
+        let upiAmount: number | undefined = undefined;
+        if (o.payment_mode === 'SPLIT' && o.payment_reference) {
+          const match = o.payment_reference.match(/CASH\s*[₹Rs.]*\s*([0-9.]+).*UPI\s*[₹Rs.]*\s*([0-9.]+)/i);
+          if (match) {
+            cashAmount = parseFloat(match[1]);
+            upiAmount = parseFloat(match[2]);
+          }
+        }
+
+        let dynamicUpiUri = '';
+        if (assignedUpi?.upiId) {
+          const qrAmount = o.payment_mode === 'SPLIT' && upiAmount !== undefined ? upiAmount : totalAmount;
+          dynamicUpiUri = `upi://pay?pa=${assignedUpi.upiId}&pn=${encodeURIComponent(
+            assignedUpi.payeeName || 'Store'
+          )}&am=${qrAmount.toFixed(2)}&cu=INR&tn=Invoice-${o.order_number}`;
+        }
+
+        let deletedAt: string | undefined = undefined;
+        let gstMeta: any = null;
+
+        if (o.hold_note) {
+          if (o.hold_note.includes('DELETED_BACKUP:')) {
+            try {
+              const rawBackup = o.hold_note.split('DELETED_BACKUP:')[1]?.split('\n')[0];
+              const parsed = JSON.parse(rawBackup);
+              deletedAt = parsed.deletedAt;
+            } catch {
+              // ignore parsing error
+            }
+          }
+          if (o.hold_note.includes('GST_META:')) {
+            try {
+              const rawGst = o.hold_note.split('GST_META:')[1];
+              gstMeta = JSON.parse(rawGst);
+            } catch {
+              // ignore parsing error
+            }
+          }
+        }
+
+        return {
+          id: o.id,
+          orderNumber: o.order_number,
+          subtotal: parseFloat(o.subtotal || 0),
+          taxAmount: parseFloat(o.tax_amount || 0),
+          discount: parseFloat(o.discount || 0),
+          totalAmount,
+          paymentMode: o.payment_mode || 'UPI',
+          cashAmount,
+          upiAmount,
+          paymentStatus: o.payment_status || 'PENDING',
+          assignedUpiId: o.assigned_upi_id,
+          assignedUpi,
+          dynamicUpiUri,
+          paymentReference: o.payment_reference,
+          holdNote: sanitizeHoldNote(o.hold_note),
+          customerGst: gstMeta?.custGst,
+          customerTradeName: gstMeta?.custTrade,
+          customerAddress: gstMeta?.custAddr,
+          customerName: gstMeta?.custName,
+          customerPhone: gstMeta?.custPhone,
+          taxableSubtotal: gstMeta?.taxableSubtotal !== undefined ? parseFloat(gstMeta.taxableSubtotal) : undefined,
+          cgstAmount: gstMeta?.cgst !== undefined ? parseFloat(gstMeta.cgst) : undefined,
+          sgstAmount: gstMeta?.sgst !== undefined ? parseFloat(gstMeta.sgst) : undefined,
+          igstAmount: gstMeta?.igst !== undefined ? parseFloat(gstMeta.igst) : undefined,
+          isInterState: gstMeta?.isInterState,
+          placeOfSupply: gstMeta?.pos,
+          gstSlabSummaries: gstMeta?.slabs,
+          createdAt: o.created_at,
+          paidAt: o.paid_at,
+          deletedAt,
+          items,
+        };
+      });
+
+      await offlineSyncService.saveCachedOrders(mappedOrders);
+      return mappedOrders;
+    } catch (err) {
+      if (offlineSyncService.isNetworkError(err)) {
+        console.warn('SupabaseData.getOrders offline, loading cached orders:', err);
+        const cached = await offlineSyncService.getCachedOrders();
+        return cached;
+      }
+      console.error('SupabaseData.getOrders database error:', err);
+      throw err;
     }
-
-    const { data, error } = await query;
-    if (error) {
-      console.error('SupabaseData.getOrders error:', error);
-      throw error;
-    }
-    if (!data) return [];
-
-    return data.map((o: any) => {
-      const items: OrderItem[] = (o.order_items || []).map((it: any) => ({
-        id: it.id,
-        productId: it.product_id,
-        productName: it.product_name,
-        quantity: parseFloat(it.quantity || 0),
-        unitPrice: parseFloat(it.unit_price || 0),
-        taxRate: parseFloat(it.tax_rate || 0),
-        totalPrice: parseFloat(it.total_price || 0),
-      }));
-
-      const assignedUpi = o.upi_accounts
-        ? {
-            id: o.upi_accounts.id,
-            upiId: o.upi_accounts.upi_id,
-            payeeName: o.upi_accounts.payee_name,
-            bankName: o.upi_accounts.bank_name,
-            dailyCap: parseFloat(o.upi_accounts.daily_cap || 0),
-            currentDayReceived: parseFloat(o.upi_accounts.current_day_received || 0),
-            remaining: Math.max(
-              0,
-              parseFloat(o.upi_accounts.daily_cap || 0) -
-                parseFloat(o.upi_accounts.current_day_received || 0)
-            ),
-            percentUsed: 0,
-            isThresholdReached: false,
-            isActive: o.upi_accounts.is_active,
-            isDefault: o.upi_accounts.is_default,
-          }
-        : undefined;
-
-      const totalAmount = parseFloat(o.total_amount || 0);
-
-      // Parse Split amounts if SPLIT payment mode
-      let cashAmount: number | undefined = undefined;
-      let upiAmount: number | undefined = undefined;
-      if (o.payment_mode === 'SPLIT' && o.payment_reference) {
-        const match = o.payment_reference.match(/CASH\s*[₹Rs.]*\s*([0-9.]+).*UPI\s*[₹Rs.]*\s*([0-9.]+)/i);
-        if (match) {
-          cashAmount = parseFloat(match[1]);
-          upiAmount = parseFloat(match[2]);
-        }
-      }
-
-      let dynamicUpiUri = '';
-      if (assignedUpi?.upiId) {
-        const qrAmount = o.payment_mode === 'SPLIT' && upiAmount !== undefined ? upiAmount : totalAmount;
-        dynamicUpiUri = `upi://pay?pa=${assignedUpi.upiId}&pn=${encodeURIComponent(
-          assignedUpi.payeeName || 'Store'
-        )}&am=${qrAmount.toFixed(2)}&cu=INR&tn=Invoice-${o.order_number}`;
-      }
-
-      let deletedAt: string | undefined = undefined;
-      let gstMeta: any = null;
-
-      if (o.hold_note) {
-        if (o.hold_note.includes('DELETED_BACKUP:')) {
-          try {
-            const rawBackup = o.hold_note.split('DELETED_BACKUP:')[1]?.split('\n')[0];
-            const parsed = JSON.parse(rawBackup);
-            deletedAt = parsed.deletedAt;
-          } catch {
-            // ignore parsing error
-          }
-        }
-        if (o.hold_note.includes('GST_META:')) {
-          try {
-            const rawGst = o.hold_note.split('GST_META:')[1];
-            gstMeta = JSON.parse(rawGst);
-          } catch {
-            // ignore parsing error
-          }
-        }
-      }
-
-      return {
-        id: o.id,
-        orderNumber: o.order_number,
-        subtotal: parseFloat(o.subtotal || 0),
-        taxAmount: parseFloat(o.tax_amount || 0),
-        discount: parseFloat(o.discount || 0),
-        totalAmount,
-        paymentMode: o.payment_mode || 'UPI',
-        cashAmount,
-        upiAmount,
-        paymentStatus: o.payment_status || 'PENDING',
-        assignedUpiId: o.assigned_upi_id,
-        assignedUpi,
-        dynamicUpiUri,
-        paymentReference: o.payment_reference,
-        holdNote: o.hold_note,
-        customerGst: gstMeta?.custGst,
-        customerTradeName: gstMeta?.custTrade,
-        customerAddress: gstMeta?.custAddr,
-        customerName: gstMeta?.custName,
-        customerPhone: gstMeta?.custPhone,
-        taxableSubtotal: gstMeta?.taxableSubtotal !== undefined ? parseFloat(gstMeta.taxableSubtotal) : undefined,
-        cgstAmount: gstMeta?.cgst !== undefined ? parseFloat(gstMeta.cgst) : undefined,
-        sgstAmount: gstMeta?.sgst !== undefined ? parseFloat(gstMeta.sgst) : undefined,
-        igstAmount: gstMeta?.igst !== undefined ? parseFloat(gstMeta.igst) : undefined,
-        isInterState: gstMeta?.isInterState,
-        placeOfSupply: gstMeta?.pos,
-        gstSlabSummaries: gstMeta?.slabs,
-        createdAt: o.created_at,
-        paidAt: o.paid_at,
-        deletedAt,
-        items,
-      };
-    });
   },
 
   async createOrder(
@@ -467,98 +524,110 @@ export const SupabaseData = {
     orgId: string,
     createdById?: string
   ): Promise<Order> {
-    const orderNumber = payload.orderNumber || `UD-${Math.floor(1000 + Math.random() * 9000)}`;
-    const isCash = payload.paymentMode === 'CASH';
-    const isSplit = payload.paymentMode === 'SPLIT';
-    const paymentRef = isSplit
-      ? `SPLIT: CASH ₹${(payload.cashAmount || 0).toFixed(2)} + UPI ₹${(payload.upiAmount || 0).toFixed(2)}`
-      : isCash
-      ? 'CASH_TERMINAL'
-      : null;
+    try {
+      const orderNumber = payload.orderNumber || `UD-${Math.floor(1000 + Math.random() * 9000)}`;
+      const isCash = payload.paymentMode === 'CASH';
+      const isSplit = payload.paymentMode === 'SPLIT';
+      const paymentRef = isSplit
+        ? `SPLIT: CASH ₹${(payload.cashAmount || 0).toFixed(2)} + UPI ₹${(payload.upiAmount || 0).toFixed(2)}`
+        : isCash
+        ? 'CASH_TERMINAL'
+        : null;
 
-    let holdNote: string | null = null;
-    if (
-      payload.customerGst ||
-      payload.cgstAmount !== undefined ||
-      payload.igstAmount !== undefined ||
-      payload.customerPhone ||
-      payload.customerName
-    ) {
-      const gstMeta = {
-        custGst: payload.customerGst,
-        custTrade: payload.customerTradeName,
-        custAddr: payload.customerAddress,
-        custName: payload.customerName,
-        custPhone: payload.customerPhone,
-        taxableSubtotal: payload.taxableSubtotal,
-        cgst: payload.cgstAmount,
-        sgst: payload.sgstAmount,
-        igst: payload.igstAmount,
-        isInterState: payload.isInterState,
-        pos: payload.placeOfSupply,
-        slabs: payload.gstSlabSummaries,
-      };
-      holdNote = `GST_META:${JSON.stringify(gstMeta)}`;
-    }
-
-    // 1. Insert order
-    const { data: order, error: orderErr } = await supabase
-      .from('orders')
-      .insert({
-        org_id: orgId,
-        order_number: orderNumber,
-        created_by_id: createdById || null,
-        subtotal: payload.subtotal,
-        tax_amount: payload.taxAmount,
-        discount: payload.discount,
-        total_amount: payload.totalAmount,
-        payment_mode: payload.paymentMode,
-        payment_status: isCash ? 'PAID' : 'PENDING',
-        assigned_upi_id: payload.assignedUpiId || null,
-        paid_at: isCash ? new Date().toISOString() : null,
-        payment_reference: paymentRef,
-        hold_note: holdNote,
-      })
-      .select()
-      .single();
-
-    if (orderErr) throw orderErr;
-
-    // 2. Insert items
-    if (payload.items && payload.items.length > 0) {
-      const itemsToInsert = payload.items.map((it) => ({
-        order_id: order.id,
-        product_id: it.productId || null,
-        product_name: it.productName,
-        quantity: it.quantity,
-        unit_price: it.unitPrice,
-        tax_rate: it.taxRate,
-        total_price: it.totalPrice,
-      }));
-
-      const { error: itemsErr } = await supabase.from('order_items').insert(itemsToInsert);
-      if (itemsErr) {
-        console.error('SupabaseData.createOrder order_items insert error:', itemsErr);
+      let holdNote: string | null = null;
+      if (
+        payload.customerGst ||
+        payload.cgstAmount !== undefined ||
+        payload.igstAmount !== undefined ||
+        payload.customerPhone ||
+        payload.customerName
+      ) {
+        const gstMeta = {
+          custGst: payload.customerGst,
+          custTrade: payload.customerTradeName,
+          custAddr: payload.customerAddress,
+          custName: payload.customerName,
+          custPhone: payload.customerPhone,
+          taxableSubtotal: payload.taxableSubtotal,
+          cgst: payload.cgstAmount,
+          sgst: payload.sgstAmount,
+          igst: payload.igstAmount,
+          isInterState: payload.isInterState,
+          pos: payload.placeOfSupply,
+          slabs: payload.gstSlabSummaries,
+        };
+        holdNote = `GST_META:${JSON.stringify(gstMeta)}`;
       }
 
-      // Decrement inventory stock
-      for (const it of payload.items) {
-        if (it.productId) {
-          try {
-            const { data: p } = await supabase
+      // 1. Insert order
+      const { data: order, error: orderErr } = await supabase
+        .from('orders')
+        .insert({
+          org_id: orgId,
+          order_number: orderNumber,
+          created_by_id: createdById || null,
+          subtotal: payload.subtotal,
+          tax_amount: payload.taxAmount,
+          discount: payload.discount,
+          total_amount: payload.totalAmount,
+          payment_mode: payload.paymentMode,
+          payment_status: isCash ? 'PAID' : 'PENDING',
+          assigned_upi_id: payload.assignedUpiId || null,
+          paid_at: isCash ? new Date().toISOString() : null,
+          payment_reference: paymentRef,
+          hold_note: holdNote,
+        })
+        .select()
+        .single();
+
+      if (orderErr) throw orderErr;
+
+      // 2. Insert items
+      if (payload.items && payload.items.length > 0) {
+        const itemsToInsert = payload.items.map((it) => ({
+          order_id: order.id,
+          product_id: it.productId || null,
+          product_name: it.productName,
+          quantity: it.quantity,
+          unit_price: it.unitPrice,
+          tax_rate: it.taxRate,
+          total_price: it.totalPrice,
+        }));
+
+        const { error: itemsErr } = await supabase.from('order_items').insert(itemsToInsert);
+        if (itemsErr) {
+          console.error('SupabaseData.createOrder order_items insert error:', itemsErr);
+          throw itemsErr;
+        }
+
+        // Decrement inventory stock
+        for (const it of payload.items) {
+          if (it.productId) {
+            const { data: p, error: prodFetchErr } = await supabase
               .from('products')
               .select('current_stock')
               .eq('id', it.productId)
               .single();
+            if (prodFetchErr) {
+              console.error('Stock fetch error:', prodFetchErr);
+              throw prodFetchErr;
+            }
             if (p) {
               const currentStock = parseFloat(p.current_stock || 0);
               const remaining = Math.max(0, currentStock - it.quantity);
-              await supabase
+              const { error: prodUpdErr } = await supabase
                 .from('products')
-                .update({ current_stock: remaining })
+                .update({
+                  current_stock: remaining,
+                  updated_at: new Date().toISOString(),
+                })
                 .eq('id', it.productId);
+              if (prodUpdErr) {
+                console.error('Stock decrement error:', prodUpdErr);
+                throw prodUpdErr;
+              }
 
-              await supabase.from('stock_logs').insert({
+              const { error: logErr } = await supabase.from('stock_logs').insert({
                 org_id: orgId,
                 product_id: it.productId,
                 change_type: 'SALE',
@@ -566,83 +635,96 @@ export const SupabaseData = {
                 remaining_stock: remaining,
                 notes: `Sale in Order #${orderNumber}`,
               });
+              if (logErr) {
+                console.warn('Stock log insert warning:', logErr.message);
+              }
             }
-          } catch (e) {
-            console.error('Stock decrement error:', e);
           }
         }
       }
-    }
 
-    // 3. Fetch UPI account if assigned
-    let assignedUpi: UpiAccount | undefined;
-    let dynamicUpiUri = '';
-    if (payload.assignedUpiId) {
-      const { data: upi } = await supabase
-        .from('upi_accounts')
-        .select('*')
-        .eq('id', payload.assignedUpiId)
-        .single();
-      if (upi) {
-        assignedUpi = {
-          id: upi.id,
-          upiId: upi.upi_id,
-          payeeName: upi.payee_name,
-          bankName: upi.bank_name,
-          dailyCap: parseFloat(upi.daily_cap || 0),
-          currentDayReceived: parseFloat(upi.current_day_received || 0),
-          remaining: Math.max(
-            0,
-            parseFloat(upi.daily_cap || 0) - parseFloat(upi.current_day_received || 0)
-          ),
-          percentUsed: 0,
-          isThresholdReached: false,
-          isActive: upi.is_active,
-          isDefault: upi.is_default,
-        };
-        const upiChargeAmt = isSplit && payload.upiAmount !== undefined
-          ? payload.upiAmount
-          : payload.totalAmount;
-        dynamicUpiUri = `upi://pay?pa=${upi.upi_id}&pn=${encodeURIComponent(
-          upi.payee_name
-        )}&am=${upiChargeAmt.toFixed(2)}&cu=INR&tn=Invoice-${orderNumber}`;
+      // 3. Fetch UPI account if assigned
+      let assignedUpi: UpiAccount | undefined;
+      let dynamicUpiUri = '';
+      if (payload.assignedUpiId) {
+        const { data: upi } = await supabase
+          .from('upi_accounts')
+          .select('*')
+          .eq('id', payload.assignedUpiId)
+          .single();
+        if (upi) {
+          assignedUpi = {
+            id: upi.id,
+            upiId: upi.upi_id,
+            payeeName: upi.payee_name,
+            bankName: upi.bank_name,
+            dailyCap: parseFloat(upi.daily_cap || 0),
+            currentDayReceived: parseFloat(upi.current_day_received || 0),
+            remaining: Math.max(
+              0,
+              parseFloat(upi.daily_cap || 0) - parseFloat(upi.current_day_received || 0)
+            ),
+            percentUsed: 0,
+            isThresholdReached: false,
+            isActive: upi.is_active,
+            isDefault: upi.is_default,
+          };
+          const upiChargeAmt = isSplit && payload.upiAmount !== undefined
+            ? payload.upiAmount
+            : payload.totalAmount;
+          dynamicUpiUri = `upi://pay?pa=${upi.upi_id}&pn=${encodeURIComponent(
+            upi.payee_name
+          )}&am=${upiChargeAmt.toFixed(2)}&cu=INR&tn=Invoice-${orderNumber}`;
+        }
       }
-    }
 
-    return {
-      id: order.id,
-      orderNumber: order.order_number,
-      subtotal: parseFloat(order.subtotal || 0),
-      taxAmount: parseFloat(order.tax_amount || 0),
-      discount: parseFloat(order.discount || 0),
-      totalAmount: parseFloat(order.total_amount || 0),
-      paymentMode: order.payment_mode,
-      cashAmount: payload.cashAmount,
-      upiAmount: payload.upiAmount,
-      paymentStatus: order.payment_status,
-      assignedUpiId: order.assigned_upi_id,
-      assignedUpi,
-      dynamicUpiUri,
-      paymentReference: order.payment_reference,
-      customerGst: payload.customerGst,
-      customerTradeName: payload.customerTradeName,
-      customerAddress: payload.customerAddress,
-      customerName: payload.customerName,
-      customerPhone: payload.customerPhone,
-      taxableSubtotal: payload.taxableSubtotal,
-      cgstAmount: payload.cgstAmount,
-      sgstAmount: payload.sgstAmount,
-      igstAmount: payload.igstAmount,
-      isInterState: payload.isInterState,
-      placeOfSupply: payload.placeOfSupply,
-      gstSlabSummaries: payload.gstSlabSummaries,
-      createdAt: order.created_at,
-      paidAt: order.paid_at,
-      items: payload.items.map((it, idx) => ({
-        id: `item-${idx}`,
-        ...it,
-      })),
-    };
+      const resolvedOrder: Order = {
+        id: order.id,
+        orderNumber: order.order_number,
+        subtotal: parseFloat(order.subtotal || 0),
+        taxAmount: parseFloat(order.tax_amount || 0),
+        discount: parseFloat(order.discount || 0),
+        totalAmount: parseFloat(order.total_amount || 0),
+        paymentMode: order.payment_mode,
+        cashAmount: payload.cashAmount,
+        upiAmount: payload.upiAmount,
+        paymentStatus: order.payment_status,
+        assignedUpiId: order.assigned_upi_id,
+        assignedUpi,
+        dynamicUpiUri,
+        paymentReference: order.payment_reference,
+        customerGst: payload.customerGst,
+        customerTradeName: payload.customerTradeName,
+        customerAddress: payload.customerAddress,
+        customerName: payload.customerName,
+        customerPhone: payload.customerPhone,
+        taxableSubtotal: payload.taxableSubtotal,
+        cgstAmount: payload.cgstAmount,
+        sgstAmount: payload.sgstAmount,
+        igstAmount: payload.igstAmount,
+        isInterState: payload.isInterState,
+        placeOfSupply: payload.placeOfSupply,
+        gstSlabSummaries: payload.gstSlabSummaries,
+        createdAt: order.created_at,
+        paidAt: order.paid_at,
+        items: payload.items.map((it, idx) => ({
+          id: `item-${idx}`,
+          ...it,
+        })),
+      };
+
+      // Also append to local cached orders
+      await offlineSyncService.appendCachedOrder(resolvedOrder);
+
+      return resolvedOrder;
+    } catch (err) {
+      if (offlineSyncService.isNetworkError(err)) {
+        console.warn('Network offline during createOrder, queueing offline order:', err);
+        return await offlineSyncService.createOrderOffline(payload, orgId, createdById);
+      }
+      console.error('SupabaseData.createOrder database error:', err);
+      throw err;
+    }
   },
 
   async holdOrder(orderId: string, note?: string): Promise<void> {
@@ -738,15 +820,16 @@ export const SupabaseData = {
               const qtyToRestore = parseFloat(item.quantity as any) || 0;
               const restoredStock = currentStock + qtyToRestore;
 
-              await supabase
+              const { error: restoreProdErr } = await supabase
                 .from('products')
                 .update({
                   current_stock: restoredStock,
                   updated_at: new Date().toISOString(),
                 })
                 .eq('id', item.product_id);
+              if (restoreProdErr) throw restoreProdErr;
 
-              await supabase.from('stock_logs').insert({
+              const { error: restoreLogErr } = await supabase.from('stock_logs').insert({
                 org_id: order.org_id,
                 product_id: item.product_id,
                 change_type: 'RETURN',
@@ -754,6 +837,7 @@ export const SupabaseData = {
                 remaining_stock: restoredStock,
                 notes: `Restored stock from cancelled Order #${order.order_number}`,
               });
+              if (restoreLogErr) console.warn('cancelOrder stock_logs warning:', restoreLogErr.message);
 
               restoredItems.push({
                 productId: item.product_id,
@@ -775,16 +859,70 @@ export const SupabaseData = {
   },
 
   async manualVerifyPayment(orderId: string): Promise<void> {
+    const { data: existingOrder, error: fetchErr } = await supabase
+      .from('orders')
+      .select('id, org_id, order_number, total_amount, payment_mode, payment_status, payment_reference, assigned_upi_id')
+      .eq('id', orderId)
+      .single();
+    if (fetchErr) throw fetchErr;
+
+    const nowIso = new Date().toISOString();
     const { error } = await supabase
       .from('orders')
       .update({
         payment_status: 'PAID',
-        paid_at: new Date().toISOString(),
-        payment_reference: 'MANUAL_VERIFIED',
-        updated_at: new Date().toISOString(),
+        paid_at: nowIso,
+        payment_reference: existingOrder?.payment_reference || 'MANUAL_VERIFIED',
+        updated_at: nowIso,
       })
       .eq('id', orderId);
     if (error) throw error;
+
+    if (existingOrder && existingOrder.payment_status !== 'PAID') {
+      let upiPaidAmt = parseFloat(existingOrder.total_amount || 0);
+      if (existingOrder.payment_mode === 'SPLIT' && existingOrder.payment_reference) {
+        const match = existingOrder.payment_reference.match(/UPI\s*[₹Rs.]*\s*([0-9.]+)/i);
+        if (match) {
+          upiPaidAmt = parseFloat(match[1]) || upiPaidAmt;
+        }
+      }
+
+      if (existingOrder.assigned_upi_id && upiPaidAmt > 0) {
+        try {
+          const { data: upiAcc } = await supabase
+            .from('upi_accounts')
+            .select('current_day_received, upi_id')
+            .eq('id', existingOrder.assigned_upi_id)
+            .single();
+          if (upiAcc) {
+            const newReceived = parseFloat(upiAcc.current_day_received || 0) + upiPaidAmt;
+            const { error: upiUpdErr } = await supabase
+              .from('upi_accounts')
+              .update({
+                current_day_received: newReceived,
+                updated_at: nowIso,
+              })
+              .eq('id', existingOrder.assigned_upi_id);
+            if (upiUpdErr) throw upiUpdErr;
+
+            const { error: payLogErr } = await supabase.from('payment_logs').insert({
+              org_id: existingOrder.org_id,
+              order_id: existingOrder.id,
+              amount: upiPaidAmt,
+              utr: `MAN-${existingOrder.order_number}`,
+              sender_name: 'Customer UPI',
+              receiver_upi: upiAcc.upi_id || '',
+              source: 'MANUAL_VERIFY',
+              is_matched: true,
+              raw_notification: `Manual confirmation for Order #${existingOrder.order_number} (Rs ${upiPaidAmt.toFixed(2)})`,
+            });
+            if (payLogErr) console.warn('manualVerifyPayment payment_logs warning:', payLogErr.message);
+          }
+        } catch (upiErr) {
+          console.warn('UPI volume/log update warning during manualVerifyPayment:', upiErr);
+        }
+      }
+    }
   },
 
   async deleteOrder(orderId: string): Promise<{
@@ -846,15 +984,16 @@ export const SupabaseData = {
                 const qtyToRestore = parseFloat(item.quantity as any) || 0;
                 const restoredStock = currentStock + qtyToRestore;
 
-                await supabase
+                const { error: delProdErr } = await supabase
                   .from('products')
                   .update({
                     current_stock: restoredStock,
                     updated_at: new Date().toISOString(),
                   })
                   .eq('id', item.product_id);
+                if (delProdErr) throw delProdErr;
 
-                await supabase.from('stock_logs').insert({
+                const { error: delLogErr } = await supabase.from('stock_logs').insert({
                   org_id: existing.org_id,
                   product_id: item.product_id,
                   change_type: 'RETURN',
@@ -862,6 +1001,7 @@ export const SupabaseData = {
                   remaining_stock: restoredStock,
                   notes: `Restored stock from deleted Order #${existing.order_number}`,
                 });
+                if (delLogErr) console.warn('deleteOrder stock_logs warning:', delLogErr.message);
 
                 restoredItems.push({
                   productId: item.product_id,
@@ -972,15 +1112,16 @@ export const SupabaseData = {
                 const qtyToDeduct = parseFloat(item.quantity as any) || 0;
                 const newStock = Math.max(0, currentStock - qtyToDeduct);
 
-                await supabase
+                const { error: resProdErr } = await supabase
                   .from('products')
                   .update({
                     current_stock: newStock,
                     updated_at: new Date().toISOString(),
                   })
                   .eq('id', item.product_id);
+                if (resProdErr) throw resProdErr;
 
-                await supabase.from('stock_logs').insert({
+                const { error: resLogErr } = await supabase.from('stock_logs').insert({
                   org_id: existing.org_id,
                   product_id: item.product_id,
                   change_type: 'SALE',
@@ -988,6 +1129,7 @@ export const SupabaseData = {
                   remaining_stock: newStock,
                   notes: `Re-deducted stock from restored Order #${existing.order_number}`,
                 });
+                if (resLogErr) console.warn('restoreOrder stock_logs warning:', resLogErr.message);
 
                 deductedItems.push({
                   productId: item.product_id,
@@ -1106,7 +1248,7 @@ export const SupabaseData = {
 
     let updatedOrder: Order | null = null;
     if (targetOrder) {
-      await supabase
+      const { error: ordPayErr } = await supabase
         .from('orders')
         .update({
           payment_status: 'PAID',
@@ -1115,6 +1257,7 @@ export const SupabaseData = {
           updated_at: new Date().toISOString(),
         })
         .eq('id', targetOrder.id);
+      if (ordPayErr) throw ordPayErr;
 
       // Update UPI account's current_day_received
       if (targetOrder.assigned_upi_id) {
@@ -1125,10 +1268,11 @@ export const SupabaseData = {
           .single();
         if (upiAcc) {
           const newReceived = parseFloat(upiAcc.current_day_received || 0) + amount;
-          await supabase
+          const { error: upiSimErr } = await supabase
             .from('upi_accounts')
-            .update({ current_day_received: newReceived })
+            .update({ current_day_received: newReceived, updated_at: new Date().toISOString() })
             .eq('id', targetOrder.assigned_upi_id);
+          if (upiSimErr) throw upiSimErr;
         }
       }
 
@@ -1211,7 +1355,7 @@ export const SupabaseData = {
       }
 
       if (error || !data) {
-        if (orgId) {
+        if (orgId && (!error || offlineSyncService.isNetworkError(error))) {
           try {
             const cached = await AsyncStorage.getItem(`@udan_organization_${orgId}`);
             if (cached) return JSON.parse(cached);
@@ -1221,30 +1365,41 @@ export const SupabaseData = {
       }
 
       let resolvedName = data.name;
-      let resolvedGst = (data.gst_number && data.gst_number !== 'Not Registered') ? data.gst_number : undefined;
+      const dbGstin = (data.gst_number && data.gst_number !== 'Not Registered') ? data.gst_number : undefined;
+      let resolvedHasGst: boolean = data.has_gst !== undefined && data.has_gst !== null
+        ? Boolean(data.has_gst)
+        : Boolean(dbGstin);
+      let resolvedGst = resolvedHasGst ? dbGstin : undefined;
       let resolvedPhone = data.phone || undefined;
       let resolvedAddress = data.address || undefined;
       let resolvedCurrency = data.currency || 'INR';
-      let resolvedConstitution: string | undefined = undefined;
-      let resolvedOwners: string[] | undefined = undefined;
-      let resolvedLegalName: string | undefined = undefined;
+      let resolvedConstitution: string | undefined = data.constitution || undefined;
+      let resolvedOwners: string[] | undefined = Array.isArray(data.owners) && data.owners.length > 0 ? data.owners : undefined;
+      let resolvedLegalName: string | undefined = data.legal_name || undefined;
+      let resolvedOrgImage: string | undefined = data.org_image || undefined;
+      let resolvedFeatureDefaults: { barcodeScannerEnabled?: boolean; numpadPosEnabled?: boolean } | undefined =
+        data.feature_defaults || undefined;
 
-      // 1. Check Supabase Auth user metadata
+      // 1. Only fill missing DB fields from Supabase Auth user metadata (never overwrite explicit DB has_gst/values!)
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user?.user_metadata) {
           const meta = user.user_metadata;
-          if (meta.orgName) resolvedName = meta.orgName;
-          if (meta.gstNumber && meta.gstNumber !== 'Not Registered') resolvedGst = meta.gstNumber;
-          if (meta.phone && !resolvedPhone) resolvedPhone = meta.phone;
-          if (meta.address && !resolvedAddress) resolvedAddress = meta.address;
-          if (meta.constitution) resolvedConstitution = meta.constitution;
-          if (meta.owners) resolvedOwners = meta.owners;
-          if (meta.legalName) resolvedLegalName = meta.legalName;
+          if (!resolvedName && meta.orgName) resolvedName = meta.orgName;
+          if (resolvedHasGst && !resolvedGst && meta.gstNumber && meta.gstNumber !== 'Not Registered') {
+            resolvedGst = meta.gstNumber;
+          }
+          if (!resolvedPhone && meta.phone) resolvedPhone = meta.phone;
+          if (!resolvedAddress && meta.address) resolvedAddress = meta.address;
+          if (!resolvedConstitution && meta.constitution) resolvedConstitution = meta.constitution;
+          if (!resolvedOwners && meta.owners) resolvedOwners = meta.owners;
+          if (!resolvedLegalName && meta.legalName) resolvedLegalName = meta.legalName;
+          if (!resolvedOrgImage && meta.orgImage) resolvedOrgImage = meta.orgImage;
+          if (!resolvedFeatureDefaults && meta.orgFeatureDefaults) resolvedFeatureDefaults = meta.orgFeatureDefaults;
         }
       } catch {}
 
-      // 2. If phone is not in organizations table or user metadata, check profiles table
+      // 2. If phone is still missing, check profiles table
       if (!resolvedPhone && data.id) {
         try {
           const { data: adminProf } = await supabase
@@ -1260,41 +1415,22 @@ export const SupabaseData = {
         } catch {}
       }
 
-      // 3. Fallback to local storage cache if any field remains unset
-      try {
-        const storedOrgRaw = await AsyncStorage.getItem(`@udan_organization_${data.id}`);
-        if (storedOrgRaw) {
-          const parsedOrg = JSON.parse(storedOrgRaw);
-          if (!resolvedPhone && parsedOrg.phone) resolvedPhone = parsedOrg.phone;
-          if (!resolvedAddress && parsedOrg.address) resolvedAddress = parsedOrg.address;
-          if (!resolvedGst && parsedOrg.gstNumber && parsedOrg.gstNumber !== 'Not Registered') resolvedGst = parsedOrg.gstNumber;
-          if (!resolvedConstitution && parsedOrg.constitution) resolvedConstitution = parsedOrg.constitution;
-          if (!resolvedOwners && parsedOrg.owners) resolvedOwners = parsedOrg.owners;
-          if (!resolvedLegalName && parsedOrg.legalName) resolvedLegalName = parsedOrg.legalName;
-        }
-
-        const storedExtra = await AsyncStorage.getItem(`@udan_org_extra_${data.id}`);
-        if (storedExtra) {
-          const parsed = JSON.parse(storedExtra);
-          if (!resolvedConstitution && parsed.constitution) resolvedConstitution = parsed.constitution;
-          if (!resolvedOwners && parsed.owners) resolvedOwners = parsed.owners;
-          if (!resolvedLegalName && parsed.legalName) resolvedLegalName = parsed.legalName;
-        }
-      } catch {}
-
       const resolvedOrg: Organization = {
         id: data.id,
         name: resolvedName,
         phone: resolvedPhone || undefined,
         address: resolvedAddress || undefined,
-        gstNumber: resolvedGst && resolvedGst !== 'Not Registered' ? resolvedGst : undefined,
+        hasGst: resolvedHasGst,
+        gstNumber: resolvedHasGst && resolvedGst && resolvedGst !== 'Not Registered' ? resolvedGst : undefined,
         currency: resolvedCurrency,
         legalName: resolvedLegalName,
         constitution: resolvedConstitution,
         owners: resolvedOwners,
+        orgImage: resolvedOrgImage,
+        featureDefaults: resolvedFeatureDefaults,
       };
 
-      // Keep local persistent storage synchronized
+      // Keep local persistent cache synchronized with DB
       try {
         await AsyncStorage.setItem(`@udan_organization_${data.id}`, JSON.stringify(resolvedOrg));
       } catch {}
@@ -1311,11 +1447,14 @@ export const SupabaseData = {
       name?: string;
       phone?: string;
       address?: string;
+      hasGst?: boolean;
       gstNumber?: string | null;
       currency?: string;
       legalName?: string;
       constitution?: string;
       owners?: string[];
+      orgImage?: string | null;
+      featureDefaults?: { barcodeScannerEnabled?: boolean; numpadPosEnabled?: boolean };
     }
   ): Promise<Organization> {
     const cleanGst = updates.gstNumber && updates.gstNumber !== 'Not Registered'
@@ -1324,95 +1463,106 @@ export const SupabaseData = {
 
     const payload: any = { updated_at: new Date().toISOString() };
     if (updates.name !== undefined) payload.name = updates.name;
-    if (updates.phone !== undefined) payload.phone = updates.phone;
-    if (updates.address !== undefined) payload.address = updates.address;
-    if (updates.gstNumber !== undefined) payload.gst_number = cleanGst || null;
+    if (updates.phone !== undefined) payload.phone = updates.phone || null;
+    if (updates.address !== undefined) payload.address = updates.address || null;
+    if (updates.hasGst !== undefined) {
+      const nextHasGst = Boolean(updates.hasGst && cleanGst);
+      payload.has_gst = nextHasGst;
+      payload.gst_number = nextHasGst ? cleanGst : null;
+    } else if (updates.gstNumber !== undefined) {
+      payload.has_gst = Boolean(cleanGst);
+      payload.gst_number = cleanGst || null;
+    }
     if (updates.currency !== undefined) payload.currency = updates.currency;
+    if (updates.legalName !== undefined) payload.legal_name = updates.legalName || null;
+    if (updates.constitution !== undefined) payload.constitution = updates.constitution || null;
+    if (updates.owners !== undefined) payload.owners = updates.owners || [];
+    if (updates.orgImage !== undefined) payload.org_image = updates.orgImage || null;
+    if (updates.featureDefaults !== undefined) payload.feature_defaults = updates.featureDefaults;
 
-    let savedName = updates.name || 'udan';
-    let savedPhone = updates.phone;
-    let savedAddress = updates.address;
-    let savedGst = cleanGst;
-    let savedCurrency = updates.currency || 'INR';
-    let savedConstitution = updates.constitution;
-    let savedOwners = updates.owners;
-    let savedLegalName = updates.legalName;
+    // 1. Update organizations table in Supabase (throw on error so UI never silently diverges)
+    const { data, error } = await supabase
+      .from('organizations')
+      .update(payload)
+      .eq('id', orgId)
+      .select()
+      .single();
 
-    // 1. Update organizations table in Supabase
-    try {
-      const { data, error } = await supabase
-        .from('organizations')
-        .update(payload)
-        .eq('id', orgId)
-        .select();
-
-      if (!error && data && data.length > 0) {
-        const row = data[0];
-        savedName = row.name || savedName;
-        if (row.phone) savedPhone = row.phone;
-        if (row.address) savedAddress = row.address;
-        if (row.gst_number) savedGst = row.gst_number;
-        if (row.currency) savedCurrency = row.currency;
-      } else if (error) {
-        console.warn('Organizations table update error:', error.message);
-      }
-    } catch (dbErr: any) {
-      console.warn('Organizations table direct update error:', dbErr?.message || dbErr);
+    if (error) {
+      console.error('Organizations table update error:', error);
+      throw new Error(error.message || 'Failed to update organization in Supabase.');
     }
 
-    // 2. Also sync phone to profiles table in database for the active admin user
+    const savedName = data?.name || updates.name || 'udan';
+    const savedPhone = data?.phone || undefined;
+    const savedAddress = data?.address || undefined;
+    const rawSavedGst = (data?.gst_number && data.gst_number !== 'Not Registered') ? data.gst_number : undefined;
+    const savedHasGst: boolean = data?.has_gst !== undefined && data?.has_gst !== null
+      ? Boolean(data.has_gst && rawSavedGst)
+      : Boolean(rawSavedGst);
+    const savedGst = savedHasGst ? rawSavedGst : undefined;
+    const savedCurrency = data?.currency || updates.currency || 'INR';
+    const savedLegalName = data?.legal_name || undefined;
+    const savedConstitution = data?.constitution || undefined;
+    const savedOwners = Array.isArray(data?.owners) && data.owners.length > 0 ? data.owners : undefined;
+    const savedOrgImage = data?.org_image || undefined;
+    const savedFeatureDefaults = data?.feature_defaults || undefined;
+
+    // 2. Also sync phone to profiles table in database for the active user
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const profPayload: any = { updated_at: new Date().toISOString() };
-        if (savedPhone) profPayload.phone = savedPhone;
-        await supabase.from('profiles').update(profPayload).eq('id', user.id);
+      if (user && updates.phone !== undefined) {
+        await supabase
+          .from('profiles')
+          .update({ phone: savedPhone || null, updated_at: new Date().toISOString() })
+          .eq('id', user.id);
       }
     } catch (pErr: any) {
       console.warn('Profile table sync warning:', pErr?.message || pErr);
     }
 
-    // 3. Always persist organization details to Supabase Auth metadata for seamless cross-device synchronization
+    // 3. Mirror compact fields to Supabase Auth metadata (never store base64 images in JWT claims)
     try {
-      await supabase.auth.updateUser({
-        data: {
-          orgName: savedName,
-          phone: savedPhone || undefined,
-          address: savedAddress || undefined,
-          gstNumber: savedGst || undefined,
-          hasGst: !!savedGst,
-          constitution: savedConstitution || undefined,
-          owners: savedOwners || undefined,
-          legalName: savedLegalName || undefined,
-        },
-      });
+      const metaUpdate: Record<string, any> = {
+        orgName: savedName,
+        phone: savedPhone || null,
+        address: savedAddress || null,
+        gstNumber: savedGst || null,
+        hasGst: savedHasGst,
+        constitution: savedConstitution || null,
+        owners: savedOwners || [],
+        legalName: savedLegalName || null,
+        orgImage: null,
+        profileImage: null,
+        avatarUrl: null,
+        teamMembers: null,
+      };
+      if (updates.featureDefaults !== undefined) {
+        metaUpdate.orgFeatureDefaults = savedFeatureDefaults;
+      }
+      await supabase.auth.updateUser({ data: metaUpdate });
     } catch (authErr) {
       console.warn('Supabase auth metadata update warning:', authErr);
     }
 
-    // 4. Save to local storage for instant persistent caching
+    // 4. Save to local cache synchronized with DB
     const resultOrg: Organization = {
       id: orgId,
       name: savedName,
-      phone: savedPhone || undefined,
-      address: savedAddress || undefined,
-      gstNumber: savedGst || undefined,
+      phone: savedPhone,
+      address: savedAddress,
+      hasGst: savedHasGst,
+      gstNumber: savedGst,
       currency: savedCurrency,
       constitution: savedConstitution,
       owners: savedOwners,
       legalName: savedLegalName,
+      orgImage: savedOrgImage,
+      featureDefaults: savedFeatureDefaults,
     };
 
     try {
       await AsyncStorage.setItem(`@udan_organization_${orgId}`, JSON.stringify(resultOrg));
-      await AsyncStorage.setItem(
-        `@udan_org_extra_${orgId}`,
-        JSON.stringify({
-          constitution: savedConstitution,
-          owners: savedOwners,
-          legalName: savedLegalName,
-        })
-      );
     } catch {}
 
     return resultOrg;
@@ -1420,185 +1570,194 @@ export const SupabaseData = {
 
   // ===================== TEAM & STAFF MEMBERS =====================
   async getTeamMembers(orgId: string): Promise<TeamMember[]> {
-    try {
-      const isOrgUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orgId);
-      let query = supabase.from('profiles').select('*');
-      if (isOrgUuid) {
-        query = query.eq('org_id', orgId);
-      }
-      const { data: profiles, error } = await query;
-
-      const { data: { user } } = await supabase.auth.getUser();
-      const metaMembers: TeamMember[] = Array.isArray(user?.user_metadata?.teamMembers) ? user.user_metadata.teamMembers : [];
-      const cachedRaw = await AsyncStorage.getItem(`@udan_team_${orgId}`);
-      const cachedMembers: TeamMember[] = cachedRaw ? JSON.parse(cachedRaw) : [];
-
-      if (!error && profiles && profiles.length > 0) {
-        return profiles.map((p) => {
-          const fromMeta = metaMembers.find((m) => m.id === p.id || m.email?.toLowerCase() === p.email?.toLowerCase());
-          const fromCache = cachedMembers.find((m) => m.id === p.id || m.email?.toLowerCase() === p.email?.toLowerCase());
-          return {
-            id: p.id,
-            name: p.name,
-            email: p.email || '',
-            role: (p.role || 'CASHIER').toUpperCase() as 'ADMIN' | 'CASHIER',
-            phone: p.phone || undefined,
-            isActive: p.is_active !== false,
-            barcodeScannerEnabled: fromMeta?.barcodeScannerEnabled !== undefined
-              ? fromMeta.barcodeScannerEnabled
-              : fromCache?.barcodeScannerEnabled,
-            numpadPosEnabled: fromMeta?.numpadPosEnabled !== undefined
-              ? fromMeta.numpadPosEnabled
-              : fromCache?.numpadPosEnabled,
-          };
-        });
-      }
-
-      if (metaMembers.length > 0) {
-        return metaMembers;
-      }
-
-      if (cachedMembers.length > 0) {
-        return cachedMembers;
-      }
-      return [];
-    } catch {
-      return [];
+    const isOrgUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orgId);
+    let query = supabase
+      .from('profiles')
+      .select('*')
+      .order('created_at', { ascending: true });
+    if (isOrgUuid) {
+      query = query.eq('org_id', orgId);
     }
+
+    const { data: profiles, error } = await query;
+
+    if (error) {
+      console.error('SupabaseData.getTeamMembers error:', error);
+      if (offlineSyncService.isNetworkError(error)) {
+        try {
+          const cachedRaw = await AsyncStorage.getItem(`@udan_team_${orgId}`);
+          if (cachedRaw) return JSON.parse(cachedRaw);
+        } catch {}
+      }
+      throw error;
+    }
+
+    const mapped: TeamMember[] = (profiles || []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      email: p.email || '',
+      role: (p.role || 'CASHIER').toUpperCase() as 'ADMIN' | 'CASHIER',
+      phone: p.phone || undefined,
+      isActive: p.is_active !== false,
+      barcodeScannerEnabled: p.barcode_scanner_enabled ?? true,
+      numpadPosEnabled: p.numpad_pos_enabled ?? true,
+    }));
+
+    try {
+      await AsyncStorage.setItem(`@udan_team_${orgId}`, JSON.stringify(mapped));
+    } catch {}
+
+    return mapped;
   },
 
   async addTeamMember(orgId: string, member: TeamMember, orgName?: string): Promise<TeamMember[]> {
-    let assignedId = member.id;
+    const cleanEmail = member.email.trim().toLowerCase();
+    const cleanName = member.name.trim();
+    const cleanPhone = member.phone?.trim() || null;
+    const password = member.basePassword || 'UdanPass2026!';
+    const barcodeEnabled = member.barcodeScannerEnabled ?? true;
+    const numpadEnabled = member.numpadPosEnabled ?? true;
 
-    // 1. Create Supabase Auth user via ephemeral client (so current admin stays logged in)
-    try {
-      const ephemeral = createEphemeralClient();
-      const cleanEmail = member.email.trim().toLowerCase();
-      const password = member.basePassword || 'UdanPass2026!';
-
-      const { data: signUpData, error: signUpError } = await ephemeral.auth.signUp({
-        email: cleanEmail,
-        password: password,
-        options: {
-          data: {
-            name: member.name.trim(),
-            role: member.role,
-            orgId: orgId,
-            orgName: orgName || 'udan store',
-            isOwner: false,
-            barcodeScannerEnabled: member.barcodeScannerEnabled,
-            numpadPosEnabled: member.numpadPosEnabled,
-          },
-        },
-      });
-
-      if (signUpError) {
-        const msg = signUpError.message || '';
-        if (msg.toLowerCase().includes('already registered')) {
-          throw new Error(`A user with email "${cleanEmail}" is already registered.`);
-        }
-        throw new Error(msg || 'Failed to create staff credentials in Supabase Auth.');
-      }
-
-      if (signUpData?.user?.id) {
-        assignedId = signUpData.user.id;
-      }
-    } catch (authErr: any) {
-      console.error('addTeamMember: Auth creation error:', authErr);
-      throw authErr;
-    }
-
-    const memberWithId: TeamMember = {
-      ...member,
-      id: assignedId,
-    };
-
-    // 2. Resolve valid UUID for org_id if possible
+    // 1. Resolve valid UUID for org_id first
     const isOrgUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orgId);
     let validOrgId: string | null = isOrgUuid ? orgId : null;
     if (!validOrgId) {
-      try {
-        const { data: orgs } = await supabase.from('organizations').select('id').limit(1);
-        if (orgs && orgs.length > 0) {
-          validOrgId = orgs[0].id;
-        }
-      } catch {}
-    }
-
-    // 3. Upsert into Supabase `profiles` table
-    try {
-      const { error: profileErr } = await supabase.from('profiles').upsert({
-        id: assignedId,
-        org_id: validOrgId || undefined,
-        name: member.name.trim(),
-        email: member.email.trim().toLowerCase(),
-        role: member.role,
-        is_active: true,
-        updated_at: new Date().toISOString(),
-      });
-      if (profileErr) {
-        console.warn('Upsert into profiles warning:', profileErr.message);
+      const { data: orgs, error: orgErr } = await supabase.from('organizations').select('id').limit(1);
+      if (orgErr) throw orgErr;
+      if (orgs && orgs.length > 0) {
+        validOrgId = orgs[0].id;
       }
-    } catch (pErr) {
-      console.warn('Profile upsert failed:', pErr);
+    }
+    if (!validOrgId) {
+      throw new Error('Could not resolve a valid store organization ID.');
     }
 
-    // 4. Update local cache and admin user metadata
-    const current = await this.getTeamMembers(orgId);
-    const updated = [
-      ...current.filter((m) => m.id !== assignedId && m.email !== member.email.toLowerCase()),
-      memberWithId,
-    ];
+    // 2. Create Supabase Auth user via ephemeral client (so current admin stays logged in)
+    let assignedId = member.id;
+    let relinkedExisting = false;
 
-    try {
-      await AsyncStorage.setItem(`@udan_team_${orgId}`, JSON.stringify(updated));
-    } catch {}
+    const ephemeral = createEphemeralClient();
+    const { data: signUpData, error: signUpError } = await ephemeral.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        data: {
+          name: cleanName,
+          role: member.role,
+          orgId: validOrgId,
+          orgName: orgName || 'udan store',
+          isOwner: false,
+          barcodeScannerEnabled: barcodeEnabled,
+          numpadPosEnabled: numpadEnabled,
+        },
+      },
+    });
+
+    if (signUpError) {
+      const msg = signUpError.message || '';
+      if (msg.toLowerCase().includes('already registered')) {
+        const { data: relinkedId, error: relinkErr } = await supabase.rpc('relink_revoked_team_member', {
+          target_org_id: validOrgId,
+          member_email: cleanEmail,
+          member_name: cleanName,
+          member_password: password,
+          member_role: member.role,
+          member_phone: cleanPhone,
+          member_barcode_enabled: barcodeEnabled,
+          member_numpad_enabled: numpadEnabled,
+        });
+        if (relinkErr) {
+          throw new Error(relinkErr.message || `A user with email "${cleanEmail}" is already registered.`);
+        }
+        if (!relinkedId) {
+          throw new Error(`A user with email "${cleanEmail}" is already registered.`);
+        }
+        assignedId = relinkedId;
+        relinkedExisting = true;
+      } else {
+        throw new Error(msg || 'Failed to create staff credentials in Supabase Auth.');
+      }
+    } else if (signUpData?.user?.id) {
+      assignedId = signUpData.user.id;
+    }
+
+    if (!assignedId) {
+      throw new Error('Supabase Auth did not return a user ID for the new member.');
+    }
+
+    // 3. Sync confirmed Auth + `profiles` record atomically via RPC (throw on failure!)
+    if (!relinkedExisting) {
+      const { error: syncErr } = await supabase.rpc('sync_team_member_profile', {
+        target_member_id: assignedId,
+        target_org_id: validOrgId,
+        member_name: cleanName,
+        member_email: cleanEmail,
+        member_role: member.role,
+        member_phone: cleanPhone,
+        member_barcode_enabled: barcodeEnabled,
+        member_numpad_enabled: numpadEnabled,
+      });
+
+      if (syncErr) {
+        const { error: profileErr } = await supabase.from('profiles').upsert({
+          id: assignedId,
+          org_id: validOrgId,
+          name: cleanName,
+          email: cleanEmail,
+          phone: cleanPhone,
+          role: member.role,
+          barcode_scanner_enabled: barcodeEnabled,
+          numpad_pos_enabled: numpadEnabled,
+          is_active: true,
+          updated_at: new Date().toISOString(),
+        });
+        if (profileErr) {
+          throw new Error(profileErr.message || syncErr.message || 'Failed to save staff profile to Supabase.');
+        }
+      }
+    }
 
     try {
       await AsyncStorage.setItem(
         `@udan_app_settings_${assignedId}`,
         JSON.stringify({
-          barcodeScannerEnabled: member.barcodeScannerEnabled,
-          numpadPosEnabled: member.numpadPosEnabled,
+          barcodeScannerEnabled: barcodeEnabled,
+          numpadPosEnabled: numpadEnabled,
         })
       );
     } catch {}
 
     try {
-      await supabase.auth.updateUser({
-        data: {
-          teamMembers: updated,
-        },
-      });
+      await supabase.auth.updateUser({ data: { teamMembers: null } });
     } catch {}
 
-    return updated;
+    return await this.getTeamMembers(validOrgId);
   },
 
   async removeTeamMember(orgId: string, memberId: string): Promise<TeamMember[]> {
-    try {
-      const current = await this.getTeamMembers(orgId);
-      const updated = current.filter((m) => m.id !== memberId);
-
-      await AsyncStorage.setItem(`@udan_team_${orgId}`, JSON.stringify(updated));
-
-      try {
-        await supabase.auth.updateUser({
-          data: {
-            teamMembers: updated,
-          },
-        });
-      } catch {}
-
-      try {
-        await supabase.from('profiles').delete().eq('id', memberId);
-      } catch {}
-
-      return updated;
-    } catch (e) {
-      console.warn('removeTeamMember error:', e);
-      return [];
+    const { error: revokeErr } = await supabase.rpc('revoke_store_team_member', {
+      target_member_id: memberId,
+      target_org_id: orgId,
+    });
+    if (revokeErr) {
+      throw new Error(revokeErr.message || 'Failed to revoke staff login access.');
     }
+
+    const { error: delErr } = await supabase
+      .from('profiles')
+      .delete()
+      .eq('id', memberId)
+      .eq('org_id', orgId);
+    if (delErr) {
+      throw new Error(delErr.message || 'Failed to remove staff profile from Supabase.');
+    }
+
+    try {
+      await AsyncStorage.removeItem(`@udan_app_settings_${memberId}`);
+      await supabase.auth.updateUser({ data: { teamMembers: null } });
+    } catch {}
+
+    return await this.getTeamMembers(orgId);
   },
 
   async updateTeamMember(
@@ -1606,6 +1765,7 @@ export const SupabaseData = {
     memberId: string,
     updates: {
       name?: string;
+      email?: string;
       role?: 'ADMIN' | 'CASHIER';
       phone?: string;
       isActive?: boolean;
@@ -1614,73 +1774,81 @@ export const SupabaseData = {
       numpadPosEnabled?: boolean;
     }
   ): Promise<TeamMember[]> {
-    try {
-      // 1. Call secure RPC update_store_team_member
-      try {
-        await supabase.rpc('update_store_team_member', {
-          target_member_id: memberId,
-          new_name: updates.name !== undefined ? updates.name.trim() : null,
-          new_role: updates.role !== undefined ? updates.role : null,
-          new_phone: updates.phone !== undefined ? updates.phone.trim() : null,
-          new_is_active: updates.isActive !== undefined ? updates.isActive : null,
-          new_password: (updates.newPassword && updates.newPassword.trim().length >= 6) ? updates.newPassword.trim() : null,
-        });
-      } catch (rpcErr) {
-        console.warn('[updateTeamMember] RPC warning, falling back to table update:', rpcErr);
-        const profileUpdates: any = { updated_at: new Date().toISOString() };
-        if (updates.name !== undefined) profileUpdates.name = updates.name.trim();
-        if (updates.role !== undefined) profileUpdates.role = updates.role;
-        if (updates.phone !== undefined) profileUpdates.phone = updates.phone.trim() || null;
-        if (updates.isActive !== undefined) profileUpdates.is_active = updates.isActive;
-        await supabase.from('profiles').update(profileUpdates).eq('id', memberId);
+    const cleanPassword = updates.newPassword && updates.newPassword.trim().length >= 6
+      ? updates.newPassword.trim()
+      : null;
+    const cleanEmail = updates.email !== undefined ? updates.email.trim().toLowerCase() : undefined;
+
+    // 1. Update both `profiles` and `auth.users` (+ `auth.identities` for login email) atomically via RPC
+    const { error: rpcErr } = await supabase.rpc('update_store_team_member', {
+      target_member_id: memberId,
+      new_name: updates.name !== undefined ? updates.name.trim() : null,
+      new_role: updates.role !== undefined ? updates.role : null,
+      new_phone: updates.phone !== undefined ? updates.phone.trim() : null,
+      new_is_active: updates.isActive !== undefined ? updates.isActive : null,
+      new_password: cleanPassword,
+      new_barcode_scanner_enabled: updates.barcodeScannerEnabled !== undefined ? updates.barcodeScannerEnabled : null,
+      new_numpad_pos_enabled: updates.numpadPosEnabled !== undefined ? updates.numpadPosEnabled : null,
+      new_email: cleanEmail || null,
+    });
+
+    if (rpcErr) {
+      const msg = rpcErr.message || '';
+      if (msg.toLowerCase().includes('already exists') || msg.toLowerCase().includes('valid email')) {
+        throw new Error(msg);
+      }
+      console.warn('[updateTeamMember] RPC fallback to direct profile update:', msg);
+      const profileUpdates: any = { updated_at: new Date().toISOString() };
+      if (updates.name !== undefined) profileUpdates.name = updates.name.trim();
+      if (cleanEmail) profileUpdates.email = cleanEmail;
+      if (updates.role !== undefined) profileUpdates.role = updates.role;
+      if (updates.phone !== undefined) profileUpdates.phone = updates.phone.trim() || null;
+      if (updates.isActive !== undefined) profileUpdates.is_active = updates.isActive;
+      if (updates.barcodeScannerEnabled !== undefined) {
+        profileUpdates.barcode_scanner_enabled = updates.barcodeScannerEnabled;
+      }
+      if (updates.numpadPosEnabled !== undefined) {
+        profileUpdates.numpad_pos_enabled = updates.numpadPosEnabled;
       }
 
-      // Re-fetch updated list & merge settings
-      const current = await this.getTeamMembers(orgId);
-      const updated = current.map((m) => {
-        if (m.id === memberId) {
-          return {
-            ...m,
-            ...(updates.name !== undefined ? { name: updates.name } : {}),
-            ...(updates.role !== undefined ? { role: updates.role } : {}),
-            ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
-            ...(updates.isActive !== undefined ? { isActive: updates.isActive } : {}),
-            ...(updates.barcodeScannerEnabled !== undefined ? { barcodeScannerEnabled: updates.barcodeScannerEnabled } : {}),
-            ...(updates.numpadPosEnabled !== undefined ? { numpadPosEnabled: updates.numpadPosEnabled } : {}),
-          };
-        }
-        return m;
-      });
+      const { error: directErr } = await supabase
+        .from('profiles')
+        .update(profileUpdates)
+        .eq('id', memberId);
 
-      await AsyncStorage.setItem(`@udan_team_${orgId}`, JSON.stringify(updated));
-
-      // Persist per-user terminal preferences in local storage
-      try {
-        const userSettingsKey = `@udan_app_settings_${memberId}`;
-        const rawUserSet = await AsyncStorage.getItem(userSettingsKey);
-        const userSet = rawUserSet ? JSON.parse(rawUserSet) : {};
-        if (updates.barcodeScannerEnabled !== undefined) {
-          userSet.barcodeScannerEnabled = updates.barcodeScannerEnabled;
-        }
-        if (updates.numpadPosEnabled !== undefined) {
-          userSet.numpadPosEnabled = updates.numpadPosEnabled;
-        }
-        await AsyncStorage.setItem(userSettingsKey, JSON.stringify(userSet));
-      } catch {}
-
-      try {
-        await supabase.auth.updateUser({
-          data: {
-            teamMembers: updated,
-          },
-        });
-      } catch {}
-
-      return updated;
-    } catch (e) {
-      console.warn('updateTeamMember error:', e);
-      throw e;
+      if (directErr) {
+        throw new Error(directErr.message || msg || 'Failed to update team member in Supabase.');
+      }
     }
+
+    if (cleanEmail) {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user?.id === memberId && user.email?.toLowerCase() !== cleanEmail) {
+          await supabase.auth.refreshSession();
+        }
+      } catch {}
+    }
+
+    // 2. Persist per-user terminal preferences in local storage & clear legacy teamMembers metadata
+    try {
+      const userSettingsKey = `@udan_app_settings_${memberId}`;
+      const rawUserSet = await AsyncStorage.getItem(userSettingsKey);
+      const userSet = rawUserSet ? JSON.parse(rawUserSet) : {};
+      if (updates.barcodeScannerEnabled !== undefined) {
+        userSet.barcodeScannerEnabled = updates.barcodeScannerEnabled;
+      }
+      if (updates.numpadPosEnabled !== undefined) {
+        userSet.numpadPosEnabled = updates.numpadPosEnabled;
+      }
+      await AsyncStorage.setItem(userSettingsKey, JSON.stringify(userSet));
+    } catch {}
+
+    try {
+      await supabase.auth.updateUser({ data: { teamMembers: null } });
+    } catch {}
+
+    return await this.getTeamMembers(orgId);
   },
 
   async toggleTeamMemberActive(orgId: string, memberId: string, isActive: boolean): Promise<TeamMember[]> {

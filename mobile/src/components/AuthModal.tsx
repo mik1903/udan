@@ -188,11 +188,11 @@ export function AuthModal({
           {/* Header */}
           <View style={styles.header}>
             <View>
-              <Text style={styles.brandTitle}>UDAN POS</Text>
+              <Text style={styles.brandTitle}>UDAN</Text>
               <Text style={styles.brandSubtitle}>
                 {mode === 'LOGIN'
-                  ? 'Sign in to access your retail terminal'
-                  : `Organization Setup • Step ${step} of 3`}
+                  ? 'Udan for Sales • Sign in to access your store'
+                  : `Udan for Sales • Setup Step ${step} of 3`}
               </Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

@@ -128,7 +128,7 @@ ${modeLine}
 ${refText}${divider}
 ✨ _Thank you for shopping with us!_
 _Please visit again._
-🚀 _Fast & Paperless Billing by Udan POS_`;
+🚀 _Fast & Paperless Billing by Udan for Sales_`;
   },
 
   /**

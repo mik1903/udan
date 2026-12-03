@@ -14,7 +14,7 @@ export const ImageService = {
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.6,
+        quality: 0.25,
         base64: true,
       });
 
@@ -42,7 +42,7 @@ export const ImageService = {
       const result = await ImagePicker.launchCameraAsync({
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.6,
+        quality: 0.25,
         base64: true,
       });
 
@@ -132,12 +132,15 @@ export const ImageService = {
     }
   },
 
-  async syncToSupabase(data: { orgImage?: string | null; profileImage?: string | null }) {
+  /**
+   * Keeps Auth user_metadata compact (never stores base64/image payloads in JWT claims).
+   * Images live in Postgres tables (organizations.org_image / profiles.avatar_url).
+   */
+  async syncToSupabase(_data: { orgImage?: string | null; profileImage?: string | null }) {
     try {
-      const payload: Record<string, any> = {};
-      if (data.orgImage !== undefined) payload.orgImage = data.orgImage;
-      if (data.profileImage !== undefined) payload.profileImage = data.profileImage;
-      await supabase.auth.updateUser({ data: payload });
+      await supabase.auth.updateUser({
+        data: { orgImage: null, profileImage: null, avatarUrl: null },
+      });
     } catch (e) {
       console.warn('syncToSupabase warning:', e);
     }

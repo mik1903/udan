@@ -12,12 +12,17 @@ export interface Organization {
   name: string;
   phone?: string;
   address?: string;
+  hasGst?: boolean;
   gstNumber?: string;
   currency: string;
   orgImage?: string;
   legalName?: string;
   constitution?: string;
   owners?: string[];
+  featureDefaults?: {
+    barcodeScannerEnabled?: boolean;
+    numpadPosEnabled?: boolean;
+  };
 }
 
 export interface BusinessSuggestion {
@@ -87,6 +92,7 @@ export interface OrderItem {
 export interface CartItem {
   product: Product;
   quantity: number;
+  customPrice?: number;
 }
 
 export interface ParkedCart {

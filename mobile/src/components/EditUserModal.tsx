@@ -30,10 +30,12 @@ interface EditUserModalProps {
   isDarkMode?: boolean;
   member: TeamMember | null;
   isOwner?: boolean;
+  canEditEmail?: boolean;
   onClose: () => void;
   onSave: (updates: {
     id: string;
     name: string;
+    email?: string;
     role: 'ADMIN' | 'CASHIER';
     phone?: string;
     isActive: boolean;
@@ -48,6 +50,7 @@ export function EditUserModal({
   visible,
   member,
   isOwner = false,
+  canEditEmail = false,
   onClose,
   onSave,
   onToggleStatus,
@@ -88,6 +91,12 @@ export function EditUserModal({
       return;
     }
 
+    const trimmedEmail = email.trim().toLowerCase();
+    if (canEditEmail && (!trimmedEmail || !trimmedEmail.includes('@') || !trimmedEmail.includes('.'))) {
+      setError('Please enter a valid work email address.');
+      return;
+    }
+
     if (newPassword.trim() && newPassword.trim().length < 6) {
       setError('Password must be at least 6 characters.');
       return;
@@ -101,6 +110,7 @@ export function EditUserModal({
       await onSave({
         id: member.id,
         name: name.trim(),
+        ...(canEditEmail ? { email: trimmedEmail } : {}),
         role: isOwner ? 'ADMIN' : role,
         phone: phone.trim() || undefined,
         isActive: isOwner ? true : isActive,
@@ -161,7 +171,7 @@ export function EditUserModal({
               </View>
               <Text style={styles.subText}>
                 {isOwner
-                  ? 'Update your operator display name and credentials'
+                  ? 'Update your operator display name, email & credentials'
                   : 'Manage member permissions, credentials & account status'}
               </Text>
             </View>
@@ -202,12 +212,29 @@ export function EditUserModal({
               autoCapitalize="words"
             />
 
-            {/* Email (Read Only Account Identifier) */}
-            <Text style={styles.fieldLabel}>WORK EMAIL (LOGIN ID)</Text>
-            <View style={styles.readOnlyEmailBox}>
-              <Text style={styles.readOnlyEmailText}>{email || 'No email configured'}</Text>
-              <Text style={styles.readOnlyNote}>Account ID</Text>
-            </View>
+            {/* Work Email (Editable by Store Owner) */}
+            <Text style={styles.fieldLabel}>WORK EMAIL (LOGIN ID){canEditEmail ? ' *' : ''}</Text>
+            {canEditEmail ? (
+              <TextInput
+                style={styles.fieldInput}
+                placeholder="e.g. staff@store.com"
+                placeholderTextColor="#9CA3AF"
+                value={email}
+                onChangeText={(t) => {
+                  setEmail(t);
+                  if (error) setError(null);
+                }}
+                editable={!loading}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+            ) : (
+              <View style={styles.readOnlyEmailBox}>
+                <Text style={styles.readOnlyEmailText}>{email || 'No email configured'}</Text>
+                <Text style={styles.readOnlyNote}>Account ID</Text>
+              </View>
+            )}
 
             {/* Access Role (Only non-owners) */}
             {!isOwner && (
@@ -238,7 +265,7 @@ export function EditUserModal({
                       </Text>
                     </View>
                     <Text style={styles.roleBoxDesc}>
-                      POS billing & cash checkout only.
+                      Sales billing & cash checkout only.
                     </Text>
                   </TouchableOpacity>
 
@@ -316,7 +343,7 @@ export function EditUserModal({
                 </View>
                 <Text style={styles.statusHelperText}>
                   {isActive
-                    ? 'Account is active. Staff can log into POS terminal.'
+                    ? 'Account is active. Staff can log into sales terminal.'
                     : 'Account is suspended. Staff cannot log in until reactivated.'}
                 </Text>
 
@@ -338,7 +365,7 @@ export function EditUserModal({
 
                   <View style={[styles.featureRow, { borderTopWidth: 1, borderTopColor: isDark ? '#2A2E39' : '#F1F5F9', marginTop: 10, paddingTop: 10 }]}>
                     <View style={{ flex: 1, paddingRight: 10 }}>
-                      <Text style={styles.featureTitle}>Quick Numpad POS (Calculator)</Text>
+                      <Text style={styles.featureTitle}>Quick Sales Calculator</Text>
                       <Text style={styles.featureDesc}>Allow fast calculator billing mode for this user</Text>
                     </View>
                     <Switch

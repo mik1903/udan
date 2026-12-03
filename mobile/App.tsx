@@ -21,11 +21,14 @@ import {
   RefreshControl,
   BackHandler,
   ToastAndroid,
+  AppState,
 } from 'react-native';
 import { io, Socket } from 'socket.io-client';
-import { Product, UpiAccount, Order, PaymentLog, ParkedCart, BusinessSuggestionContext } from './src/types';
+import { Product, UpiAccount, Order, PaymentLog, ParkedCart, BusinessSuggestionContext, CartItem } from './src/types';
 import { SupabaseData } from './src/services/supabaseData';
 import { Api } from './src/services/api';
+import { batteryService, BatteryStatus } from './src/services/batteryService';
+import { offlineSyncService, OfflineState } from './src/services/offlineSyncService';
 
 LogBox.ignoreAllLogs(true);
 import { Colors } from './src/theme/colors';
@@ -95,7 +98,7 @@ import { AuthScreen } from './src/components/AuthScreen';
 import { SplashScreen } from './src/components/SplashScreen';
 import { EditOrganizationModal } from './src/components/EditOrganizationModal';
 import { EditUserModal } from './src/components/EditUserModal';
-import { QuickNumpadView } from './src/components/QuickNumpadView';
+import { QuickNumpadView, QuickBillDetails } from './src/components/QuickNumpadView';
 import { WhatsAppInvoiceModal } from './src/components/WhatsAppInvoiceModal';
 import { CustomerDirectoryModal } from './src/components/CustomerDirectoryModal';
 import { ThermalReceiptModal } from './src/components/ThermalReceiptModal';
@@ -103,6 +106,10 @@ import { ContinuousScannerModal } from './src/components/ContinuousScannerModal'
 import { BarcodeScannerOverlay } from './src/components/BarcodeScannerOverlay';
 import { DayEndClosingModal } from './src/components/DayEndClosingModal';
 import { ThemeRevealOverlay, ThemeRevealHandle } from './src/components/ThemeRevealOverlay';
+import { BatteryNotificationBanner } from './src/components/BatteryNotificationBanner';
+import { OfflineStatusBanner } from './src/components/OfflineStatusBanner';
+import { RestockReminderModal } from './src/components/RestockReminderModal';
+import { FastVendorView } from './src/components/FastVendorView';
 import { isWeighedOrMeasured, formatQuantityWithUnit } from './src/utils/unitHelper';
 import { GST_SLABS, getGstSlabDisplay } from './src/utils/gstHelper';
 import { ThermalPrinterService } from './src/services/thermalPrinterService';
@@ -133,6 +140,56 @@ async function saveMaxStockMap(map: Record<string, number>) {
   }
 }
 
+interface ErrorBoundaryProps {
+  children: React.ReactNode;
+}
+interface ErrorBoundaryState {
+  hasError: boolean;
+  error: Error | null;
+}
+
+class RootErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  constructor(props: ErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: any) {
+    console.error('[RootErrorBoundary] Caught unhandled React error:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <SafeAreaView style={{ flex: 1, backgroundColor: '#0B0D13', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+          <StatusBar barStyle="light-content" backgroundColor="#0B0D13" />
+          <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(239, 68, 68, 0.15)', justifyContent: 'center', alignItems: 'center', marginBottom: 16 }}>
+            <Text style={{ fontSize: 28 }}>⚠️</Text>
+          </View>
+          <Text style={{ color: '#FFFFFF', fontSize: 20, fontWeight: '800', marginBottom: 8, textAlign: 'center' }}>
+            Something went wrong
+          </Text>
+          <Text style={{ color: '#94A3B8', fontSize: 13, textAlign: 'center', marginBottom: 24, lineHeight: 20 }}>
+            {this.state.error?.message || 'An unexpected rendering error occurred. Please tap below to reload.'}
+          </Text>
+          <TouchableOpacity
+            style={{ backgroundColor: '#FFFFFF', paddingHorizontal: 28, paddingVertical: 12, borderRadius: 12 }}
+            onPress={() => this.setState({ hasError: false, error: null })}
+            activeOpacity={0.8}
+          >
+            <Text style={{ color: '#0F1115', fontWeight: '800', fontSize: 14 }}>Reload App</Text>
+          </TouchableOpacity>
+        </SafeAreaView>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   // Navigation: HOME | INVOICES | POS | REPORTS | PROFILE | SETTINGS
   const [activeTab, setActiveTab] = useState<'HOME' | 'INVOICES' | 'POS' | 'REPORTS' | 'PROFILE' | 'SETTINGS'>('HOME');
@@ -143,7 +200,11 @@ export default function App() {
   const [loading, setLoading] = useState<boolean>(false);
   const [user, setUser] = useState<any>(null);
   const [organization, setOrganization] = useState<any>(null);
-  const isGstStore = Boolean(organization?.gstNumber && organization.gstNumber !== 'Not Registered');
+  const isGstStore = Boolean(
+    organization?.hasGst !== false &&
+    organization?.gstNumber &&
+    organization.gstNumber !== 'Not Registered'
+  );
   const [activeUserRole, setActiveUserRole] = useState<'OWNER' | 'ADMIN' | 'CASHIER'>('OWNER');
   const isStoreOwner = Boolean(
     user?.isOwner ||
@@ -179,12 +240,25 @@ export default function App() {
   // Filtering & Search in POS Catalog
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [posMode, setPosMode] = useState<'CATALOG' | 'NUMPAD'>('CATALOG');
+  const [posMode, setPosMode] = useState<'CATALOG' | 'NUMPAD' | 'FAST_VENDOR'>('CATALOG');
 
   // POS Cart State
-  const [cart, setCart] = useState<{ product: Product; quantity: number }[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
   const [discount, setDiscount] = useState<string>('0');
   const [discountType, setDiscountType] = useState<'FIXED' | 'PERCENT'>('PERCENT');
+
+  // Battery Monitoring State
+  const [batteryStatus, setBatteryStatus] = useState<BatteryStatus>(batteryService.getStatus());
+
+  // Offline Sync State
+  const [offlineState, setOfflineState] = useState<OfflineState>({
+    isOnline: true,
+    isSyncing: false,
+    pendingCount: 0,
+  });
+
+  // Automated Restock Reminder Modal State
+  const [restockReminderVisible, setRestockReminderVisible] = useState<boolean>(false);
 
   // Multi-Customer Parked Carts State
   const [parkedCarts, setParkedCarts] = useState<ParkedCart[]>([
@@ -208,7 +282,11 @@ export default function App() {
 
   // Sheets & Modals
   const posFlatListRef = useRef<FlatList<Product> | null>(null);
-  const [manualQtyProduct, setManualQtyProduct] = useState<{ product: Product; quantity: number } | null>(null);
+  const [manualQtyProduct, setManualQtyProduct] = useState<{
+    product: Product;
+    quantity: number;
+    initialUnitPrice?: number;
+  } | null>(null);
   const [cartSheetVisible, setCartSheetVisible] = useState<boolean>(false);
   const [checkoutModalVisible, setCheckoutModalVisible] = useState<boolean>(false);
   const [qrSheetVisible, setQrSheetVisible] = useState<boolean>(false);
@@ -307,10 +385,8 @@ export default function App() {
   const [simAmount, setSimAmount] = useState<string>('616');
   const [simUtr, setSimUtr] = useState<string>('');
 
-  // Team & Staff Management
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([
-    { id: 'staff-demo-1', name: 'Rohan Verma', email: 'rohan.cashier@udan.store', role: 'CASHIER' }
-  ]);
+  // Team & Staff Management (hydrated directly from Supabase `profiles`)
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [addUserModalVisible, setAddUserModalVisible] = useState<boolean>(false);
   const [newMemberName, setNewMemberName] = useState<string>('');
   const [newMemberEmail, setNewMemberEmail] = useState<string>('');
@@ -408,6 +484,13 @@ export default function App() {
   const updateBarcodeSetting = async (val: boolean) => {
     setBarcodeScannerEnabled(val);
     await updateAppSetting('barcodeScannerEnabled', val);
+    if (user?.id) {
+      const { error: profErr } = await supabase
+        .from('profiles')
+        .update({ barcode_scanner_enabled: val, updated_at: new Date().toISOString() })
+        .eq('id', user.id);
+      if (profErr) console.warn('Profile barcode setting sync warning:', profErr.message);
+    }
     if (isStoreOwner) {
       setOrgBarcodeDefault(val);
       const targetOrg = organization?.id || user?.orgId;
@@ -417,11 +500,7 @@ export default function App() {
           const parsed = stored ? JSON.parse(stored) : {};
           parsed.barcodeScannerEnabled = val;
           await AsyncStorage.setItem(`@udan_org_feature_defaults_${targetOrg}`, JSON.stringify(parsed));
-          await supabase.auth.updateUser({
-            data: {
-              orgFeatureDefaults: parsed,
-            },
-          });
+          await SupabaseData.updateOrganization(targetOrg, { featureDefaults: parsed });
         } catch {}
       }
     }
@@ -430,6 +509,13 @@ export default function App() {
   const updateNumpadSetting = async (val: boolean) => {
     setNumpadPosEnabled(val);
     await updateAppSetting('numpadPosEnabled', val);
+    if (user?.id) {
+      const { error: profErr } = await supabase
+        .from('profiles')
+        .update({ numpad_pos_enabled: val, updated_at: new Date().toISOString() })
+        .eq('id', user.id);
+      if (profErr) console.warn('Profile numpad setting sync warning:', profErr.message);
+    }
     if (!val && posMode === 'NUMPAD') {
       setPosMode('CATALOG');
     }
@@ -442,11 +528,7 @@ export default function App() {
           const parsed = stored ? JSON.parse(stored) : {};
           parsed.numpadPosEnabled = val;
           await AsyncStorage.setItem(`@udan_org_feature_defaults_${targetOrg}`, JSON.stringify(parsed));
-          await supabase.auth.updateUser({
-            data: {
-              orgFeatureDefaults: parsed,
-            },
-          });
+          await SupabaseData.updateOrganization(targetOrg, { featureDefaults: parsed });
         } catch {}
       }
     }
@@ -509,6 +591,7 @@ export default function App() {
     parkedCartsModalVisible,
     checkoutModalVisible,
     restockModalVisible,
+    restockReminderVisible,
     newProductModalVisible,
     addUpiModalVisible,
     editStockModalVisible,
@@ -602,6 +685,10 @@ export default function App() {
     }
     if (state.restockModalVisible) {
       setRestockModalVisible(false);
+      return true;
+    }
+    if (state.restockReminderVisible) {
+      setRestockReminderVisible(false);
       return true;
     }
     if (state.newProductModalVisible) {
@@ -724,6 +811,20 @@ export default function App() {
     return () => backSubscription.remove();
   }, [handleGoBack]);
 
+  // Battery & Offline Subscriptions
+  useEffect(() => {
+    batteryService.init().then((st) => setBatteryStatus(st)).catch(() => {});
+    const unsubBattery = batteryService.subscribe((st) => setBatteryStatus(st));
+
+    offlineSyncService.init().catch(() => {});
+    const unsubOffline = offlineSyncService.subscribe((st) => setOfflineState(st));
+
+    return () => {
+      unsubBattery();
+      unsubOffline();
+    };
+  }, []);
+
   // Load persisted parked customer carts on app launch
   useEffect(() => {
     async function loadParkedCarts() {
@@ -830,18 +931,26 @@ export default function App() {
 
   // Session verification triggered directly on Splash Screen
   const handleSessionCheckResult = async (profile: UserProfile | null) => {
-    if (profile) {
-      await handleAuthSuccess(profile);
-      setActiveTab('HOME');
-      setIsAuthenticated(true);
-    } else {
+    try {
+      if (profile) {
+        await handleAuthSuccess(profile);
+        setActiveTab('HOME');
+        setIsAuthenticated(true);
+      } else {
+        setIsAuthenticated(false);
+      }
+    } catch (err) {
+      console.warn('handleSessionCheckResult error, falling back to login:', err);
       setIsAuthenticated(false);
+    } finally {
+      setIsCheckingSession(false);
     }
-    setIsCheckingSession(false);
   };
 
   const handleAuthSuccess = async (profile: UserProfile) => {
-    const cleanGst = profile.gstNumber && profile.gstNumber !== 'Not Registered' ? profile.gstNumber : undefined;
+    const rawGst = profile.gstNumber && profile.gstNumber !== 'Not Registered' ? profile.gstNumber : undefined;
+    const resolvedHasGst = profile.hasGst !== undefined ? Boolean(profile.hasGst && rawGst) : Boolean(rawGst);
+    const cleanGst = resolvedHasGst ? rawGst : undefined;
     const isOwner = Boolean(
       profile.isOwner ||
       profile.role === 'OWNER' ||
@@ -864,6 +973,7 @@ export default function App() {
       id: profile.orgId,
       name: profile.orgName || 'udan',
       phone: profile.phone,
+      hasGst: resolvedHasGst,
       gstNumber: cleanGst,
       address: profile.address || undefined,
       currency: 'INR',
@@ -875,28 +985,48 @@ export default function App() {
 
     await loadOrgFeatureDefaults(profile.orgId);
 
-    // Apply terminal settings: user's personal settings, or inherit from org default
+    // Apply terminal settings from Supabase profile / org feature defaults first, then local cache
     try {
       const userSettingsKey = `@udan_app_settings_${profile.id}`;
-      const storedUser = await AsyncStorage.getItem(userSettingsKey);
-      if (storedUser) {
-        const parsed = JSON.parse(storedUser);
-        if (parsed.barcodeScannerEnabled !== undefined) setBarcodeScannerEnabled(parsed.barcodeScannerEnabled);
-        if (parsed.numpadPosEnabled !== undefined) setNumpadPosEnabled(parsed.numpadPosEnabled);
-      } else if (!isOwner) {
-        const orgDefaultsKey = `@udan_org_feature_defaults_${profile.orgId}`;
-        const storedOrgDef = await AsyncStorage.getItem(orgDefaultsKey);
-        const orgDef = storedOrgDef ? JSON.parse(storedOrgDef) : {};
+      const orgDefaultsKey = `@udan_org_feature_defaults_${profile.orgId}`;
+      if (profile.orgFeatureDefaults) {
+        await AsyncStorage.setItem(orgDefaultsKey, JSON.stringify(profile.orgFeatureDefaults));
+        if (profile.orgFeatureDefaults.barcodeScannerEnabled !== undefined) {
+          setOrgBarcodeDefault(profile.orgFeatureDefaults.barcodeScannerEnabled);
+        }
+        if (profile.orgFeatureDefaults.numpadPosEnabled !== undefined) {
+          setOrgNumpadDefault(profile.orgFeatureDefaults.numpadPosEnabled);
+        }
+      }
 
-        const initBarcode = orgDef.barcodeScannerEnabled !== undefined ? orgDef.barcodeScannerEnabled : true;
-        const initNumpad = orgDef.numpadPosEnabled !== undefined ? orgDef.numpadPosEnabled : true;
-
+      if (profile.barcodeScannerEnabled !== undefined || profile.numpadPosEnabled !== undefined) {
+        const initBarcode = profile.barcodeScannerEnabled !== undefined ? profile.barcodeScannerEnabled : true;
+        const initNumpad = profile.numpadPosEnabled !== undefined ? profile.numpadPosEnabled : true;
         setBarcodeScannerEnabled(initBarcode);
         setNumpadPosEnabled(initNumpad);
         await AsyncStorage.setItem(userSettingsKey, JSON.stringify({
           barcodeScannerEnabled: initBarcode,
           numpadPosEnabled: initNumpad,
         }));
+      } else {
+        const storedUser = await AsyncStorage.getItem(userSettingsKey);
+        if (storedUser) {
+          const parsed = JSON.parse(storedUser);
+          if (parsed.barcodeScannerEnabled !== undefined) setBarcodeScannerEnabled(parsed.barcodeScannerEnabled);
+          if (parsed.numpadPosEnabled !== undefined) setNumpadPosEnabled(parsed.numpadPosEnabled);
+        } else if (!isOwner) {
+          const storedOrgDef = await AsyncStorage.getItem(orgDefaultsKey);
+          const orgDef = profile.orgFeatureDefaults || (storedOrgDef ? JSON.parse(storedOrgDef) : {});
+          const initBarcode = orgDef.barcodeScannerEnabled !== undefined ? orgDef.barcodeScannerEnabled : true;
+          const initNumpad = orgDef.numpadPosEnabled !== undefined ? orgDef.numpadPosEnabled : true;
+
+          setBarcodeScannerEnabled(initBarcode);
+          setNumpadPosEnabled(initNumpad);
+          await AsyncStorage.setItem(userSettingsKey, JSON.stringify({
+            barcodeScannerEnabled: initBarcode,
+            numpadPosEnabled: initNumpad,
+          }));
+        }
       }
     } catch {}
 
@@ -923,30 +1053,32 @@ export default function App() {
     try {
       const targetGst = updates.hasGst && updates.gstNumber && updates.gstNumber.trim().toUpperCase() !== 'NOT REGISTERED'
         ? updates.gstNumber.trim().toUpperCase()
-        : undefined;
+        : null;
       const updated = await SupabaseData.updateOrganization(orgId, {
         name: updates.name,
+        hasGst: Boolean(updates.hasGst && targetGst),
         gstNumber: targetGst,
         address: updates.address,
         phone: updates.phone,
         legalName: updates.legalName,
         constitution: updates.constitution,
         owners: updates.owners,
+        orgImage: updates.orgImage,
       });
 
       if (updates.orgImage !== undefined) {
         await ImageService.saveOrgImage(orgId, updates.orgImage);
-        await ImageService.syncToSupabase({ orgImage: updates.orgImage });
       }
 
       setOrganization((prev: any) => ({
         ...prev,
         id: orgId,
         name: updated.name,
-        gstNumber: updated.gstNumber,
+        hasGst: updated.hasGst,
+        gstNumber: updated.hasGst ? updated.gstNumber : undefined,
         address: updated.address,
         phone: updated.phone,
-        orgImage: updates.orgImage !== undefined ? updates.orgImage : prev?.orgImage,
+        orgImage: updated.orgImage !== undefined ? updated.orgImage : (updates.orgImage !== undefined ? updates.orgImage : prev?.orgImage),
         legalName: updated.legalName || updates.legalName,
         constitution: updated.constitution || updates.constitution,
         owners: updated.owners || updates.owners,
@@ -957,7 +1089,7 @@ export default function App() {
         orgName: updated.name,
         phone: updated.phone || prev.phone,
         address: updated.address || prev.address,
-        gstNumber: updated.gstNumber || prev.gstNumber,
+        gstNumber: updated.hasGst ? updated.gstNumber : undefined,
       } : prev));
 
       showToast({
@@ -982,6 +1114,13 @@ export default function App() {
     if (uri) {
       await ImageService.saveProfileAvatar(user.id, uri);
       await ImageService.syncToSupabase({ profileImage: uri });
+      const { error: avatarErr } = await supabase
+        .from('profiles')
+        .update({ avatar_url: uri, updated_at: new Date().toISOString() })
+        .eq('id', user.id);
+      if (avatarErr) {
+        console.warn('Profile avatar DB sync warning:', avatarErr.message);
+      }
       setUser((prev: any) => ({ ...prev, avatarUrl: uri }));
       showToast({
         id: Date.now().toString(),
@@ -996,6 +1135,13 @@ export default function App() {
     if (!user?.id) return;
     await ImageService.saveProfileAvatar(user.id, null);
     await ImageService.syncToSupabase({ profileImage: null });
+    const { error: avatarErr } = await supabase
+      .from('profiles')
+      .update({ avatar_url: null, updated_at: new Date().toISOString() })
+      .eq('id', user.id);
+    if (avatarErr) {
+      console.warn('Profile avatar removal DB warning:', avatarErr.message);
+    }
     setUser((prev: any) => ({ ...prev, avatarUrl: undefined }));
   };
 
@@ -1011,25 +1157,33 @@ export default function App() {
       setProducts([]);
       setUpiAccounts([]);
       setPaymentLogs([]);
+      setTeamMembers([]);
       setAuthModalVisible(true);
     } catch (e) {
       console.error(e);
     }
   };
 
-  // Realtime subscription via Supabase
+  const currentOrderRef = useRef<Order | null>(null);
   useEffect(() => {
-    if (!isAuthenticated || !organization) return;
+    currentOrderRef.current = currentOrder;
+  }, [currentOrder]);
 
+  // Realtime subscription via Supabase across all 8 synced tables + foreground resync
+  useEffect(() => {
+    const activeOrgId = organization?.id;
+    if (!isAuthenticated || !activeOrgId) return;
+
+    const orgFilter = `org_id=eq.${activeOrgId}`;
     const channel = supabase
-      .channel('udan-pos-realtime')
+      .channel(`udan-pos-realtime-${activeOrgId}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'orders' },
+        { event: '*', schema: 'public', table: 'orders', filter: orgFilter },
         (payload: any) => {
-          loadOrders(organization.id);
+          loadOrders(activeOrgId);
           if (payload.new && payload.new.payment_status === 'PAID') {
-            if (currentOrder && currentOrder.id === payload.new.id) {
+            if (currentOrderRef.current && currentOrderRef.current.id === payload.new.id) {
               setQrSheetVisible(false);
               setCurrentOrder(null);
               setQrCodeData(null);
@@ -1045,40 +1199,90 @@ export default function App() {
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'organizations' },
+        { event: '*', schema: 'public', table: 'organizations', filter: `id=eq.${activeOrgId}` },
         (payload: any) => {
-          if (payload.new && (!organization?.id || payload.new.id === organization.id)) {
-            setOrganization((prev: any) => ({
-              ...prev,
-              id: payload.new.id,
-              name: payload.new.name,
-              phone: payload.new.phone || prev?.phone,
-              address: payload.new.address || prev?.address,
-              gstNumber: payload.new.gst_number || prev?.gstNumber,
-              currency: payload.new.currency || 'INR',
-            }));
+          if (payload.new && payload.new.id === activeOrgId) {
+            setOrganization((prev: any) => {
+              const nextHasGst = payload.new.has_gst !== undefined && payload.new.has_gst !== null
+                ? Boolean(payload.new.has_gst)
+                : (payload.new.gst_number !== undefined ? Boolean(payload.new.gst_number) : prev?.hasGst);
+              const nextGst = nextHasGst
+                ? (payload.new.gst_number !== undefined ? (payload.new.gst_number || undefined) : prev?.gstNumber)
+                : undefined;
+              return {
+                ...prev,
+                id: payload.new.id,
+                name: payload.new.name || prev?.name,
+                phone: payload.new.phone !== undefined ? (payload.new.phone || undefined) : prev?.phone,
+                address: payload.new.address !== undefined ? (payload.new.address || undefined) : prev?.address,
+                hasGst: nextHasGst,
+                gstNumber: nextGst,
+                currency: payload.new.currency || 'INR',
+                legalName: payload.new.legal_name !== undefined ? (payload.new.legal_name || undefined) : prev?.legalName,
+                constitution: payload.new.constitution !== undefined ? (payload.new.constitution || undefined) : prev?.constitution,
+                owners: Array.isArray(payload.new.owners) ? payload.new.owners : prev?.owners,
+                orgImage: payload.new.org_image !== undefined ? (payload.new.org_image || undefined) : prev?.orgImage,
+                featureDefaults: payload.new.feature_defaults || prev?.featureDefaults,
+              };
+            });
+            if (payload.new.org_image !== undefined) {
+              ImageService.saveOrgImage(activeOrgId, payload.new.org_image || null).catch(() => {});
+            }
           }
         }
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'products' },
+        { event: '*', schema: 'public', table: 'products', filter: orgFilter },
         () => {
-          loadProducts(organization?.id);
+          loadProducts(activeOrgId);
         }
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'upi_accounts' },
+        { event: '*', schema: 'public', table: 'stock_logs', filter: orgFilter },
         () => {
-          loadUpiAccounts(organization?.id);
+          loadProducts(activeOrgId);
         }
       )
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'payment_logs' },
+        { event: '*', schema: 'public', table: 'profiles', filter: orgFilter },
         (payload: any) => {
-          loadPaymentLogs(organization?.id);
+          loadTeamMembers(activeOrgId);
+          if (payload.new && user?.id && payload.new.id === user.id) {
+            if (payload.new.is_active === false) {
+              handleLogout();
+              return;
+            }
+            setUser((prev: any) => (prev ? {
+              ...prev,
+              name: payload.new.name || prev.name,
+              email: payload.new.email || prev.email,
+              phone: payload.new.phone !== undefined ? (payload.new.phone || undefined) : prev.phone,
+              avatarUrl: payload.new.avatar_url !== undefined ? (payload.new.avatar_url || undefined) : prev.avatarUrl,
+            } : prev));
+            if (payload.new.barcode_scanner_enabled !== undefined) {
+              setBarcodeScannerEnabled(Boolean(payload.new.barcode_scanner_enabled));
+            }
+            if (payload.new.numpad_pos_enabled !== undefined) {
+              setNumpadPosEnabled(Boolean(payload.new.numpad_pos_enabled));
+            }
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'upi_accounts', filter: orgFilter },
+        () => {
+          loadUpiAccounts(activeOrgId);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'payment_logs', filter: orgFilter },
+        (payload: any) => {
+          loadPaymentLogs(activeOrgId);
           if (payload.new) {
             showToast({
               id: Date.now().toString(),
@@ -1090,15 +1294,20 @@ export default function App() {
         }
       )
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          setSocketConnected(true);
-        }
+        setSocketConnected(status === 'SUBSCRIBED');
       });
 
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        refreshAllData(activeOrgId).catch(() => {});
+      }
+    });
+
     return () => {
+      appStateSub.remove();
       supabase.removeChannel(channel);
     };
-  }, [isAuthenticated, organization, currentOrder]);
+  }, [isAuthenticated, organization?.id, user?.id]);
 
   function showToast(config: ToastConfig) {
     setToast(config);
@@ -1113,14 +1322,16 @@ export default function App() {
           ...prev,
           id: org.id,
           name: org.name || prev?.name || 'udan',
-          phone: org.phone || prev?.phone,
-          address: org.address || prev?.address,
-          gstNumber: org.gstNumber || prev?.gstNumber,
+          phone: org.phone !== undefined ? org.phone : prev?.phone,
+          address: org.address !== undefined ? org.address : prev?.address,
+          hasGst: org.hasGst !== undefined ? org.hasGst : Boolean(org.gstNumber),
+          gstNumber: org.hasGst === false ? undefined : org.gstNumber,
           currency: org.currency || prev?.currency || 'INR',
-          legalName: org.legalName || prev?.legalName,
-          constitution: org.constitution || prev?.constitution,
-          owners: org.owners || prev?.owners,
-          orgImage: prev?.orgImage || org.orgImage,
+          legalName: org.legalName !== undefined ? org.legalName : prev?.legalName,
+          constitution: org.constitution !== undefined ? org.constitution : prev?.constitution,
+          owners: org.owners !== undefined ? org.owners : prev?.owners,
+          orgImage: org.orgImage !== undefined ? org.orgImage : prev?.orgImage,
+          featureDefaults: org.featureDefaults || prev?.featureDefaults,
         }));
       }
     } catch (e) {
@@ -1175,15 +1386,6 @@ export default function App() {
       let list = await SupabaseData.getProducts(targetOrg);
       if ((!list || list.length === 0) && targetOrg) {
         list = await SupabaseData.getProducts();
-      }
-      if (!list || list.length === 0) {
-        try {
-          const cached = await AsyncStorage.getItem('@udan_cached_products_v1');
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            if (Array.isArray(parsed) && parsed.length > 0) list = parsed;
-          }
-        } catch {}
       }
       if (!list) list = [];
 
@@ -1240,9 +1442,11 @@ export default function App() {
       const targetOrg = orgId || organization?.id;
       const accounts = await SupabaseData.getUpiAccounts(targetOrg);
       setUpiAccounts(accounts);
-      if (accounts.length > 0 && !selectedUpiId) {
+      if (accounts.length > 0 && (!selectedUpiId || !accounts.some((a) => a.id === selectedUpiId))) {
         const defaultAcc = accounts.find((a) => a.isDefault) || accounts[0];
         setSelectedUpiId(defaultAcc.id);
+      } else if (accounts.length === 0) {
+        setSelectedUpiId('');
       }
     } catch (err) {
       console.log('Failed to load UPI accounts from Supabase', err);
@@ -1350,17 +1554,40 @@ export default function App() {
           style: 'destructive',
           onPress: async () => {
             const orgId = organization?.id || user?.id || 'cb64a099-71de-4be8-b809-09d93605ca05';
-            const updated = await SupabaseData.removeTeamMember(orgId, member.id);
-            setTeamMembers(updated);
-            showToast({
-              id: Date.now().toString(),
-              type: 'SUCCESS',
-              title: 'Access Revoked',
-              message: `${member.name} has been removed.`,
-            });
+            try {
+              const updated = await SupabaseData.removeTeamMember(orgId, member.id);
+              setTeamMembers(updated);
+              showToast({
+                id: Date.now().toString(),
+                type: 'SUCCESS',
+                title: 'Access Revoked',
+                message: `${member.name} has been removed.`,
+              });
+            } catch (err: any) {
+              Alert.alert('Remove Failed', err?.message || 'Could not remove team member from Supabase.');
+            }
           },
         },
       ]
+    );
+  };
+
+  const handleOpenCurrentUserEdit = () => {
+    const dbSelf = teamMembers.find(
+      (m) => m.id === user?.id || (user?.email && m.email?.toLowerCase() === user.email.toLowerCase())
+    );
+    handleOpenEditMember(
+      {
+        id: dbSelf?.id || user?.id || 'admin-profile',
+        name: user?.name || dbSelf?.name || (isStoreOwner ? 'Store Owner' : 'Store Operator'),
+        email: user?.email || dbSelf?.email || '',
+        role: isStoreOwner ? 'ADMIN' : (user?.role || 'CASHIER'),
+        phone: user?.phone || dbSelf?.phone,
+        isActive: true,
+        barcodeScannerEnabled: dbSelf?.barcodeScannerEnabled ?? barcodeScannerEnabled,
+        numpadPosEnabled: dbSelf?.numpadPosEnabled ?? numpadPosEnabled,
+      },
+      isStoreOwner
     );
   };
 
@@ -1380,8 +1607,8 @@ export default function App() {
     Alert.alert(
       `${actionWord} User Account?`,
       isCurrentlyActive
-        ? `Are you sure you want to disable ${member.name}? They will not be able to log in to the POS terminal.`
-        : `Reactivate ${member.name} for POS terminal access?`,
+        ? `Are you sure you want to disable ${member.name}? They will not be able to log in to the sales terminal.`
+        : `Reactivate ${member.name} for sales terminal access?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -1410,6 +1637,7 @@ export default function App() {
   const handleSaveMemberUpdates = async (updates: {
     id: string;
     name: string;
+    email?: string;
     role: 'ADMIN' | 'CASHIER';
     phone?: string;
     isActive: boolean;
@@ -1429,8 +1657,20 @@ export default function App() {
       setUser((prev: any) => ({
         ...prev,
         name: updates.name,
-        phone: updates.phone || prev?.phone,
+        email: updates.email ? updates.email.toLowerCase() : prev?.email,
+        phone: updates.phone !== undefined ? (updates.phone || undefined) : prev?.phone,
       }));
+      if (updates.barcodeScannerEnabled !== undefined) {
+        setBarcodeScannerEnabled(updates.barcodeScannerEnabled);
+        await updateAppSetting('barcodeScannerEnabled', updates.barcodeScannerEnabled);
+      }
+      if (updates.numpadPosEnabled !== undefined) {
+        setNumpadPosEnabled(updates.numpadPosEnabled);
+        await updateAppSetting('numpadPosEnabled', updates.numpadPosEnabled);
+        if (!updates.numpadPosEnabled && posMode === 'NUMPAD') {
+          setPosMode('CATALOG');
+        }
+      }
       showToast({
         id: Date.now().toString(),
         type: 'SUCCESS',
@@ -1451,7 +1691,7 @@ export default function App() {
   };
 
   // Cart Management
-  function addToCart(product: Product) {
+  function addToCart(product: Product, customPrice?: number) {
     if (product.currentStock <= 0) {
       showToast({
         id: Date.now().toString(),
@@ -1474,10 +1714,14 @@ export default function App() {
           });
           return prev;
         }
-        const updated = { ...existing, quantity: existing.quantity + 1 };
+        const updated = {
+          ...existing,
+          quantity: existing.quantity + 1,
+          customPrice: customPrice !== undefined ? customPrice : existing.customPrice,
+        };
         return [updated, ...prev.filter((item) => item.product.id !== product.id)];
       }
-      return [{ product, quantity: 1 }, ...prev];
+      return [{ product, quantity: 1, customPrice }, ...prev];
     });
 
     // Auto-scroll product grid to top so newly added item block is immediately visible
@@ -1498,7 +1742,7 @@ export default function App() {
     });
   }
 
-  function updateCartQuantity(product: Product, quantity: number) {
+  function updateCartQuantity(product: Product, quantity: number, customPrice?: number) {
     if (quantity <= 0) {
       removeFromCart(product.id);
       return;
@@ -1527,12 +1771,25 @@ export default function App() {
     setCart((prev) => {
       const existing = prev.find((item) => item.product.id === product.id);
       if (existing) {
-        const updated = { ...existing, quantity: clampedQty };
+        const updated = {
+          ...existing,
+          quantity: clampedQty,
+          customPrice: customPrice !== undefined ? customPrice : existing.customPrice,
+        };
         return [updated, ...prev.filter((item) => item.product.id !== product.id)];
       }
-      return [{ product, quantity: clampedQty }, ...prev];
+      return [{ product, quantity: clampedQty, customPrice }, ...prev];
     });
   }
+
+  const handleOpenManualQuantity = (prod: Product) => {
+    const existing = cart.find((c) => c.product.id === prod.id);
+    setManualQtyProduct({
+      product: prod,
+      quantity: existing ? existing.quantity : 0,
+      initialUnitPrice: existing?.customPrice,
+    });
+  };
 
   function clearCart() {
     setCart([]);
@@ -1737,24 +1994,48 @@ export default function App() {
   }
 
   // ===================== QUICK BILL / NUMPAD HANDLERS =====================
-  async function handleQuickCashCheckout(amount: number, note: string) {
+  async function handleQuickCashCheckout(amount: number, note: string, details?: QuickBillDetails) {
     if (!organization?.id) return;
     try {
       setIsProcessingOrder(true);
+      if (batteryStatus.isCritical && !batteryStatus.isCharging) {
+        showToast({
+          id: Date.now().toString(),
+          type: 'WARNING',
+          title: 'Battery Low Safeguard',
+          message: 'Plug in charger to prevent device shutdown.',
+        });
+      }
+
+      const disc = details?.discount || 0;
+      const subtotal = details?.taxableAmount !== undefined ? details.taxableAmount : (details?.baseAmount || amount);
+      const taxAmt = details?.taxAmount || 0;
+      const rate = details?.taxRate || 0;
+      const selProduct = details?.selectedProduct;
+
+      const orderItem = selProduct
+        ? {
+            productId: selProduct.id,
+            productName: selProduct.name,
+            quantity: 1,
+            unitPrice: subtotal,
+            taxRate: rate,
+            totalPrice: amount,
+          }
+        : {
+            productName: note || 'Quick Sale',
+            quantity: 1,
+            unitPrice: subtotal,
+            taxRate: rate,
+            totalPrice: amount,
+          };
+
       const created = await SupabaseData.createOrder(
         {
-          items: [
-            {
-              productName: note || 'Quick Sale',
-              quantity: 1,
-              unitPrice: amount,
-              taxRate: 0,
-              totalPrice: amount,
-            },
-          ],
-          discount: 0,
-          subtotal: amount,
-          taxAmount: 0,
+          items: [orderItem],
+          discount: disc,
+          subtotal: subtotal,
+          taxAmount: taxAmt,
           totalAmount: amount,
           paymentMode: 'CASH',
         },
@@ -1788,25 +2069,49 @@ export default function App() {
     }
   }
 
-  async function handleQuickUpiCheckout(amount: number, note: string) {
+  async function handleQuickUpiCheckout(amount: number, note: string, details?: QuickBillDetails) {
     if (!organization?.id) return;
     try {
       setIsProcessingOrder(true);
+      if (batteryStatus.isCritical && !batteryStatus.isCharging) {
+        showToast({
+          id: Date.now().toString(),
+          type: 'WARNING',
+          title: 'Battery Low Safeguard',
+          message: 'Plug in charger to prevent device shutdown.',
+        });
+      }
+
+      const disc = details?.discount || 0;
+      const subtotal = details?.taxableAmount !== undefined ? details.taxableAmount : (details?.baseAmount || amount);
+      const taxAmt = details?.taxAmount || 0;
+      const rate = details?.taxRate || 0;
+      const selProduct = details?.selectedProduct;
+
+      const orderItem = selProduct
+        ? {
+            productId: selProduct.id,
+            productName: selProduct.name,
+            quantity: 1,
+            unitPrice: subtotal,
+            taxRate: rate,
+            totalPrice: amount,
+          }
+        : {
+            productName: note || 'Quick Sale',
+            quantity: 1,
+            unitPrice: subtotal,
+            taxRate: rate,
+            totalPrice: amount,
+          };
+
       const assignedUpi = upiAccounts.find((u) => u.isDefault) || upiAccounts[0];
       const created = await SupabaseData.createOrder(
         {
-          items: [
-            {
-              productName: note || 'Quick Sale',
-              quantity: 1,
-              unitPrice: amount,
-              taxRate: 0,
-              totalPrice: amount,
-            },
-          ],
-          discount: 0,
-          subtotal: amount,
-          taxAmount: 0,
+          items: [orderItem],
+          discount: disc,
+          subtotal: subtotal,
+          taxAmount: taxAmt,
           totalAmount: amount,
           paymentMode: 'UPI',
           assignedUpiId: assignedUpi?.id,
@@ -1830,13 +2135,25 @@ export default function App() {
     }
   }
 
-  function handleQuickAddToCart(name: string, amount: number) {
+  function handleQuickAddToCart(name: string, amount: number, details?: QuickBillDetails) {
+    if (details?.selectedProduct) {
+      addToCart(details.selectedProduct, amount);
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: 'Added to Cart',
+        message: `${details.selectedProduct.name} (₹${amount.toFixed(2)}) added to bill.`,
+        duration: 2000,
+      });
+      return;
+    }
+
     const customProduct: Product = {
       id: `custom-${Date.now()}`,
       name: name || 'Custom Item',
       sellingPrice: amount,
       costPrice: 0,
-      taxRate: 0,
+      taxRate: details?.taxRate || 0,
       unit: 'ITEM',
       category: 'Custom',
       currentStock: 9999,
@@ -1848,10 +2165,149 @@ export default function App() {
       id: Date.now().toString(),
       type: 'SUCCESS',
       title: 'Added to Cart',
-      message: `${customProduct.name} (₹${amount}) added to current customer bill.`,
+      message: `${customProduct.name} (₹${amount.toFixed(2)}) added to current customer bill.`,
       duration: 2000,
     });
   }
+
+  // ===================== FAST VENDOR CHECKOUT HANDLERS =====================
+  async function handleFastVendorCashCheckout() {
+    if (cart.length === 0 || !organization?.id) return;
+    try {
+      setIsProcessingOrder(true);
+      if (batteryStatus.isCritical && !batteryStatus.isCharging) {
+        showToast({
+          id: Date.now().toString(),
+          type: 'WARNING',
+          title: 'Battery Low Safeguard',
+          message: 'Plug in charger to prevent device shutdown.',
+        });
+      }
+
+      const itemsPayload = cart.map((i) => {
+        const rate = i.customPrice !== undefined ? i.customPrice : i.product.sellingPrice;
+        return {
+          productId: i.product.id.startsWith('custom-') ? undefined : i.product.id,
+          productName: i.product.name,
+          quantity: i.quantity,
+          unitPrice: rate,
+          taxRate: i.product.taxRate || 0,
+          totalPrice: rate * i.quantity,
+        };
+      });
+
+      const totalVal = itemsPayload.reduce((sum, it) => sum + it.totalPrice, 0);
+      const created = await SupabaseData.createOrder(
+        {
+          items: itemsPayload,
+          discount: 0,
+          subtotal: totalVal,
+          taxAmount: 0,
+          totalAmount: totalVal,
+          paymentMode: 'CASH',
+        },
+        organization.id,
+        user?.id
+      );
+
+      handleAfterOrderSettled();
+      showToast({
+        id: Date.now().toString(),
+        type: 'SUCCESS',
+        title: '⚡ Fast Cash Sale Recorded',
+        message: `Bill #${created.orderNumber} settled in cash (₹${created.totalAmount.toFixed(2)}).`,
+      });
+
+      if (autoPrintReceipt) {
+        ThermalPrinterService.printOrder(created, organization, receiptPaperWidth);
+      }
+
+      // Check for low stock on sold items
+      const dippingLow = itemsPayload.filter((it) => {
+        const prod = products.find((p) => p.id === it.productId);
+        if (!prod) return false;
+        return prod.currentStock - it.quantity <= (prod.lowStockThreshold || 5);
+      });
+      if (dippingLow.length > 0) {
+        setTimeout(() => {
+          showToast({
+            id: Date.now().toString(),
+            type: 'WARNING',
+            title: 'Low Stock Alert',
+            message: `${dippingLow[0].productName} reached low stock!`,
+          });
+        }, 1200);
+      }
+
+      await refreshAllData();
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Checkout Error',
+        message: err?.message || 'Could not record transaction.',
+      });
+    } finally {
+      setIsProcessingOrder(false);
+    }
+  }
+
+  async function handleFastVendorUpiCheckout() {
+    if (cart.length === 0 || !organization?.id) return;
+    try {
+      setIsProcessingOrder(true);
+      const assignedUpi = upiAccounts.find((u) => u.isDefault) || upiAccounts[0];
+      const itemsPayload = cart.map((i) => {
+        const rate = i.customPrice !== undefined ? i.customPrice : i.product.sellingPrice;
+        return {
+          productId: i.product.id.startsWith('custom-') ? undefined : i.product.id,
+          productName: i.product.name,
+          quantity: i.quantity,
+          unitPrice: rate,
+          taxRate: i.product.taxRate || 0,
+          totalPrice: rate * i.quantity,
+        };
+      });
+
+      const totalVal = itemsPayload.reduce((sum, it) => sum + it.totalPrice, 0);
+      const created = await SupabaseData.createOrder(
+        {
+          items: itemsPayload,
+          discount: 0,
+          subtotal: totalVal,
+          taxAmount: 0,
+          totalAmount: totalVal,
+          paymentMode: 'UPI',
+          assignedUpiId: assignedUpi?.id,
+        },
+        organization.id,
+        user?.id
+      );
+
+      setCurrentOrder(created);
+      setQrCodeData(created.dynamicUpiUri || null);
+      setQrSheetVisible(true);
+    } catch (err: any) {
+      showToast({
+        id: Date.now().toString(),
+        type: 'WARNING',
+        title: 'Quick QR Failed',
+        message: err?.message || 'Could not generate dynamic QR.',
+      });
+    } finally {
+      setIsProcessingOrder(false);
+    }
+  }
+
+  const handleOfflineSyncComplete = async (syncedCount: number) => {
+    showToast({
+      id: Date.now().toString(),
+      type: 'SUCCESS',
+      title: 'Offline Sales Synced',
+      message: `Successfully synchronized ${syncedCount} transaction${syncedCount === 1 ? '' : 's'} to cloud.`,
+    });
+    await refreshAllData();
+  };
 
   // Price Computations with GST Calculation Service
   const gstCalculation = GstCalculationService.calculateGst({
@@ -1859,7 +2315,7 @@ export default function App() {
       productId: it.product.id,
       productName: it.product.name,
       quantity: it.quantity,
-      unitPrice: it.product.sellingPrice,
+      unitPrice: it.customPrice !== undefined ? it.customPrice : it.product.sellingPrice,
       taxRate: it.product.taxRate || 0,
     })),
     discount,
@@ -1881,6 +2337,14 @@ export default function App() {
   async function handleConfirmOrder(putOnHold = false) {
     try {
       setIsProcessingOrder(true);
+      if (batteryStatus.isCritical && !batteryStatus.isCharging) {
+        showToast({
+          id: Date.now().toString(),
+          type: 'WARNING',
+          title: 'Battery Critical',
+          message: 'Device battery dangerously low! Plug in charger to avoid transaction interruption.',
+        });
+      }
       const itemsPayload = gstCalculation.items.map((i) => ({
         productId: i.productId,
         productName: i.productName,
@@ -1922,6 +2386,23 @@ export default function App() {
         user?.id
       );
 
+      // Check for low stock on sold items
+      const dippingLow = itemsPayload.filter((it) => {
+        const prod = products.find((p) => p.id === it.productId);
+        if (!prod) return false;
+        return prod.currentStock - it.quantity <= (prod.lowStockThreshold || 5);
+      });
+      if (dippingLow.length > 0) {
+        setTimeout(() => {
+          showToast({
+            id: Date.now().toString(),
+            type: 'WARNING',
+            title: 'Low Stock Alert',
+            message: `${dippingLow[0].productName} reached low stock!`,
+          });
+        }, 1200);
+      }
+
       if (activeCartGst || activeCartCustomerName || activeCartCustomerPhone) {
         created.customerGst = activeCartGst;
         created.customerTradeName = activeCartTradeName;
@@ -1958,6 +2439,7 @@ export default function App() {
       } else if (putOnHold) {
         await SupabaseData.holdOrder(created.id, 'Parked on hold during checkout');
         created.paymentStatus = 'HOLD';
+        created.holdNote = 'Parked on hold during checkout';
         handleAfterOrderSettled();
         setCheckoutModalVisible(false);
         setCurrentOrder(null);
@@ -2417,7 +2899,7 @@ export default function App() {
         costPrice: isNaN(newCost) ? selectedProductToEdit.costPrice : newCost,
         taxRate: isNaN(newTax) ? selectedProductToEdit.taxRate : newTax,
         sku: editStockSku.trim() || undefined,
-        imageUrl: editStockImage || undefined,
+        imageUrl: editStockImage || null,
       });
 
       await ImageService.saveProductImage(selectedProductToEdit.id, editStockImage || null);
@@ -2547,7 +3029,7 @@ export default function App() {
       showToast({
         id: Date.now().toString(),
         type: 'SUCCESS',
-        title: 'Order Deleted & Stock Restored',
+        title: restoredCount > 0 ? 'Order Deleted & Stock Restored' : 'Invoice Deleted',
         message: restoredCount > 0
           ? `Order #${orderNumber} deleted. Restored ${restoredCount} units back to stock.`
           : `Order #${orderNumber} deleted. You can restore it anytime from Profile.`,
@@ -2683,16 +3165,19 @@ export default function App() {
 
   if (!isAuthenticated) {
     return (
-      <View style={styles.appRoot}>
-        <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
-        <ToastNotification toast={toast} onDismiss={() => setToast(null)} />
-        <AuthScreen onAuthSuccess={handleAuthSuccess} />
-      </View>
+      <RootErrorBoundary>
+        <View style={styles.appRoot}>
+          <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+          <ToastNotification toast={toast} onDismiss={() => setToast(null)} />
+          <AuthScreen onAuthSuccess={handleAuthSuccess} />
+        </View>
+      </RootErrorBoundary>
     );
   }
 
   return (
-    <View style={[styles.appRoot, isDarkMode && { backgroundColor: '#0B0D13' }]}>
+    <RootErrorBoundary>
+      <View style={[styles.appRoot, isDarkMode && { backgroundColor: '#0B0D13' }]}>
       <SafeAreaView style={[styles.safeArea, isDarkMode && { backgroundColor: '#0B0D13' }]}>
         <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={isDarkMode ? '#0B0D13' : '#F8F9FA'} />
 
@@ -2704,8 +3189,12 @@ export default function App() {
         <View style={styles.headerLeftGroup}>
           <View style={[styles.headerBrandBadge, isDarkMode && { backgroundColor: '#16181F', borderColor: '#20232B' }]}>
             <Image
-              source={require('./assets/images/udan_logo.png')}
-              style={styles.headerLogoImg}
+              source={organization?.orgImage ? { uri: organization.orgImage } : require('./assets/images/udan_logo.png')}
+              style={[
+                styles.headerLogoImg,
+                organization?.orgImage && { width: 36, height: 36, borderRadius: 10 }
+              ]}
+              resizeMode="cover"
             />
           </View>
         </View>
@@ -2774,6 +3263,8 @@ export default function App() {
           <InvoicesView
             orders={orders}
             organization={organization}
+            isOwner={isStoreOwner}
+            onDeleteOrder={handleDeleteCompletedOrder}
             onOpenWhatsAppInvoice={(order) => {
               setWhatsAppOrder(order);
               setWhatsAppModalVisible(true);
@@ -2805,35 +3296,59 @@ export default function App() {
               isDarkMode={isDarkMode}
             />
 
-            {/* POS Mode Switcher: Catalog vs Calculator (only when Numpad is enabled) */}
-            {numpadPosEnabled && (
-              <View style={[styles.posModeSelector, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' }]}>
-                <TouchableOpacity
+            {/* POS Mode Switcher: Catalog vs Fast Vendor vs Calculator */}
+            <View style={[styles.posModeSelector, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' }]}>
+              <TouchableOpacity
+                style={[
+                  styles.posModeBtn,
+                  posMode === 'CATALOG' && (isDarkMode ? { backgroundColor: '#FFFFFF' } : styles.posModeBtnActive),
+                ]}
+                onPress={() => setPosMode('CATALOG')}
+                activeOpacity={0.8}
+              >
+                <ShoppingBagIcon
+                  size={14}
+                  color={posMode === 'CATALOG' ? '#000000' : (isDarkMode ? '#94A3B8' : '#64748B')}
+                  strokeWidth={2.2}
+                />
+                <Text
                   style={[
-                    styles.posModeBtn,
-                    posMode === 'CATALOG' && (isDarkMode ? { backgroundColor: '#FFFFFF' } : styles.posModeBtnActive),
+                    styles.posModeText,
+                    isDarkMode && { color: '#94A3B8' },
+                    posMode === 'CATALOG' && (isDarkMode ? { color: '#000000' } : styles.posModeTextActive),
                   ]}
-                  onPress={() => setPosMode('CATALOG')}
-                  activeOpacity={0.8}
+                  numberOfLines={1}
                 >
-                  <ShoppingBagIcon
-                    size={14}
-                    color={posMode === 'CATALOG' ? (isDarkMode ? '#000000' : '#000000') : (isDarkMode ? '#94A3B8' : '#64748B')}
-                    strokeWidth={2.2}
-                  />
-                  <Text
-                    style={[
-                      styles.posModeText,
-                      isDarkMode && { color: '#94A3B8' },
-                      posMode === 'CATALOG' && (isDarkMode ? { color: '#000000' } : styles.posModeTextActive),
-                    ]}
-                    numberOfLines={1}
-                    ellipsizeMode="tail"
-                  >
-                    Catalog
-                  </Text>
-                </TouchableOpacity>
+                  Catalog
+                </Text>
+              </TouchableOpacity>
 
+              <TouchableOpacity
+                style={[
+                  styles.posModeBtn,
+                  posMode === 'FAST_VENDOR' && (isDarkMode ? { backgroundColor: '#FFFFFF' } : styles.posModeBtnActive),
+                ]}
+                onPress={() => setPosMode('FAST_VENDOR')}
+                activeOpacity={0.8}
+              >
+                <ZapIcon
+                  size={14}
+                  color={posMode === 'FAST_VENDOR' ? (isDarkMode ? '#000000' : '#FFFFFF') : (isDarkMode ? '#94A3B8' : '#64748B')}
+                  strokeWidth={2.2}
+                />
+                <Text
+                  style={[
+                    styles.posModeText,
+                    isDarkMode && { color: '#94A3B8' },
+                    posMode === 'FAST_VENDOR' && (isDarkMode ? { color: '#000000' } : styles.posModeTextActive),
+                  ]}
+                  numberOfLines={1}
+                >
+                  Fast Mode
+                </Text>
+              </TouchableOpacity>
+
+              {numpadPosEnabled && (
                 <TouchableOpacity
                   style={[
                     styles.posModeBtn,
@@ -2842,9 +3357,9 @@ export default function App() {
                   onPress={() => setPosMode('NUMPAD')}
                   activeOpacity={0.8}
                 >
-                  <ZapIcon
+                  <ReceiptIcon
                     size={14}
-                    color={posMode === 'NUMPAD' ? (isDarkMode ? '#000000' : '#000000') : (isDarkMode ? '#94A3B8' : '#64748B')}
+                    color={posMode === 'NUMPAD' ? '#000000' : (isDarkMode ? '#94A3B8' : '#64748B')}
                     strokeWidth={2.2}
                   />
                   <Text
@@ -2854,16 +3369,65 @@ export default function App() {
                       posMode === 'NUMPAD' && (isDarkMode ? { color: '#000000' } : styles.posModeTextActive),
                     ]}
                     numberOfLines={1}
-                    ellipsizeMode="tail"
                   >
                     Calculator
                   </Text>
                 </TouchableOpacity>
-              </View>
+              )}
+            </View>
+
+            {/* Low Battery Notification Banner */}
+            <BatteryNotificationBanner status={batteryStatus} isDarkMode={isDarkMode} />
+
+            {/* Offline Status & Local Queue Sync Banner */}
+            <OfflineStatusBanner offlineState={offlineState} isDarkMode={isDarkMode} onSyncComplete={handleOfflineSyncComplete} />
+
+            {/* Proactive Low Stock Header Alert Banner */}
+            {lowStockProducts.length > 0 && (
+              <TouchableOpacity
+                style={[
+                  styles.lowStockHeaderAlert,
+                  isDarkMode && { backgroundColor: '#2D1F10', borderColor: '#78350F' },
+                ]}
+                onPress={() => setRestockReminderVisible(true)}
+                activeOpacity={0.8}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                  <Text style={{ fontSize: 13, marginRight: 6 }}>⚠️</Text>
+                  <Text
+                    style={[
+                      styles.lowStockHeaderAlertText,
+                      isDarkMode && { color: '#FDE68A' },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {lowStockProducts.length} item{lowStockProducts.length === 1 ? '' : 's'} low in stock — Tap to reorder
+                  </Text>
+                </View>
+                <Text style={[styles.reorderPill, isDarkMode && { color: '#38BDF8' }]}>
+                  Reorder ↗
+                </Text>
+              </TouchableOpacity>
             )}
 
-            {posMode === 'NUMPAD' && numpadPosEnabled ? (
+            {posMode === 'FAST_VENDOR' ? (
+              <FastVendorView
+                products={products}
+                cart={cart}
+                isDarkMode={isDarkMode}
+                onAddToCart={addToCart}
+                onRemoveFromCart={removeFromCart}
+                onOpenManualQuantity={handleOpenManualQuantity}
+                onQuickCashCheckout={handleFastVendorCashCheckout}
+                onQuickUpiCheckout={handleFastVendorUpiCheckout}
+                onAddCustomAmountItem={(amt, name) => handleQuickAddToCart(name || `Item ₹${amt}`, amt)}
+                onClearCart={clearCart}
+                onOpenStandardCart={() => setCartSheetVisible(true)}
+                isProcessing={isProcessingOrder}
+              />
+            ) : posMode === 'NUMPAD' && numpadPosEnabled ? (
               <QuickNumpadView
+                products={products}
                 onQuickCashCheckout={handleQuickCashCheckout}
                 onQuickUpiCheckout={handleQuickUpiCheckout}
                 onAddToCart={handleQuickAddToCart}
@@ -3189,12 +3753,12 @@ export default function App() {
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.profileOrgName, isDarkMode && { color: '#FFFFFF' }]}>{organization?.name || 'udan'}</Text>
                   
-                  {/* GST Status Badge - Only shown if business has an official GST number */}
-                  {organization?.gstNumber && organization.gstNumber !== 'Not Registered' ? (
+                  {/* GST Status Badge */}
+                  {isGstStore ? (
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4, marginBottom: 4 }}>
                       <View style={styles.gstRegisteredBadge}>
                         <CheckIcon size={11} color="#065F46" strokeWidth={3} />
-                        <Text style={styles.gstRegisteredBadgeText}>GSTIN: {organization.gstNumber}</Text>
+                        <Text style={styles.gstRegisteredBadgeText}>GSTIN: {organization?.gstNumber}</Text>
                       </View>
                     </View>
                   ) : null}
@@ -3222,14 +3786,7 @@ export default function App() {
                 </View>
                 <TouchableOpacity
                   style={[styles.editOrgBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
-                  onPress={() => handleOpenEditMember({
-                    id: user?.id || 'admin-profile',
-                    name: user?.name || (isStoreOwner ? 'Store Owner' : 'Store Operator'),
-                    email: user?.email || '',
-                    role: isStoreOwner ? 'ADMIN' : (user?.role || 'CASHIER'),
-                    phone: user?.phone,
-                    isActive: true,
-                  }, isStoreOwner)}
+                  onPress={handleOpenCurrentUserEdit}
                   activeOpacity={0.8}
                 >
                   <Text style={[styles.editOrgBtnText, isDarkMode && { color: '#FFFFFF' }]}>Edit</Text>
@@ -3264,13 +3821,6 @@ export default function App() {
                   ) : null}
                 </View>
               </View>
-
-              {user?.phone ? (
-                <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
-                  <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>Phone</Text>
-                  <Text style={[styles.settingsFieldValue, isDarkMode && { color: '#FFFFFF' }]}>{user.phone}</Text>
-                </View>
-              ) : null}
 
               <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>Access Role</Text>
@@ -3325,20 +3875,13 @@ export default function App() {
                 </View>
                 <TouchableOpacity
                   style={styles.memberInfo}
-                  onPress={() => handleOpenEditMember({
-                    id: user?.id || 'admin-profile',
-                    name: user?.name || (isStoreOwner ? 'Store Owner' : 'Store Operator'),
-                    email: user?.email || '',
-                    role: isStoreOwner ? 'ADMIN' : (user?.role || 'CASHIER'),
-                    phone: user?.phone,
-                    isActive: true,
-                  }, isStoreOwner)}
+                  onPress={handleOpenCurrentUserEdit}
                   activeOpacity={0.7}
                 >
                   <View style={styles.memberNameRow}>
                     <Text style={[styles.memberName, isDarkMode && { color: '#FFFFFF' }]}>{user?.name || 'Store Owner'}</Text>
                     <View style={styles.ownerBadge}>
-                      <Text style={styles.ownerBadgeText}>OWNER</Text>
+                      <Text style={styles.ownerBadgeText}>{isStoreOwner ? 'OWNER' : 'YOU'}</Text>
                     </View>
                   </View>
                   <Text style={[styles.memberEmail, isDarkMode && { color: '#94A3B8' }]}>{user?.email || 'admin@store.in'}</Text>
@@ -3352,14 +3895,7 @@ export default function App() {
                   </View>
                   <TouchableOpacity
                     style={[styles.memberEditBtn, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}
-                    onPress={() => handleOpenEditMember({
-                      id: user?.id || 'admin-profile',
-                      name: user?.name || (isStoreOwner ? 'Store Owner' : 'Store Operator'),
-                      email: user?.email || '',
-                      role: isStoreOwner ? 'ADMIN' : (user?.role || 'CASHIER'),
-                      phone: user?.phone,
-                      isActive: true,
-                    }, isStoreOwner)}
+                    onPress={handleOpenCurrentUserEdit}
                     hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                     activeOpacity={0.75}
                   >
@@ -3643,7 +4179,7 @@ export default function App() {
                       <SettingsIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} strokeWidth={2.2} />
                     </View>
                     <View>
-                      <Text style={{ fontSize: 13.5, fontWeight: '700', color: isDarkMode ? '#FFFFFF' : Colors.black }}>Configure POS & Terminal Settings</Text>
+                      <Text style={{ fontSize: 13.5, fontWeight: '700', color: isDarkMode ? '#FFFFFF' : Colors.black }}>Configure Sales & Terminal Settings</Text>
                       <Text style={{ fontSize: 11, color: isDarkMode ? '#94A3B8' : Colors.muted, marginTop: 1 }}>Quick Calculator, Barcode Scanner, Soundbox & Printer</Text>
                     </View>
                   </View>
@@ -3685,10 +4221,10 @@ export default function App() {
                   >
                     <ArrowLeftIcon size={18} color={isDarkMode ? '#FFFFFF' : '#0F172A'} strokeWidth={2.4} />
                   </TouchableOpacity>
-                  <Text style={[styles.settingsHeaderTitle, isDarkMode && { color: '#FFFFFF' }]}>POS & App Settings</Text>
+                  <Text style={[styles.settingsHeaderTitle, isDarkMode && { color: '#FFFFFF' }]}>Sales & App Settings</Text>
                 </View>
                 <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#86EFAC' }}>
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#15803D' }}>v1.0.6 (Build 19)</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#15803D' }}>v1.0.12 (Build 25)</Text>
                 </View>
               </View>
               <Text style={[styles.settingsHeaderSub, isDarkMode && { color: '#94A3B8' }]}>
@@ -3808,14 +4344,14 @@ export default function App() {
               <View style={[styles.settingsSectionHeader, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <ReceiptIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} />
-                  <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>POS Terminal & Billing</Text>
+                  <Text style={[styles.settingsSectionTitle, isDarkMode && { color: '#FFFFFF' }]}>Sales Terminal & Billing</Text>
                 </View>
               </View>
 
               <View style={[styles.settingToggleRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <View style={styles.settingToggleContent}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Quick Numpad POS (Calculator)</Text>
+                    <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Quick Sales Calculator</Text>
                     {isStoreOwner && (
                       <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 4, borderWidth: 1, borderColor: '#86EFAC' }}>
                         <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#15803D' }}>ORG DEFAULT</Text>
@@ -3825,7 +4361,7 @@ export default function App() {
                   <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
                     {isStoreOwner
                       ? 'Store default: Fast calculator ₹ billing mode. New staff inherit this default setting (staff can optionally customize in their settings).'
-                      : 'Fast calculator screen in POS for instant ₹ billing without selecting catalog items (optional)'}
+                      : 'Fast calculator screen in Bill tab for instant ₹ billing without selecting catalog items (optional)'}
                   </Text>
                 </View>
                 <Switch
@@ -4140,7 +4676,7 @@ export default function App() {
               <View style={[styles.settingsFieldRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
                 <Text style={[styles.settingsFieldLabel, isDarkMode && { color: '#94A3B8' }]}>App Version</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={[styles.settingsFieldValue, { fontWeight: '700' }, isDarkMode && { color: '#FFFFFF' }]}>v1.0.6 (Build 19)</Text>
+                  <Text style={[styles.settingsFieldValue, { fontWeight: '700' }, isDarkMode && { color: '#FFFFFF' }]}>v1.0.12 (Build 25)</Text>
                   <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
                     <Text style={{ fontSize: 10, fontWeight: '800', color: '#15803D' }}>LATEST</Text>
                   </View>
@@ -4500,7 +5036,7 @@ export default function App() {
                 <ShoppingBagIcon size={18} color={Colors.goldTextDark} />
               </View>
               <View>
-                <Text style={[styles.fabMenuTitle, isDarkMode && { color: '#FFFFFF' }]}>Start New POS Bill</Text>
+                <Text style={[styles.fabMenuTitle, isDarkMode && { color: '#FFFFFF' }]}>Start New Sale</Text>
                 <Text style={[styles.fabMenuSub, isDarkMode && { color: '#94A3B8' }]}>Add items and charge via Dynamic UPI QR</Text>
               </View>
             </TouchableOpacity>
@@ -4617,11 +5153,24 @@ export default function App() {
         visible={manualQtyProduct !== null}
         product={manualQtyProduct?.product || null}
         initialQuantity={manualQtyProduct?.quantity || 0}
+        initialUnitPrice={manualQtyProduct?.initialUnitPrice}
         isModal={true}
         isDarkMode={isDarkMode}
         onClose={() => setManualQtyProduct(null)}
-        onConfirm={(prod, qty) => {
-          updateCartQuantity(prod, qty);
+        onConfirm={(prod, qty, customUnitPrice, updateCatalogPrice) => {
+          updateCartQuantity(prod, qty, customUnitPrice);
+          if (updateCatalogPrice && customUnitPrice !== undefined && organization?.id) {
+            SupabaseData.updateProduct(prod.id, { sellingPrice: customUnitPrice }).catch(() => {});
+            setProducts((prev) =>
+              prev.map((p) => (p.id === prod.id ? { ...p, sellingPrice: customUnitPrice } : p))
+            );
+            showToast({
+              id: Date.now().toString(),
+              type: 'SUCCESS',
+              title: 'Catalog Price Updated',
+              message: `${prod.name} base price updated to ₹${customUnitPrice}.`,
+            });
+          }
           setManualQtyProduct(null);
         }}
       />
@@ -4766,6 +5315,31 @@ export default function App() {
           </View>
         </View>
       </Modal>
+
+      {/* ===================== RESTOCK REMINDER & SUPPLIER ORDER MODAL ===================== */}
+      <RestockReminderModal
+        visible={restockReminderVisible}
+        products={products}
+        organization={organization}
+        isDarkMode={isDarkMode}
+        onClose={() => setRestockReminderVisible(false)}
+        onRestockProduct={async (prod, qty) => {
+          await SupabaseData.restockProduct(prod.id, qty, organization?.id || '');
+          await loadProducts();
+        }}
+        onBatchRestock={async (items) => {
+          for (const item of items) {
+            await SupabaseData.restockProduct(item.product.id, item.quantity, organization?.id || '');
+          }
+          await loadProducts();
+          showToast({
+            id: Date.now().toString(),
+            type: 'SUCCESS',
+            title: 'Batch Restock Complete',
+            message: `Restocked ${items.length} products to target inventory levels.`,
+          });
+        }}
+      />
 
       {/* ===================== NEW PRODUCT MODAL ===================== */}
       <Modal
@@ -5919,7 +6493,7 @@ export default function App() {
           <View style={[styles.dialogCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
             <Text style={[styles.dialogTitle, isDarkMode && { color: '#FFFFFF' }]}>Remove Product?</Text>
             <Text style={[styles.dialogSub, isDarkMode && { color: '#94A3B8' }]}>
-              Are you sure you want to remove &quot;{productToDelete?.name}&quot;? It will be removed from inventory and the POS catalog.
+              Are you sure you want to remove &quot;{productToDelete?.name}&quot;? It will be removed from inventory and the sales catalog.
             </Text>
 
             <View style={styles.dialogButtons}>
@@ -5957,6 +6531,7 @@ export default function App() {
         isDarkMode={isDarkMode}
         member={selectedMemberToEdit}
         isOwner={isEditingOwner}
+        canEditEmail={isStoreOwner}
         onClose={() => setEditUserModalVisible(false)}
         onSave={handleSaveMemberUpdates}
         onToggleStatus={handleToggleMemberActive}
@@ -5983,7 +6558,7 @@ export default function App() {
               <View style={{ flex: 1, paddingRight: 8 }}>
                 <Text style={[styles.formTitle, isDarkMode && { color: '#FFFFFF' }]}>Add Team Member</Text>
                 <Text style={[styles.dialogSub, isDarkMode && { color: '#94A3B8' }]}>
-                  Create staff credentials for store POS operations
+                  Create staff credentials for store sales operations
                 </Text>
               </View>
               <TouchableOpacity
@@ -6053,7 +6628,7 @@ export default function App() {
                     CASHIER
                   </Text>
                   <Text style={[styles.roleSelectDesc, isDarkMode && { color: '#94A3B8' }]}>
-                    Billing & POS checkout only. Cannot edit bank UPI or inventory prices.
+                    Sales & billing checkout only. Cannot edit bank UPI or inventory prices.
                   </Text>
                 </TouchableOpacity>
 
@@ -6108,7 +6683,7 @@ export default function App() {
 
                 <View style={[styles.modalFeatureRow, { borderTopWidth: 1, borderTopColor: isDarkMode ? '#2A2E39' : '#F1F5F9', marginTop: 10, paddingTop: 10 }]}>
                   <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={[styles.modalFeatureTitle, isDarkMode && { color: '#FFFFFF' }]}>Quick Numpad POS (Calculator)</Text>
+                    <Text style={[styles.modalFeatureTitle, isDarkMode && { color: '#FFFFFF' }]}>Quick Sales Calculator</Text>
                     <Text style={[styles.modalFeatureDesc, isDarkMode && { color: '#94A3B8' }]}>
                       Initial default: {newMemberNumpadEnabled ? 'Enabled' : 'Disabled'} (inherited from store settings)
                     </Text>
@@ -6246,21 +6821,22 @@ export default function App() {
       {/* ===================== CIRCULAR THEME REVEAL OVERLAY ===================== */}
       <ThemeRevealOverlay ref={themeRevealRef} />
     </View>
+    </RootErrorBoundary>
   );
 }
 
 const styles = StyleSheet.create({
   appRoot: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#0B0D13',
   },
   safeArea: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#0B0D13',
     paddingTop: 0,
   },
   topHeader: {
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#0B0D13',
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 6,
@@ -6339,6 +6915,30 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
     gap: 4,
+  },
+  lowStockHeaderAlert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    marginHorizontal: 12,
+    marginBottom: 8,
+  },
+  lowStockHeaderAlertText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  reorderPill: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#0284C7',
+    marginLeft: 8,
   },
   posModeBtn: {
     flex: 1,
