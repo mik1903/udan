@@ -158,3 +158,38 @@ model PaymentLog {
 
   @@index([orgId, amount, isMatched])
 }
+
+model WhatsAppConnection {
+  id                     String    @id @default(uuid())
+  orgId                  String    @unique
+  status                 String    @default("DISCONNECTED") // DISCONNECTED, PAIRING, CONNECTED
+  phoneNumber            String?
+  pushName               String?
+  ownerWhatsappPhone     String?
+  autoInvoiceOnPaid      Boolean   @default(true)
+  autoLowStockAlert      Boolean   @default(true)
+  autoZReportDaily       Boolean   @default(true)
+  autoHoldOrderReminder  Boolean   @default(false)
+  holdReminderHours      Int       @default(24)
+  dailyReportTime        String    @default("22:00") // HH:mm 24h format
+  lastConnectedAt        DateTime?
+  lastError              String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+}
+
+model WhatsAppMessageLog {
+  id          String    @id @default(uuid())
+  orgId       String
+  triggerType String    // INVOICE, LOW_STOCK, Z_REPORT, HOLD_REMINDER, TEST
+  recipient   String
+  message     String
+  referenceId String?   // orderId, productId, or reportDate
+  status      String    @default("QUEUED") // QUEUED, SENT, FAILED
+  error       String?
+  sentAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([orgId, createdAt])
+  @@index([orgId, triggerType, referenceId])
+}

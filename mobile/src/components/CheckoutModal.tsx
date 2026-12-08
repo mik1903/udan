@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Modal,
   View,
@@ -22,11 +22,18 @@ import {
   CheckCircleIcon,
   ChevronDownIcon,
   ChevronUpIcon,
+  WhatsAppIcon,
+  UserIcon,
 } from './Icons';
 import { CustomSpinner } from './CustomSpinner';
-import { Colors } from '../theme/colors';
+import { Colors, Radius } from '../theme/colors';
+import { useResponsive } from '../hooks/useResponsive';
 import { formatQuantityWithUnit } from '../utils/unitHelper';
 import { GstCalculationService } from '../services/gstCalculationService';
+import { WhatsAppService, CustomerContact } from '../services/whatsappService';
+import { SmsAutomationService } from '../services/smsAutomationService';
+// [DISABLED] Automatic WhatsApp backend disabled in favor of Android SIM SMS
+// import { WhatsAppAutomationService } from '../services/whatsappAutomationService';
 
 interface CartItem {
   product: Product;
@@ -61,6 +68,7 @@ interface CheckoutModalProps {
   customerPhone?: string;
   customerGst?: string;
   customerTradeName?: string;
+  onSetCustomerPhone?: (phone: string, name?: string) => void;
 }
 
 export function CheckoutModal({
@@ -91,10 +99,26 @@ export function CheckoutModal({
   customerPhone,
   customerGst,
   customerTradeName,
+  onSetCustomerPhone,
 }: CheckoutModalProps) {
   const isDark = !!isDarkMode;
+  const { width } = useResponsive();
+  const isWide = width >= 640;
   const styles = useMemo(() => createStyles(isDark), [isDark]);
   const [isBillExpanded, setIsBillExpanded] = useState<boolean>(true);
+  const [recentCustomers, setRecentCustomers] = useState<CustomerContact[]>([]);
+
+  useEffect(() => {
+    if (visible) {
+      WhatsAppService.loadCustomers()
+        .then((list) => setRecentCustomers(list.slice(0, 5)))
+        .catch(() => {});
+    }
+  }, [visible]);
+
+  const cleanPhone = (customerPhone || '').replace(/\D/g, '').replace(/^91(\d{10})$/, '$1');
+  const isPhoneValid = cleanPhone.length >= 10;
+  const isAutoSmsReady = SmsAutomationService.isAutoInvoiceReady();
 
   const cashNum = parseFloat(splitCashAmount) || 0;
   const cashVal = Math.min(grandTotal, Math.max(0, cashNum));
@@ -139,11 +163,11 @@ export function CheckoutModal({
   });
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+    <Modal visible={visible} animationType={isWide ? 'fade' : 'slide'} transparent onRequestClose={onClose}>
+      <View style={[styles.backdrop, isWide && styles.backdropCentered]}>
         <TouchableOpacity style={styles.dismissOverlay} onPress={onClose} activeOpacity={1} />
 
-        <View style={styles.sheetContent}>
+        <View style={[styles.sheetContent, isWide && styles.sheetContentCentered]}>
           {/* Top Handle */}
           <View style={styles.handleContainer}>
             <View style={styles.handleBar} />
@@ -486,6 +510,77 @@ export function CheckoutModal({
               )}
             </View>
 
+            {/* Customer Mobile Number for Automatic SIM SMS Invoice */}
+            {onSetCustomerPhone && (
+              <View style={styles.waPhoneCard}>
+                <View style={styles.waPhoneHeader}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <WhatsAppIcon size={14} color="#2563EB" />
+                    <Text style={styles.waPhoneTitle}>CUSTOMER MOBILE (AUTO SMS BILL)</Text>
+                  </View>
+                  {isPhoneValid ? (
+                    <View style={styles.waReadyBadge}>
+                      <Text style={styles.waReadyBadgeText}>
+                        {isAutoSmsReady ? '⚡ Auto-Sends SMS' : '✓ Saved'}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.waOptionalText}>Optional</Text>
+                  )}
+                </View>
+
+                <View style={[styles.waInputWrap, isPhoneValid && styles.waInputWrapActive]}>
+                  <Text style={styles.waPrefix}>+91</Text>
+                  <TextInput
+                    style={styles.waInput}
+                    placeholder="Enter 10-digit mobile for auto bill"
+                    placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                    keyboardType="phone-pad"
+                    maxLength={13}
+                    value={cleanPhone}
+                    onChangeText={(txt) => {
+                      const digits = txt.replace(/\D/g, '');
+                      onSetCustomerPhone(digits);
+                    }}
+                  />
+                  {cleanPhone.length > 0 && (
+                    <TouchableOpacity
+                      onPress={() => onSetCustomerPhone('')}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <CloseIcon size={14} color="#94A3B8" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {recentCustomers.length > 0 && (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={{ marginTop: 8 }}
+                    contentContainerStyle={{ gap: 6 }}
+                  >
+                    {recentCustomers.map((c) => {
+                      const digits = c.phone.replace(/^91(\d{10})$/, '$1');
+                      return (
+                        <TouchableOpacity
+                          key={c.phone}
+                          style={styles.waRecentChip}
+                          onPress={() => onSetCustomerPhone(digits, c.name)}
+                          activeOpacity={0.75}
+                        >
+                          <UserIcon size={10} color="#059669" />
+                          <Text style={styles.waRecentChipText}>
+                            {c.name ? `${c.name} (${digits.slice(-4)})` : digits}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+              </View>
+            )}
+
             {/* Tender Mode Segmented Control */}
             <Text style={styles.sectionLabel}>PAYMENT METHOD</Text>
             <View style={styles.modeGrid}>
@@ -756,25 +851,31 @@ function createStyles(isDark: boolean) {
   return StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 17, 21, 0.65)',
+    backgroundColor: 'rgba(9, 11, 16, 0.65)',
     justifyContent: 'flex-end',
   },
+  backdropCentered: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
   dismissOverlay: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
   },
   sheetContent: {
-    backgroundColor: isDark ? '#16181F' : '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    backgroundColor: isDark ? '#12151C' : '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     maxHeight: Platform.OS === 'android' ? '86%' : '92%',
     paddingBottom: 24,
     borderWidth: 1,
-    borderColor: isDark ? '#2A2E39' : '#ECEFF2',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 20,
-    elevation: 12,
+    borderColor: isDark ? '#242936' : '#E4E7EC',
+  },
+  sheetContentCentered: {
+    width: '100%',
+    maxWidth: 560,
+    borderRadius: Radius.xl,
+    maxHeight: '88%',
   },
   handleContainer: {
     alignItems: 'center',
@@ -1172,6 +1273,83 @@ function createStyles(isDark: boolean) {
     fontSize: 9.5,
     fontWeight: '700',
     color: '#1D4ED8',
+  },
+  waPhoneCard: {
+    backgroundColor: isDark ? '#12141A' : '#F8FAFC',
+    borderWidth: 1,
+    borderColor: isDark ? '#2A2E39' : '#E2E8F0',
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 16,
+  },
+  waPhoneHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  waPhoneTitle: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: isDark ? '#E2E8F0' : '#0F172A',
+    letterSpacing: 0.4,
+  },
+  waOptionalText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: isDark ? '#64748B' : '#94A3B8',
+  },
+  waReadyBadge: {
+    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  waReadyBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#10B981',
+  },
+  waInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: isDark ? '#2E3544' : '#CBD5E1',
+    backgroundColor: isDark ? '#161922' : '#FFFFFF',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    height: 40,
+  },
+  waInputWrapActive: {
+    borderColor: '#25D366',
+  },
+  waPrefix: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: isDark ? '#94A3B8' : '#64748B',
+    marginRight: 8,
+  },
+  waInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: isDark ? '#FFFFFF' : '#0F172A',
+  },
+  waRecentChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: isDark ? '#1A2421' : '#ECFDF5',
+    borderWidth: 1,
+    borderColor: isDark ? '#264538' : '#A7F3D0',
+  },
+  waRecentChipText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: isDark ? '#34D399' : '#047857',
   },
   /* ================================================================ */
   sectionLabel: {

@@ -1,4 +1,5 @@
 import 'react-native-url-polyfill/auto';
+import { showPlatformAlert } from './src/utils/platformAlert';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   SafeAreaView,
@@ -31,7 +32,9 @@ import { batteryService, BatteryStatus } from './src/services/batteryService';
 import { offlineSyncService, OfflineState } from './src/services/offlineSyncService';
 
 LogBox.ignoreAllLogs(true);
-import { Colors } from './src/theme/colors';
+import { Colors, getThemeColors, Radius, TabularNumsStyle, WebInteractiveStyle } from './src/theme/colors';
+import { useResponsive } from './src/hooks/useResponsive';
+import { EmptyState, SearchField, SegmentedTabs } from './src/components/ui/DesignSystem';
 import {
   HomeIcon,
   ArrowLeftIcon,
@@ -100,7 +103,13 @@ import { EditOrganizationModal } from './src/components/EditOrganizationModal';
 import { EditUserModal } from './src/components/EditUserModal';
 import { QuickNumpadView, QuickBillDetails } from './src/components/QuickNumpadView';
 import { WhatsAppInvoiceModal } from './src/components/WhatsAppInvoiceModal';
+import { SmsAutomationModal } from './src/components/SmsAutomationModal';
+import { SmsQuotaBanner } from './src/components/SmsQuotaBanner';
+// [DISABLED] Automatic WhatsApp backend disabled in favor of Android SIM SMS (manual WhatsApp kept enabled)
+// import { WhatsAppAutomationModal } from './src/components/WhatsAppAutomationModal';
 import { CustomerDirectoryModal } from './src/components/CustomerDirectoryModal';
+import { MessageTemplatesModal } from './src/components/MessageTemplatesModal';
+import { HomeCardModal } from './src/components/HomeCardModal';
 import { ThermalReceiptModal } from './src/components/ThermalReceiptModal';
 import { ContinuousScannerModal } from './src/components/ContinuousScannerModal';
 import { BarcodeScannerOverlay } from './src/components/BarcodeScannerOverlay';
@@ -113,6 +122,14 @@ import { FastVendorView } from './src/components/FastVendorView';
 import { isWeighedOrMeasured, formatQuantityWithUnit } from './src/utils/unitHelper';
 import { GST_SLABS, getGstSlabDisplay } from './src/utils/gstHelper';
 import { ThermalPrinterService } from './src/services/thermalPrinterService';
+import { WhatsAppService } from './src/services/whatsappService';
+import { SmsAutomationService } from './src/services/smsAutomationService';
+import { MessageTemplateService, TemplateChannel } from './src/services/messageTemplateService';
+import { HomeCardService, DEFAULT_HOME_CARD_CONFIG } from './src/services/homeCardService';
+import { SmsQuotaSnapshot, MessageTemplatesConfig, HomeCardConfig } from './src/types';
+// [DISABLED] Automatic WhatsApp backend disabled in favor of Android SIM SMS
+// import { WhatsAppAutomationService } from './src/services/whatsappAutomationService';
+// import { WhatsAppAutomationStatus } from './src/types';
 import { GstinService } from './src/services/gstinService';
 import { GstCalculationService } from './src/services/gstCalculationService';
 import { SupabaseAuth, UserProfile, TeamMember } from './src/services/supabaseAuth';
@@ -191,8 +208,11 @@ class RootErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundar
 }
 
 export default function App() {
-  // Navigation: HOME | INVOICES | POS | REPORTS | PROFILE | SETTINGS
-  const [activeTab, setActiveTab] = useState<'HOME' | 'INVOICES' | 'POS' | 'REPORTS' | 'PROFILE' | 'SETTINGS'>('HOME');
+  // Navigation: HOME | INVOICES | POS | REPORTS | PROFILE | SETTINGS | DELETED_ORDERS
+  const [activeTab, setActiveTab] = useState<'HOME' | 'INVOICES' | 'POS' | 'REPORTS' | 'PROFILE' | 'SETTINGS' | 'DELETED_ORDERS'>('HOME');
+  const [deletedOrdersSearch, setDeletedOrdersSearch] = useState<string>('');
+  const { isDesktop, isTablet, posGridColumns } = useResponsive();
+  const isWide = isDesktop || isTablet;
 
   // Auth & Org State
   const [isCheckingSession, setIsCheckingSession] = useState<boolean>(true);
@@ -297,10 +317,23 @@ export default function App() {
   const [qrCodeData, setQrCodeData] = useState<string | null>(null);
   const [isProcessingOrder, setIsProcessingOrder] = useState<boolean>(false);
 
-  // WhatsApp Invoicing & Customer Directory
+  // WhatsApp Invoicing (Manual) & SIM SMS Automations (Android)
   const [whatsAppModalVisible, setWhatsAppModalVisible] = useState<boolean>(false);
   const [whatsAppOrder, setWhatsAppOrder] = useState<Order | null>(null);
+  const [smsAutomationModalVisible, setSmsAutomationModalVisible] = useState<boolean>(false);
+  const [smsAutomationActive, setSmsAutomationActive] = useState<boolean>(false);
+  const [smsQuota, setSmsQuota] = useState<SmsQuotaSnapshot | null>(null);
+  const [smsEnabled, setSmsEnabled] = useState<boolean>(true);
+  // [DISABLED] Automatic WhatsApp backend modal state
+  // const [whatsappAutomationModalVisible, setWhatsappAutomationModalVisible] = useState<boolean>(false);
+  // const [whatsappAutomationStatus, setWhatsappAutomationStatus] = useState<WhatsAppAutomationStatus | null>(null);
   const [customerDirectoryModalVisible, setCustomerDirectoryModalVisible] = useState<boolean>(false);
+  const [messageTemplatesModalVisible, setMessageTemplatesModalVisible] = useState<boolean>(false);
+  const [messageTemplatesChannel, setMessageTemplatesChannel] = useState<TemplateChannel>('whatsapp');
+  const [templatesCustomized, setTemplatesCustomized] = useState<boolean>(false);
+  const [homeCardModalVisible, setHomeCardModalVisible] = useState<boolean>(false);
+  const [homeCardModalMode, setHomeCardModalMode] = useState<'customize' | 'share'>('customize');
+  const [homeCardConfig, setHomeCardConfig] = useState<HomeCardConfig>(DEFAULT_HOME_CARD_CONFIG);
 
   // Bluetooth Thermal Receipt Printing
   const [thermalReceiptModalVisible, setThermalReceiptModalVisible] = useState<boolean>(false);
@@ -497,8 +530,11 @@ export default function App() {
       if (targetOrg) {
         try {
           const stored = await AsyncStorage.getItem(`@udan_org_feature_defaults_${targetOrg}`);
-          const parsed = stored ? JSON.parse(stored) : {};
-          parsed.barcodeScannerEnabled = val;
+          const parsed = {
+            ...(organization?.featureDefaults || {}),
+            ...(stored ? JSON.parse(stored) : {}),
+            barcodeScannerEnabled: val,
+          };
           await AsyncStorage.setItem(`@udan_org_feature_defaults_${targetOrg}`, JSON.stringify(parsed));
           await SupabaseData.updateOrganization(targetOrg, { featureDefaults: parsed });
         } catch {}
@@ -525,8 +561,11 @@ export default function App() {
       if (targetOrg) {
         try {
           const stored = await AsyncStorage.getItem(`@udan_org_feature_defaults_${targetOrg}`);
-          const parsed = stored ? JSON.parse(stored) : {};
-          parsed.numpadPosEnabled = val;
+          const parsed = {
+            ...(organization?.featureDefaults || {}),
+            ...(stored ? JSON.parse(stored) : {}),
+            numpadPosEnabled: val,
+          };
           await AsyncStorage.setItem(`@udan_org_feature_defaults_${targetOrg}`, JSON.stringify(parsed));
           await SupabaseData.updateOrganization(targetOrg, { featureDefaults: parsed });
         } catch {}
@@ -540,7 +579,7 @@ export default function App() {
   };
 
   // Tab Navigation History & Hardware Back Handler
-  const [tabHistory, setTabHistory] = useState<('HOME' | 'INVOICES' | 'POS' | 'REPORTS' | 'PROFILE' | 'SETTINGS')[]>(['HOME']);
+  const [tabHistory, setTabHistory] = useState<('HOME' | 'INVOICES' | 'POS' | 'REPORTS' | 'PROFILE' | 'SETTINGS' | 'DELETED_ORDERS')[]>(['HOME']);
   const lastBackPressRef = useRef<number>(0);
 
   useEffect(() => {
@@ -603,7 +642,10 @@ export default function App() {
     addUserModalVisible,
     isAddingUser,
     whatsAppModalVisible,
+    smsAutomationModalVisible,
     customerDirectoryModalVisible,
+    messageTemplatesModalVisible,
+    homeCardModalVisible,
     thermalReceiptModalVisible,
     continuousScannerVisible,
     dayEndClosingModalVisible,
@@ -736,8 +778,20 @@ export default function App() {
       setWhatsAppModalVisible(false);
       return true;
     }
+    if (state.smsAutomationModalVisible) {
+      setSmsAutomationModalVisible(false);
+      return true;
+    }
     if (state.customerDirectoryModalVisible) {
       setCustomerDirectoryModalVisible(false);
+      return true;
+    }
+    if (state.messageTemplatesModalVisible) {
+      setMessageTemplatesModalVisible(false);
+      return true;
+    }
+    if (state.homeCardModalVisible) {
+      setHomeCardModalVisible(false);
       return true;
     }
     if (state.thermalReceiptModalVisible) {
@@ -997,6 +1051,20 @@ export default function App() {
         if (profile.orgFeatureDefaults.numpadPosEnabled !== undefined) {
           setOrgNumpadDefault(profile.orgFeatureDefaults.numpadPosEnabled);
         }
+        if (profile.orgFeatureDefaults.messageTemplates) {
+          MessageTemplateService.loadTemplates(
+            profile.orgId,
+            profile.orgFeatureDefaults.messageTemplates
+          ).catch(() => {});
+        }
+        if (profile.orgFeatureDefaults.homeCard) {
+          HomeCardService.loadConfig(
+            profile.orgId,
+            profile.orgFeatureDefaults.homeCard
+          )
+            .then((c) => setHomeCardConfig(c))
+            .catch(() => {});
+        }
       }
 
       if (profile.barcodeScannerEnabled !== undefined || profile.numpadPosEnabled !== undefined) {
@@ -1039,6 +1107,7 @@ export default function App() {
     gstNumber: string | null;
     address?: string;
     phone?: string;
+    contactEmail?: string;
     orgImage?: string | null;
     legalName?: string;
     constitution?: string;
@@ -1060,6 +1129,7 @@ export default function App() {
         gstNumber: targetGst,
         address: updates.address,
         phone: updates.phone,
+        contactEmail: updates.contactEmail,
         legalName: updates.legalName,
         constitution: updates.constitution,
         owners: updates.owners,
@@ -1078,6 +1148,7 @@ export default function App() {
         gstNumber: updated.hasGst ? updated.gstNumber : undefined,
         address: updated.address,
         phone: updated.phone,
+        featureDefaults: updated.featureDefaults,
         orgImage: updated.orgImage !== undefined ? updated.orgImage : (updates.orgImage !== undefined ? updates.orgImage : prev?.orgImage),
         legalName: updated.legalName || updates.legalName,
         constitution: updated.constitution || updates.constitution,
@@ -1225,6 +1296,20 @@ export default function App() {
                 featureDefaults: payload.new.feature_defaults || prev?.featureDefaults,
               };
             });
+            if (payload.new.feature_defaults?.messageTemplates) {
+              MessageTemplateService.loadTemplates(
+                activeOrgId,
+                payload.new.feature_defaults.messageTemplates
+              ).catch(() => {});
+            }
+            if (payload.new.feature_defaults?.homeCard) {
+              HomeCardService.loadConfig(
+                activeOrgId,
+                payload.new.feature_defaults.homeCard
+              )
+                .then((c) => setHomeCardConfig(c))
+                .catch(() => {});
+            }
             if (payload.new.org_image !== undefined) {
               ImageService.saveOrgImage(activeOrgId, payload.new.org_image || null).catch(() => {});
             }
@@ -1333,14 +1418,180 @@ export default function App() {
           orgImage: org.orgImage !== undefined ? org.orgImage : prev?.orgImage,
           featureDefaults: org.featureDefaults || prev?.featureDefaults,
         }));
+        MessageTemplateService.loadTemplates(
+          org.id,
+          org.featureDefaults?.messageTemplates
+        ).catch(() => {});
+        HomeCardService.loadConfig(
+          org.id,
+          org.featureDefaults?.homeCard
+        )
+          .then((c) => setHomeCardConfig(c))
+          .catch(() => {});
       }
     } catch (e) {
       console.warn('Failed to load organization:', e);
     }
   }
 
+  function syncSmsQuotaState() {
+    const cfg = SmsAutomationService.getCachedConfig();
+    const quota = SmsAutomationService.getQuotaSnapshot();
+    setSmsEnabled(cfg.enabled);
+    setSmsQuota(quota);
+    SmsAutomationService.hasPermission()
+      .then((perm) => {
+        setSmsAutomationActive(Boolean(Platform.OS === 'android' && cfg.enabled && perm && !quota.isPausedToday));
+      })
+      .catch(() => {});
+  }
+
+  function promptLowSmsIfNeeded(quota?: SmsQuotaSnapshot) {
+    if (!quota || Platform.OS !== 'android') return;
+    if (quota.isPausedToday) return;
+    if (quota.isExhausted || (quota.isLow && !quota.isLowAlertDismissedToday)) {
+      Alert.alert(
+        quota.isExhausted ? 'Daily SIM SMS Limit Reached' : `Low SIM SMS (${quota.remaining} left)`,
+        quota.isExhausted
+          ? `Your "${quota.planName}" quota (${quota.limit} SMS) is finished. Disable auto-SMS for the rest of today?`
+          : `Only ${quota.remaining} of ${quota.limit} SMS left on "${quota.planName}". Do you want to disable auto-SMS for the rest of today?`,
+        [
+          {
+            text: 'Keep Sending',
+            style: 'cancel',
+            onPress: () => {
+              SmsAutomationService.dismissLowAlertForToday().catch(() => {});
+            },
+          },
+          {
+            text: 'Disable for Today',
+            style: 'destructive',
+            onPress: () => {
+              SmsAutomationService.pauseForToday()
+                .then(() => {
+                  syncSmsQuotaState();
+                  showToast({
+                    id: Date.now().toString(),
+                    type: 'INFO',
+                    title: 'Auto-SMS Paused for Today',
+                    message: 'Automatic SMS is disabled until tomorrow. Manual WhatsApp remains active.',
+                    duration: 3500,
+                  });
+                })
+                .catch(() => {});
+            },
+          },
+        ]
+      );
+    }
+  }
+
+  useEffect(() => {
+    syncSmsQuotaState();
+    const unsub = SmsAutomationService.subscribe(() => {
+      syncSmsQuotaState();
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    MessageTemplateService.loadTemplates(
+      organization?.id,
+      organization?.featureDefaults?.messageTemplates
+    )
+      .then((t) => setTemplatesCustomized(MessageTemplateService.isCustomized(t)))
+      .catch(() => {});
+    const unsub = MessageTemplateService.subscribe(() => {
+      setTemplatesCustomized(MessageTemplateService.isCustomized());
+    });
+    return unsub;
+  }, [organization?.id]);
+
+  useEffect(() => {
+    HomeCardService.loadConfig(
+      organization?.id,
+      organization?.featureDefaults?.homeCard
+    )
+      .then((c) => setHomeCardConfig(c))
+      .catch(() => {});
+    const unsub = HomeCardService.subscribe(() => {
+      setHomeCardConfig(HomeCardService.getCachedConfig());
+    });
+    return unsub;
+  }, [organization?.id]);
+
+  const handleSaveHomeCardConfig = async (nextCard: HomeCardConfig) => {
+    setHomeCardConfig(nextCard);
+    const targetOrg = organization?.id || user?.orgId;
+    if (targetOrg) {
+      const mergedDefaults = {
+        ...(organization?.featureDefaults || {}),
+        homeCard: nextCard,
+      };
+      setOrganization((prev: any) =>
+        prev ? { ...prev, featureDefaults: mergedDefaults } : prev
+      );
+      try {
+        await AsyncStorage.setItem(
+          `@udan_org_feature_defaults_${targetOrg}`,
+          JSON.stringify(mergedDefaults)
+        );
+        await SupabaseData.updateOrganization(targetOrg, {
+          featureDefaults: mergedDefaults,
+        });
+      } catch (err: any) {
+        console.warn('Org home card sync warning:', err?.message || err);
+      }
+    }
+    showToast({
+      id: Date.now().toString(),
+      type: 'SUCCESS',
+      title: 'Home Card Updated',
+      message: 'Your business card design is saved and ready to share.',
+      duration: 2600,
+    });
+  };
+
+  const handleSaveMessageTemplates = async (nextTemplates: MessageTemplatesConfig) => {
+    setTemplatesCustomized(MessageTemplateService.isCustomized(nextTemplates));
+    const targetOrg = organization?.id || user?.orgId;
+    if (targetOrg) {
+      const mergedDefaults = {
+        ...(organization?.featureDefaults || {}),
+        messageTemplates: nextTemplates,
+      };
+      setOrganization((prev: any) =>
+        prev ? { ...prev, featureDefaults: mergedDefaults } : prev
+      );
+      try {
+        await AsyncStorage.setItem(
+          `@udan_org_feature_defaults_${targetOrg}`,
+          JSON.stringify(mergedDefaults)
+        );
+        await SupabaseData.updateOrganization(targetOrg, {
+          featureDefaults: mergedDefaults,
+        });
+      } catch (err: any) {
+        console.warn('Org message template sync warning:', err?.message || err);
+      }
+    }
+    showToast({
+      id: Date.now().toString(),
+      type: 'SUCCESS',
+      title: 'Invoice Templates Saved',
+      message: 'Future customer invoice messages will use your custom template.',
+      duration: 2800,
+    });
+  };
+
   async function refreshAllData(orgId?: string) {
     const targetOrgId = orgId || organization?.id || user?.orgId || 'cb64a099-71de-4be8-b809-09d93605ca05';
+    SmsAutomationService.loadConfig()
+      .then(() => syncSmsQuotaState())
+      .catch(() => {});
+    // [DISABLED] Automatic WhatsApp backend disabled
+    // WhatsAppAutomationService.setOrg(targetOrgId);
+    // WhatsAppAutomationService.refreshStatus(targetOrgId).then((s) => { if (s) setWhatsappAutomationStatus(s); }).catch(() => {});
     await Promise.all([
       loadOrganization(targetOrgId),
       loadProducts(targetOrgId),
@@ -1847,6 +2098,25 @@ export default function App() {
     );
   }
 
+  function handleSetCustomerPhone(phone: string, name?: string) {
+    setActiveCartCustomerPhone(phone);
+    if (name !== undefined && name.trim()) {
+      setActiveCartCustomerName(name.trim());
+    }
+    setParkedCarts((prev) =>
+      prev.map((c) =>
+        c.id === activeCartId
+          ? {
+              ...c,
+              customerPhone: phone,
+              customerName: name && name.trim() ? name.trim() : c.customerName,
+              updatedAt: new Date().toISOString(),
+            }
+          : c
+      )
+    );
+  }
+
   // ===================== MULTI-CART / PARKED TABS MANAGEMENT =====================
   function handleSwitchCart(targetCartId: string) {
     if (targetCartId === activeCartId) return;
@@ -2038,10 +2308,15 @@ export default function App() {
           taxAmount: taxAmt,
           totalAmount: amount,
           paymentMode: 'CASH',
+          customerPhone: details?.customerPhone,
         },
         organization.id,
         user?.id
       );
+
+      if (details?.customerPhone) {
+        created.customerPhone = details.customerPhone;
+      }
 
       showToast({
         id: Date.now().toString(),
@@ -2055,8 +2330,21 @@ export default function App() {
       if (autoPrintReceipt) {
         ThermalPrinterService.printOrder(created, organization, receiptPaperWidth);
       }
-      setWhatsAppOrder(created);
-      setWhatsAppModalVisible(true);
+      const autoRes = await SmsAutomationService.tryAutoSendInvoice(created, organization);
+      if (autoRes.sent && created.customerPhone) {
+        WhatsAppService.saveCustomer(created.customerPhone, created.totalAmount, created.orderNumber).catch(() => {});
+        showToast({
+          id: Date.now().toString(),
+          type: 'SUCCESS',
+          title: 'SMS Invoice Auto-Sent',
+          message: `Bill #${created.orderNumber} sent via SIM SMS to +91 ${created.customerPhone.replace(/^91/, '')}.`,
+          duration: 3000,
+        });
+        promptLowSmsIfNeeded(autoRes.quota);
+      } else {
+        setWhatsAppOrder(created);
+        setWhatsAppModalVisible(true);
+      }
     } catch (err: any) {
       showToast({
         id: Date.now().toString(),
@@ -2115,11 +2403,15 @@ export default function App() {
           totalAmount: amount,
           paymentMode: 'UPI',
           assignedUpiId: assignedUpi?.id,
+          customerPhone: details?.customerPhone,
         },
         organization.id,
         user?.id
       );
 
+      if (details?.customerPhone) {
+        created.customerPhone = details.customerPhone;
+      }
       setCurrentOrder(created);
       setQrCodeData(created.dynamicUpiUri || null);
       setQrSheetVisible(true);
@@ -2171,7 +2463,7 @@ export default function App() {
   }
 
   // ===================== FAST VENDOR CHECKOUT HANDLERS =====================
-  async function handleFastVendorCashCheckout() {
+  async function handleFastVendorCashCheckout(customerPhone?: string) {
     if (cart.length === 0 || !organization?.id) return;
     try {
       setIsProcessingOrder(true);
@@ -2196,6 +2488,7 @@ export default function App() {
         };
       });
 
+      const resolvedPhone = customerPhone || activeCartCustomerPhone || undefined;
       const totalVal = itemsPayload.reduce((sum, it) => sum + it.totalPrice, 0);
       const created = await SupabaseData.createOrder(
         {
@@ -2205,10 +2498,15 @@ export default function App() {
           taxAmount: 0,
           totalAmount: totalVal,
           paymentMode: 'CASH',
+          customerPhone: resolvedPhone,
         },
         organization.id,
         user?.id
       );
+
+      if (resolvedPhone) {
+        created.customerPhone = resolvedPhone;
+      }
 
       handleAfterOrderSettled();
       showToast({
@@ -2222,19 +2520,41 @@ export default function App() {
         ThermalPrinterService.printOrder(created, organization, receiptPaperWidth);
       }
 
-      // Check for low stock on sold items
-      const dippingLow = itemsPayload.filter((it) => {
+      if (resolvedPhone) {
+        const autoRes = await SmsAutomationService.tryAutoSendInvoice(created, organization);
+        if (autoRes.sent) {
+          WhatsAppService.saveCustomer(resolvedPhone, created.totalAmount, created.orderNumber).catch(() => {});
+          showToast({
+            id: Date.now().toString(),
+            type: 'SUCCESS',
+            title: 'SMS Invoice Auto-Sent',
+            message: `Bill #${created.orderNumber} sent via SIM SMS to +91 ${resolvedPhone.replace(/^91/, '')}.`,
+            duration: 3000,
+          });
+          promptLowSmsIfNeeded(autoRes.quota);
+        } else {
+          setWhatsAppOrder(created);
+          setWhatsAppModalVisible(true);
+        }
+      }
+
+      const dippingLowProducts: Product[] = [];
+      itemsPayload.forEach((it) => {
         const prod = products.find((p) => p.id === it.productId);
-        if (!prod) return false;
-        return prod.currentStock - it.quantity <= (prod.lowStockThreshold || 5);
+        if (!prod) return;
+        const remaining = prod.currentStock - it.quantity;
+        if (remaining <= (prod.lowStockThreshold || 5)) {
+          dippingLowProducts.push({ ...prod, currentStock: remaining });
+        }
       });
-      if (dippingLow.length > 0) {
+      if (dippingLowProducts.length > 0) {
+        SmsAutomationService.tryAutoLowStockAlert(dippingLowProducts, organization).catch(() => {});
         setTimeout(() => {
           showToast({
             id: Date.now().toString(),
             type: 'WARNING',
             title: 'Low Stock Alert',
-            message: `${dippingLow[0].productName} reached low stock!`,
+            message: `${dippingLowProducts[0].name} reached low stock!`,
           });
         }, 1200);
       }
@@ -2252,7 +2572,7 @@ export default function App() {
     }
   }
 
-  async function handleFastVendorUpiCheckout() {
+  async function handleFastVendorUpiCheckout(customerPhone?: string) {
     if (cart.length === 0 || !organization?.id) return;
     try {
       setIsProcessingOrder(true);
@@ -2269,6 +2589,7 @@ export default function App() {
         };
       });
 
+      const resolvedPhone = customerPhone || activeCartCustomerPhone || undefined;
       const totalVal = itemsPayload.reduce((sum, it) => sum + it.totalPrice, 0);
       const created = await SupabaseData.createOrder(
         {
@@ -2279,11 +2600,15 @@ export default function App() {
           totalAmount: totalVal,
           paymentMode: 'UPI',
           assignedUpiId: assignedUpi?.id,
+          customerPhone: resolvedPhone,
         },
         organization.id,
         user?.id
       );
 
+      if (resolvedPhone) {
+        created.customerPhone = resolvedPhone;
+      }
       setCurrentOrder(created);
       setQrCodeData(created.dynamicUpiUri || null);
       setQrSheetVisible(true);
@@ -2386,19 +2711,23 @@ export default function App() {
         user?.id
       );
 
-      // Check for low stock on sold items
-      const dippingLow = itemsPayload.filter((it) => {
+      const dippingLowProducts: Product[] = [];
+      itemsPayload.forEach((it) => {
         const prod = products.find((p) => p.id === it.productId);
-        if (!prod) return false;
-        return prod.currentStock - it.quantity <= (prod.lowStockThreshold || 5);
+        if (!prod) return;
+        const remaining = prod.currentStock - it.quantity;
+        if (remaining <= (prod.lowStockThreshold || 5)) {
+          dippingLowProducts.push({ ...prod, currentStock: remaining });
+        }
       });
-      if (dippingLow.length > 0) {
+      if (dippingLowProducts.length > 0) {
+        SmsAutomationService.tryAutoLowStockAlert(dippingLowProducts, organization).catch(() => {});
         setTimeout(() => {
           showToast({
             id: Date.now().toString(),
             type: 'WARNING',
             title: 'Low Stock Alert',
-            message: `${dippingLow[0].productName} reached low stock!`,
+            message: `${dippingLowProducts[0].name} reached low stock!`,
           });
         }, 1200);
       }
@@ -2434,8 +2763,31 @@ export default function App() {
         if (autoPrintReceipt) {
           ThermalPrinterService.printOrder(created, organization, receiptPaperWidth);
         }
-        setWhatsAppOrder(created);
-        setWhatsAppModalVisible(true);
+        const autoRes = await SmsAutomationService.tryAutoSendInvoice(created, organization);
+        if (autoRes.sent) {
+          if (created.customerPhone) {
+            WhatsAppService.saveCustomer(
+              created.customerPhone,
+              created.totalAmount,
+              created.orderNumber,
+              created.customerName || created.customerTradeName,
+              created.customerGst,
+              created.customerTradeName,
+              created.customerAddress
+            ).catch(() => {});
+          }
+          showToast({
+            id: Date.now().toString(),
+            type: 'SUCCESS',
+            title: 'SMS Invoice Auto-Sent',
+            message: `Bill #${created.orderNumber} sent automatically via SIM SMS.`,
+            duration: 3000,
+          });
+          promptLowSmsIfNeeded(autoRes.quota);
+        } else {
+          setWhatsAppOrder(created);
+          setWhatsAppModalVisible(true);
+        }
       } else if (putOnHold) {
         await SupabaseData.holdOrder(created.id, 'Parked on hold during checkout');
         created.paymentStatus = 'HOLD';
@@ -3153,11 +3505,86 @@ export default function App() {
   const actionableNotificationCount = lowStockProducts.length + holdOrdersCount;
 
   const deletedOrders = useMemo(
-    () => orders.filter((o) => o.paymentStatus === 'DELETED'),
+    () =>
+      orders
+        .filter((o) => o.paymentStatus === 'DELETED')
+        .sort((a, b) => {
+          const tA = new Date(a.deletedAt || a.createdAt || 0).getTime();
+          const tB = new Date(b.deletedAt || b.createdAt || 0).getTime();
+          return tB - tA;
+        }),
     [orders]
   );
 
+  const filteredDeletedOrders = useMemo(() => {
+    const q = deletedOrdersSearch.trim().toLowerCase();
+    if (!q) return deletedOrders;
+    return deletedOrders.filter((o) => {
+      const numMatch = (o.orderNumber || '').toLowerCase().includes(q);
+      const modeMatch = (o.paymentMode || '').toLowerCase().includes(q);
+      const amtMatch = (o.totalAmount || 0).toString().includes(q);
+      const itemMatch = o.items?.some((it) => (it.productName || '').toLowerCase().includes(q));
+      return numMatch || modeMatch || amtMatch || itemMatch;
+    });
+  }, [deletedOrders, deletedOrdersSearch]);
+
   const selectedUpiAccount = upiAccounts.find((u) => u.id === selectedUpiId);
+  const theme = getThemeColors(isDarkMode);
+
+  const renderDeletedOrderRow = (o: Order) => (
+    <View
+      key={o.id}
+      style={[
+        styles.deletedOrderItem,
+        { backgroundColor: theme.surfaceRaised, borderColor: theme.border },
+      ]}
+    >
+      <View style={{ flex: 1, marginRight: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+          <Text style={[styles.deletedOrderNumber, { color: theme.textPrimary }, TabularNumsStyle]}>
+            #{o.orderNumber}
+          </Text>
+          <View
+            style={[
+              styles.deletedOrderModePill,
+              o.paymentMode === 'UPI' ? { backgroundColor: '#EDE9FE' } : { backgroundColor: theme.greenBg },
+            ]}
+          >
+            <Text
+              style={[
+                styles.deletedOrderModeText,
+                o.paymentMode === 'UPI' ? { color: '#6D28D9' } : { color: theme.greenText },
+              ]}
+            >
+              {o.paymentMode}
+            </Text>
+          </View>
+        </View>
+        <Text style={[styles.deletedOrderMeta, { color: theme.textMuted }, TabularNumsStyle]}>
+          ₹{o.totalAmount.toFixed(2)} · {o.items?.length || 0} {o.items?.length === 1 ? 'item' : 'items'}
+          {o.deletedAt
+            ? ` · Deleted ${new Date(o.deletedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}`
+            : ''}
+        </Text>
+        {o.items && o.items.length > 0 && (
+          <Text style={[styles.deletedOrderItemsPreview, { color: theme.textSecondary }]} numberOfLines={1}>
+            {o.items.map((it) => `${it.quantity}x ${it.productName}`).join(', ')}
+          </Text>
+        )}
+      </View>
+
+      <TouchableOpacity
+        style={[styles.restoreOrderBtn, WebInteractiveStyle]}
+        onPress={() => handleRestoreOrder(o.id, o.orderNumber)}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={`Restore order ${o.orderNumber}`}
+      >
+        <UndoIcon size={13} color="#065F46" strokeWidth={2.4} />
+        <Text style={styles.restoreOrderBtnText}>Restore</Text>
+      </TouchableOpacity>
+    </View>
+  );
 
   if (isCheckingSession) {
     return <SplashScreen onSessionCheckComplete={handleSessionCheckResult} />;
@@ -3167,7 +3594,6 @@ export default function App() {
     return (
       <RootErrorBoundary>
         <View style={styles.appRoot}>
-          <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
           <ToastNotification toast={toast} onDismiss={() => setToast(null)} />
           <AuthScreen onAuthSuccess={handleAuthSuccess} />
         </View>
@@ -3175,66 +3601,297 @@ export default function App() {
     );
   }
 
+  const navItems: Array<{
+    key: 'HOME' | 'INVOICES' | 'POS' | 'REPORTS' | 'PROFILE';
+    label: string;
+    badge?: number;
+    renderIcon: (active: boolean) => React.ReactNode;
+  }> = [
+    {
+      key: 'HOME',
+      label: 'Home',
+      renderIcon: (active) => (
+        <HomeIcon
+          size={isDesktop ? 18 : 22}
+          color={active ? (isDesktop ? theme.primaryText : theme.textPrimary) : theme.textSubtle}
+          strokeWidth={active ? 2.4 : 1.8}
+        />
+      ),
+    },
+    {
+      key: 'INVOICES',
+      label: 'Invoices',
+      renderIcon: (active) => (
+        <FileTextIcon
+          size={isDesktop ? 18 : 22}
+          color={active ? (isDesktop ? theme.primaryText : theme.textPrimary) : theme.textSubtle}
+          strokeWidth={active ? 2.4 : 1.8}
+        />
+      ),
+    },
+    {
+      key: 'POS',
+      label: 'Bill',
+      renderIcon: (active) => (
+        <ReceiptIcon
+          size={isDesktop ? 18 : 22}
+          color={active ? (isDesktop ? theme.primaryText : theme.textPrimary) : theme.textSubtle}
+          strokeWidth={active ? 2.4 : 1.8}
+        />
+      ),
+    },
+    {
+      key: 'REPORTS',
+      label: 'Analyze',
+      badge: holdOrdersCount > 0 ? holdOrdersCount : undefined,
+      renderIcon: (active) => (
+        <ChartBarIcon
+          size={isDesktop ? 18 : 22}
+          color={active ? (isDesktop ? theme.primaryText : theme.textPrimary) : theme.textSubtle}
+          strokeWidth={active ? 2.4 : 1.8}
+        />
+      ),
+    },
+    {
+      key: 'PROFILE',
+      label: 'Profile',
+      renderIcon: (active) => (
+        <UserIcon
+          size={isDesktop ? 18 : 22}
+          color={active ? (isDesktop ? theme.primaryText : theme.textPrimary) : theme.textSubtle}
+          strokeWidth={active ? 2.4 : 1.8}
+        />
+      ),
+    },
+  ];
+
   return (
     <RootErrorBoundary>
-      <View style={[styles.appRoot, isDarkMode && { backgroundColor: '#0B0D13' }]}>
-      <SafeAreaView style={[styles.safeArea, isDarkMode && { backgroundColor: '#0B0D13' }]}>
-        <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={isDarkMode ? '#0B0D13' : '#F8F9FA'} />
+      <View style={[styles.appRoot, { backgroundColor: theme.background }, isDesktop && styles.desktopShell]}>
+      {/* Desktop Left Navigation Rail */}
+      {isDesktop && (
+        <View style={[styles.desktopSidebar, { backgroundColor: theme.surface, borderRightColor: theme.border }]}>
+          <View style={styles.desktopSidebarBrand}>
+            <View style={[styles.headerBrandBadge, { backgroundColor: theme.surfaceRaised, borderColor: theme.border }]}>
+              <Image
+                source={organization?.orgImage ? { uri: organization.orgImage } : require('./assets/images/udan_logo.png')}
+                style={[styles.headerLogoImg, organization?.orgImage && { width: 34, height: 34, borderRadius: 9 }]}
+                resizeMode="cover"
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.desktopOrgName, { color: theme.textPrimary }]} numberOfLines={1}>
+                {organization?.name || 'Udan Store'}
+              </Text>
+              <Text style={[styles.desktopOrgRole, { color: theme.textMuted }]} numberOfLines={1}>
+                {isStoreOwner ? 'Owner Workspace' : activeUserRole}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.desktopNavGroup}>
+            {navItems.map((item) => {
+              const active = activeTab === item.key;
+              return (
+                <TouchableOpacity
+                  key={item.key}
+                  style={[
+                    styles.desktopNavItem,
+                    active && { backgroundColor: theme.primary },
+                    WebInteractiveStyle,
+                  ]}
+                  onPress={() => setActiveTab(item.key)}
+                  activeOpacity={0.82}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                >
+                  {item.renderIcon(active)}
+                  <Text
+                    style={[
+                      styles.desktopNavLabel,
+                      { color: active ? theme.primaryText : theme.textSecondary },
+                      active && { fontWeight: '700' },
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                  {item.badge ? (
+                    <View
+                      style={[
+                        styles.desktopNavBadge,
+                        { backgroundColor: active ? theme.primaryText : theme.amberBg },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.desktopNavBadgeText,
+                          { color: active ? theme.primary : theme.amberText },
+                          TabularNumsStyle,
+                        ]}
+                      >
+                        {item.badge}
+                      </Text>
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <View style={[styles.desktopSidebarFooter, { borderTopColor: theme.borderLight }]}>
+            <TouchableOpacity
+              style={[
+                styles.desktopNavItem,
+                activeTab === 'SETTINGS' && { backgroundColor: theme.primary },
+                WebInteractiveStyle,
+              ]}
+              onPress={() => setActiveTab(activeTab === 'SETTINGS' ? 'HOME' : 'SETTINGS')}
+              activeOpacity={0.82}
+              accessibilityRole="button"
+            >
+              <SettingsIcon
+                size={18}
+                color={activeTab === 'SETTINGS' ? theme.primaryText : theme.textSecondary}
+                strokeWidth={2.1}
+              />
+              <Text
+                style={[
+                  styles.desktopNavLabel,
+                  { color: activeTab === 'SETTINGS' ? theme.primaryText : theme.textSecondary },
+                ]}
+              >
+                Settings
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.desktopNavItem,
+                { backgroundColor: theme.surfaceRaised },
+                WebInteractiveStyle,
+              ]}
+              onPress={(e) => {
+                const { pageX, pageY } = e.nativeEvent;
+                handleToggleTheme(!isDarkMode, pageX, pageY);
+              }}
+              activeOpacity={0.82}
+              accessibilityRole="button"
+            >
+              {isDarkMode ? (
+                <SunIcon size={17} color={theme.textPrimary} strokeWidth={2.1} />
+              ) : (
+                <MoonIcon size={17} color={theme.textPrimary} strokeWidth={2.1} />
+              )}
+              <Text style={[styles.desktopNavLabel, { color: theme.textPrimary }]}>
+                {isDarkMode ? 'Light Mode' : 'Dark Mode'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
+        <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
 
         {/* Floating Animated Toast Banner */}
         <ToastNotification toast={toast} onDismiss={() => setToast(null)} />
 
-      {/* Milo Neo-Fintech Top Bar */}
-      <View style={[styles.topHeader, isDarkMode && { backgroundColor: '#0B0D13', borderBottomColor: 'transparent' }]}>
+      {/* Top Bar */}
+      <View
+        style={[
+          styles.topHeader,
+          { backgroundColor: theme.background, borderBottomColor: theme.border },
+          isDesktop && styles.topHeaderDesktop,
+        ]}
+      >
         <View style={styles.headerLeftGroup}>
-          <View style={[styles.headerBrandBadge, isDarkMode && { backgroundColor: '#16181F', borderColor: '#20232B' }]}>
-            <Image
-              source={organization?.orgImage ? { uri: organization.orgImage } : require('./assets/images/udan_logo.png')}
-              style={[
-                styles.headerLogoImg,
-                organization?.orgImage && { width: 36, height: 36, borderRadius: 10 }
-              ]}
-              resizeMode="cover"
-            />
-          </View>
+          {!isDesktop && (
+            <View style={[styles.headerBrandBadge, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <Image
+                source={organization?.orgImage ? { uri: organization.orgImage } : require('./assets/images/udan_logo.png')}
+                style={[
+                  styles.headerLogoImg,
+                  organization?.orgImage && { width: 36, height: 36, borderRadius: 10 },
+                ]}
+                resizeMode="cover"
+              />
+            </View>
+          )}
+          {isDesktop && (
+            <Text style={[styles.desktopHeaderBreadcrumb, { color: theme.textMuted }]}>
+              {organization?.name || 'Udan Retail'} ·{' '}
+              <Text style={{ color: theme.textPrimary, fontWeight: '700' }}>
+                {activeTab === 'HOME'
+                  ? 'Inventory'
+                  : activeTab === 'INVOICES'
+                  ? 'Invoices'
+                  : activeTab === 'POS'
+                  ? 'Billing Terminal'
+                  : activeTab === 'REPORTS'
+                  ? 'Analytics'
+                  : activeTab === 'PROFILE'
+                  ? 'Store & Team'
+                  : activeTab === 'DELETED_ORDERS'
+                  ? 'Deleted Orders'
+                  : 'Settings'}
+              </Text>
+            </Text>
+          )}
         </View>
 
         <View style={styles.headerRightActions}>
           <TouchableOpacity
-            style={[styles.bellBtn, isDarkMode && { backgroundColor: '#16181F', borderColor: '#20232B' }]}
-            onPress={() => setNotificationModalVisible(true)}
-            activeOpacity={0.8}
-          >
-            <BellIcon size={17} color={isDarkMode ? '#FFFFFF' : Colors.textPrimary} strokeWidth={2} />
-            {actionableNotificationCount > 0 && <View style={[styles.bellDot, isDarkMode && { borderColor: '#16181F' }]} />}
-          </TouchableOpacity>
-
-          <TouchableOpacity
             style={[
               styles.bellBtn,
-              isDarkMode && { backgroundColor: '#16181F', borderColor: '#20232B' },
-              activeTab === 'SETTINGS' && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : { backgroundColor: '#F3F4F6', borderColor: '#111827' }),
+              { backgroundColor: theme.surface, borderColor: theme.border },
+              WebInteractiveStyle,
             ]}
-            onPress={() => {
-              if (activeTab === 'SETTINGS') {
-                handleGoBack();
-              } else {
-                setActiveTab('SETTINGS');
-              }
-            }}
+            onPress={() => setNotificationModalVisible(true)}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
           >
-            <SettingsIcon
-              size={17}
-              color={activeTab === 'SETTINGS' ? (isDarkMode ? '#0F1115' : Colors.black) : (isDarkMode ? '#FFFFFF' : Colors.textPrimary)}
-              strokeWidth={activeTab === 'SETTINGS' ? 2.4 : 2}
-            />
+            <BellIcon size={17} color={theme.textPrimary} strokeWidth={2} />
+            {actionableNotificationCount > 0 && <View style={[styles.bellDot, { borderColor: theme.surface }]} />}
           </TouchableOpacity>
+
+          {!isDesktop && (
+            <TouchableOpacity
+              style={[
+                styles.bellBtn,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+                activeTab === 'SETTINGS' && { backgroundColor: theme.primary, borderColor: theme.primary },
+                WebInteractiveStyle,
+              ]}
+              onPress={() => {
+                if (activeTab === 'SETTINGS') {
+                  handleGoBack();
+                } else {
+                  setActiveTab('SETTINGS');
+                }
+              }}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
+            >
+              <SettingsIcon
+                size={17}
+                color={activeTab === 'SETTINGS' ? theme.primaryText : theme.textPrimary}
+                strokeWidth={activeTab === 'SETTINGS' ? 2.4 : 2}
+              />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
       {/* Main Content Area */}
-      <View style={[styles.mainContainer, isDarkMode && { backgroundColor: '#0B0D13' }]}>
+      <View
+        style={[
+          styles.mainContainer,
+          { backgroundColor: theme.background },
+          isWide && styles.mainContainerWide,
+        ]}
+      >
         {/* ===================== TAB 1: HOME (Inventory Screen) ===================== */}
         {activeTab === 'HOME' && (
           <InventoryView
@@ -3242,7 +3899,9 @@ export default function App() {
             organization={organization}
             holdOrdersCount={holdOrdersCount}
             isAdmin={isStoreOwner || activeUserRole === 'ADMIN'}
+            canManageCard={isStoreOwner}
             refreshing={isRefreshing}
+            cardConfig={homeCardConfig}
             onRefresh={handleUserPullToRefresh}
             onOpenNewProduct={handleOpenNewProduct}
             onOpenRestock={(product) => {
@@ -3251,6 +3910,22 @@ export default function App() {
             }}
             onOpenEditStock={(product) => handleOpenEditStock(product)}
             onDeleteProduct={(product) => handlePromptDeleteProduct(product)}
+            onCustomizeCard={() => {
+              if (!isStoreOwner) {
+                showPlatformAlert('Owner Only', 'Only the store owner can edit the business card.');
+                return;
+              }
+              setHomeCardModalMode('customize');
+              setHomeCardModalVisible(true);
+            }}
+            onShareCard={() => {
+              if (!isStoreOwner) {
+                showPlatformAlert('Owner Only', 'Only the store owner can share the business card.');
+                return;
+              }
+              setHomeCardModalMode('share');
+              setHomeCardModalVisible(true);
+            }}
             onGoToPos={() => setActiveTab('POS')}
             onGoToReports={() => setActiveTab('REPORTS')}
             onGoToProfile={() => setActiveTab('PROFILE')}
@@ -3297,83 +3972,51 @@ export default function App() {
             />
 
             {/* POS Mode Switcher: Catalog vs Fast Vendor vs Calculator */}
-            <View style={[styles.posModeSelector, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' }]}>
-              <TouchableOpacity
-                style={[
-                  styles.posModeBtn,
-                  posMode === 'CATALOG' && (isDarkMode ? { backgroundColor: '#FFFFFF' } : styles.posModeBtnActive),
+            <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6 }}>
+              <SegmentedTabs
+                isDarkMode={isDarkMode}
+                value={posMode}
+                onChange={(next) => setPosMode(next)}
+                options={[
+                  {
+                    key: 'CATALOG',
+                    label: 'Catalog',
+                    icon: (active) => (
+                      <ShoppingBagIcon
+                        size={14}
+                        color={active ? theme.textPrimary : theme.textMuted}
+                        strokeWidth={2.2}
+                      />
+                    ),
+                  },
+                  {
+                    key: 'FAST_VENDOR',
+                    label: 'Fast Mode',
+                    icon: (active) => (
+                      <ZapIcon
+                        size={14}
+                        color={active ? theme.textPrimary : theme.textMuted}
+                        strokeWidth={2.2}
+                      />
+                    ),
+                  },
+                  ...(numpadPosEnabled
+                    ? [
+                        {
+                          key: 'NUMPAD' as const,
+                          label: 'Calculator',
+                          icon: (active: boolean) => (
+                            <ReceiptIcon
+                              size={14}
+                              color={active ? theme.textPrimary : theme.textMuted}
+                              strokeWidth={2.2}
+                            />
+                          ),
+                        },
+                      ]
+                    : []),
                 ]}
-                onPress={() => setPosMode('CATALOG')}
-                activeOpacity={0.8}
-              >
-                <ShoppingBagIcon
-                  size={14}
-                  color={posMode === 'CATALOG' ? '#000000' : (isDarkMode ? '#94A3B8' : '#64748B')}
-                  strokeWidth={2.2}
-                />
-                <Text
-                  style={[
-                    styles.posModeText,
-                    isDarkMode && { color: '#94A3B8' },
-                    posMode === 'CATALOG' && (isDarkMode ? { color: '#000000' } : styles.posModeTextActive),
-                  ]}
-                  numberOfLines={1}
-                >
-                  Catalog
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.posModeBtn,
-                  posMode === 'FAST_VENDOR' && (isDarkMode ? { backgroundColor: '#FFFFFF' } : styles.posModeBtnActive),
-                ]}
-                onPress={() => setPosMode('FAST_VENDOR')}
-                activeOpacity={0.8}
-              >
-                <ZapIcon
-                  size={14}
-                  color={posMode === 'FAST_VENDOR' ? (isDarkMode ? '#000000' : '#FFFFFF') : (isDarkMode ? '#94A3B8' : '#64748B')}
-                  strokeWidth={2.2}
-                />
-                <Text
-                  style={[
-                    styles.posModeText,
-                    isDarkMode && { color: '#94A3B8' },
-                    posMode === 'FAST_VENDOR' && (isDarkMode ? { color: '#000000' } : styles.posModeTextActive),
-                  ]}
-                  numberOfLines={1}
-                >
-                  Fast Mode
-                </Text>
-              </TouchableOpacity>
-
-              {numpadPosEnabled && (
-                <TouchableOpacity
-                  style={[
-                    styles.posModeBtn,
-                    posMode === 'NUMPAD' && (isDarkMode ? { backgroundColor: '#FFFFFF' } : styles.posModeBtnActive),
-                  ]}
-                  onPress={() => setPosMode('NUMPAD')}
-                  activeOpacity={0.8}
-                >
-                  <ReceiptIcon
-                    size={14}
-                    color={posMode === 'NUMPAD' ? '#000000' : (isDarkMode ? '#94A3B8' : '#64748B')}
-                    strokeWidth={2.2}
-                  />
-                  <Text
-                    style={[
-                      styles.posModeText,
-                      isDarkMode && { color: '#94A3B8' },
-                      posMode === 'NUMPAD' && (isDarkMode ? { color: '#000000' } : styles.posModeTextActive),
-                    ]}
-                    numberOfLines={1}
-                  >
-                    Calculator
-                  </Text>
-                </TouchableOpacity>
-              )}
+              />
             </View>
 
             {/* Low Battery Notification Banner */}
@@ -3381,6 +4024,23 @@ export default function App() {
 
             {/* Offline Status & Local Queue Sync Banner */}
             <OfflineStatusBanner offlineState={offlineState} isDarkMode={isDarkMode} onSyncComplete={handleOfflineSyncComplete} />
+
+            {/* Low SIM SMS Quota / Paused Today Banner */}
+            <SmsQuotaBanner
+              quota={smsQuota}
+              enabled={smsEnabled}
+              isDarkMode={isDarkMode}
+              onOpenSettings={() => setSmsAutomationModalVisible(true)}
+              onPauseToday={() => {
+                SmsAutomationService.pauseForToday().catch(() => {});
+              }}
+              onResumeToday={() => {
+                SmsAutomationService.resumeToday().catch(() => {});
+              }}
+              onDismissLowAlert={() => {
+                SmsAutomationService.dismissLowAlertForToday().catch(() => {});
+              }}
+            />
 
             {/* Proactive Low Stock Header Alert Banner */}
             {lowStockProducts.length > 0 && (
@@ -3437,28 +4097,31 @@ export default function App() {
             ) : (
               <>
                 {/* Search & Category Filter Section */}
-                <View style={[styles.searchSection, isDarkMode && { backgroundColor: '#0B0D13', borderBottomColor: '#20232B' }]}>
-                  <View style={[styles.searchBar, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2E3544' }]}>
-                    <SearchIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.muted} />
-                    <TextInput
-                      style={[styles.searchInput, isDarkMode && { color: '#FFFFFF' }]}
-                      placeholder="Search products by name, SKU, or barcode..."
-                      placeholderTextColor={isDarkMode ? '#64748B' : Colors.muted}
-                      value={searchQuery}
-                      onChangeText={setSearchQuery}
-                      clearButtonMode="while-editing"
-                    />
-                    {barcodeScannerEnabled && (
-                      <TouchableOpacity
-                        style={[styles.searchBarcodeBtn, isDarkMode && { backgroundColor: '#16231E', borderColor: '#065F46' }]}
-                        onPress={() => setContinuousScannerVisible(true)}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        activeOpacity={0.7}
-                      >
-                        <BarcodeIcon size={18} color="#10B981" />
-                      </TouchableOpacity>
-                    )}
-                  </View>
+                <View style={[styles.searchSection, { backgroundColor: theme.background, borderBottomColor: theme.border }]}>
+                  <SearchField
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    placeholder="Search products by name, SKU, or barcode..."
+                    isDarkMode={isDarkMode}
+                    rightSlot={
+                      barcodeScannerEnabled ? (
+                        <TouchableOpacity
+                          style={[
+                            styles.searchBarcodeBtn,
+                            { backgroundColor: theme.greenBg, borderColor: theme.greenBorder },
+                            WebInteractiveStyle,
+                          ]}
+                          onPress={() => setContinuousScannerVisible(true)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          activeOpacity={0.7}
+                          accessibilityRole="button"
+                          accessibilityLabel="Scan barcode"
+                        >
+                          <BarcodeIcon size={18} color={theme.green} />
+                        </TouchableOpacity>
+                      ) : undefined
+                    }
+                  />
 
                   {/* Category Filter Carousel with View Switcher (Squares vs List) */}
                   <View style={styles.categoryRowWithToggle}>
@@ -3576,10 +4239,10 @@ export default function App() {
                 ) : (
                   <FlatList
                     ref={posFlatListRef}
-                    key={catalogLayout === 'grid' ? 'pos-grid-2' : 'pos-list-1'}
+                    key={catalogLayout === 'grid' ? `pos-grid-${posGridColumns}` : 'pos-list-1'}
                     data={filteredProducts}
                     keyExtractor={(item) => item.id}
-                    numColumns={catalogLayout === 'grid' ? 2 : 1}
+                    numColumns={catalogLayout === 'grid' ? posGridColumns : 1}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                     contentContainerStyle={[
@@ -3590,8 +4253,15 @@ export default function App() {
                     renderItem={({ item }) => {
                       const cartItem = cart.find((c) => c.product.id === item.id);
                       const qty = cartItem ? cartItem.quantity : 0;
+                      const colWidthPct = `${(100 / posGridColumns - 1.5).toFixed(2)}%`;
                       return (
-                        <View style={catalogLayout === 'grid' ? styles.gridItemContainer : styles.listItemContainer}>
+                        <View
+                          style={
+                            catalogLayout === 'grid'
+                              ? { width: colWidthPct as any }
+                              : styles.listItemContainer
+                          }
+                        >
                           <ProductCard
                             product={item}
                             quantityInCart={qty}
@@ -3609,19 +4279,25 @@ export default function App() {
                       );
                     }}
                     ListEmptyComponent={
-                      <View style={styles.posEmptyCard}>
-                        <View style={styles.posEmptyIconCircle}>
-                          <ShoppingBagIcon size={32} color={Colors.muted} />
-                        </View>
-                        <Text style={styles.posEmptyTitle}>
-                          {products.length === 0 ? 'No Products in Catalog' : 'No Matching Products'}
-                        </Text>
-                        <Text style={styles.posEmptySub}>
-                          {products.length === 0
-                            ? 'Your catalog is clean with no mock items. Go to Home to add your real products.'
-                            : 'No items match the selected category or search filter.'}
-                        </Text>
-                      </View>
+                      <EmptyState
+                        isDarkMode={isDarkMode}
+                        icon={<ShoppingBagIcon size={28} color={theme.textMuted} />}
+                        title={products.length === 0 ? 'No products in catalog' : 'No matching products'}
+                        subtitle={
+                          products.length === 0
+                            ? 'Your catalog starts clean. Add your first product from Inventory to start billing.'
+                            : 'No items match the selected category or search query.'
+                        }
+                        actionLabel={products.length === 0 ? 'Go to Inventory' : 'Reset Filter'}
+                        onAction={() => {
+                          if (products.length === 0) {
+                            setActiveTab('HOME');
+                          } else {
+                            setSearchQuery('');
+                            setSelectedCategory('All');
+                          }
+                        }}
+                      />
                     }
                   />
                 )}
@@ -3653,6 +4329,23 @@ export default function App() {
             onRefresh={handleUserPullToRefresh}
             onManualVerify={async (orderId, orderNum) => {
               await SupabaseData.manualVerifyPayment(orderId);
+              const matchedOrder = orders.find((o) => o.id === orderId);
+              if (matchedOrder?.customerPhone) {
+                const autoRes = await SmsAutomationService.tryAutoSendInvoice(
+                  { ...matchedOrder, paymentStatus: 'PAID' },
+                  organization
+                );
+                if (autoRes.sent) {
+                  showToast({
+                    id: Date.now().toString(),
+                    type: 'SUCCESS',
+                    title: 'Order Verified & SMS Sent',
+                    message: `Invoice #${orderNum} confirmed PAID and sent via SIM SMS.`,
+                  });
+                  refreshAllData();
+                  return;
+                }
+              }
               showToast({
                 id: Date.now().toString(),
                 type: 'SUCCESS',
@@ -3704,8 +4397,11 @@ export default function App() {
         {/* ===================== TAB 4: PROFILE ===================== */}
         {activeTab === 'PROFILE' && (
           <ScrollView
-            style={[styles.profileContainer, isDarkMode && { backgroundColor: '#0B0D13' }]}
-            contentContainerStyle={{ paddingBottom: 50 }}
+            style={[styles.profileContainer, { backgroundColor: theme.background }]}
+            contentContainerStyle={[
+              { paddingBottom: 50 },
+              isWide && { width: '100%', maxWidth: 880, alignSelf: 'center', paddingTop: 12 },
+            ]}
             showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl
@@ -4120,50 +4816,32 @@ export default function App() {
                 </View>
               ) : (
                 <View style={{ marginTop: 8 }}>
-                  {deletedOrders.map((o) => (
-                    <View key={o.id} style={[styles.deletedOrderItem, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
-                      <View style={{ flex: 1, marginRight: 10 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                          <Text style={[styles.deletedOrderNumber, isDarkMode && { color: '#FFFFFF' }]}>#{o.orderNumber}</Text>
-                          <View
-                            style={[
-                              styles.deletedOrderModePill,
-                              o.paymentMode === 'UPI' ? { backgroundColor: '#EDE9FE' } : { backgroundColor: '#ECFDF5' },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.deletedOrderModeText,
-                                o.paymentMode === 'UPI' ? { color: '#6D28D9' } : { color: '#047857' },
-                              ]}
-                            >
-                              {o.paymentMode}
-                            </Text>
-                          </View>
-                        </View>
-                        <Text style={[styles.deletedOrderMeta, isDarkMode && { color: '#94A3B8' }]}>
-                          ₹{o.totalAmount.toFixed(2)} · {o.items?.length || 0} {o.items?.length === 1 ? 'item' : 'items'}
-                          {o.deletedAt
-                            ? ` · Deleted ${new Date(o.deletedAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}`
-                            : ''}
-                        </Text>
-                        {o.items && o.items.length > 0 && (
-                          <Text style={[styles.deletedOrderItemsPreview, isDarkMode && { color: '#CBD5E1' }]} numberOfLines={1}>
-                            {o.items.map((it) => `${it.quantity}x ${it.productName}`).join(', ')}
-                          </Text>
-                        )}
-                      </View>
+                  {deletedOrders.slice(0, 5).map(renderDeletedOrderRow)}
 
-                      <TouchableOpacity
-                        style={styles.restoreOrderBtn}
-                        onPress={() => handleRestoreOrder(o.id, o.orderNumber)}
-                        activeOpacity={0.8}
-                      >
-                        <UndoIcon size={13} color="#065F46" strokeWidth={2.4} />
-                        <Text style={styles.restoreOrderBtnText}>Restore</Text>
-                      </TouchableOpacity>
-                    </View>
-                  ))}
+                  {deletedOrders.length > 5 && (
+                    <TouchableOpacity
+                      style={[
+                        styles.viewMoreDeletedBtn,
+                        {
+                          backgroundColor: theme.surfaceRaised,
+                          borderColor: theme.border,
+                        },
+                        WebInteractiveStyle,
+                      ]}
+                      onPress={() => {
+                        setDeletedOrdersSearch('');
+                        setActiveTab('DELETED_ORDERS');
+                      }}
+                      activeOpacity={0.82}
+                      accessibilityRole="button"
+                      accessibilityLabel={`View all ${deletedOrders.length} deleted orders`}
+                    >
+                      <Text style={[styles.viewMoreDeletedText, { color: theme.textPrimary }, TabularNumsStyle]}>
+                        View More ({deletedOrders.length - 5} more)
+                      </Text>
+                      <ChevronRightIcon size={15} color={theme.textPrimary} strokeWidth={2.3} />
+                    </TouchableOpacity>
+                  )}
                 </View>
               )}
             </View>
@@ -4203,8 +4881,11 @@ export default function App() {
         {/* ===================== TAB 5: SETTINGS ===================== */}
         {activeTab === 'SETTINGS' && (
           <ScrollView
-            style={[styles.profileContainer, isDarkMode && { backgroundColor: '#0B0D13' }]}
-            contentContainerStyle={{ paddingBottom: 50 }}
+            style={[styles.profileContainer, { backgroundColor: theme.background }]}
+            contentContainerStyle={[
+              { paddingBottom: 50 },
+              isWide && { width: '100%', maxWidth: 880, alignSelf: 'center', paddingTop: 12 },
+            ]}
             showsVerticalScrollIndicator={false}
           >
             {/* Settings Header */}
@@ -4425,11 +5106,12 @@ export default function App() {
                       styles.paperWidthPill,
                       isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' },
                       catalogLayout === 'grid' && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : styles.paperWidthPillActive),
+                      WebInteractiveStyle,
                     ]}
                     onPress={() => updateCatalogLayout('grid')}
                     activeOpacity={0.8}
                   >
-                    <GridIcon size={12} color={catalogLayout === 'grid' ? (isDarkMode ? '#000000' : '#000000') : (isDarkMode ? '#94A3B8' : '#64748B')} />
+                    <GridIcon size={12} color={catalogLayout === 'grid' ? (isDarkMode ? '#0F172A' : '#FFFFFF') : (isDarkMode ? '#94A3B8' : '#64748B')} />
                     <Text style={[
                       styles.paperWidthPillText,
                       isDarkMode && { color: '#94A3B8' },
@@ -4443,11 +5125,12 @@ export default function App() {
                       styles.paperWidthPill,
                       isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' },
                       catalogLayout === 'list' && (isDarkMode ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' } : styles.paperWidthPillActive),
+                      WebInteractiveStyle,
                     ]}
                     onPress={() => updateCatalogLayout('list')}
                     activeOpacity={0.8}
                   >
-                    <ListIcon size={12} color={catalogLayout === 'list' ? (isDarkMode ? '#000000' : '#000000') : (isDarkMode ? '#94A3B8' : '#64748B')} />
+                    <ListIcon size={12} color={catalogLayout === 'list' ? (isDarkMode ? '#0F172A' : '#FFFFFF') : (isDarkMode ? '#94A3B8' : '#64748B')} />
                     <Text style={[
                       styles.paperWidthPillText,
                       isDarkMode && { color: '#94A3B8' },
@@ -4586,6 +5269,125 @@ export default function App() {
               </View>
 
               <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingVertical: 10,
+                  borderBottomWidth: 1,
+                  borderBottomColor: isDarkMode ? '#20232B' : '#F1F5F9',
+                }}
+                onPress={() => setSmsAutomationModalVisible(true)}
+                activeOpacity={0.75}
+              >
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>SIM SMS Plan & Automations</Text>
+                    <View
+                      style={{
+                        paddingHorizontal: 7,
+                        paddingVertical: 2,
+                        borderRadius: 6,
+                        backgroundColor: smsQuota?.isPausedToday
+                          ? 'rgba(245, 158, 11, 0.16)'
+                          : smsAutomationActive
+                            ? smsQuota?.isLow
+                              ? 'rgba(245, 158, 11, 0.16)'
+                              : 'rgba(16, 185, 129, 0.16)'
+                            : isDarkMode
+                              ? '#20232B'
+                              : '#F1F5F9',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          fontWeight: '800',
+                          color: smsQuota?.isPausedToday
+                            ? '#D97706'
+                            : smsAutomationActive
+                              ? smsQuota?.isLow
+                                ? '#D97706'
+                                : '#10B981'
+                              : isDarkMode
+                                ? '#94A3B8'
+                                : '#64748B',
+                        }}
+                      >
+                        {smsQuota?.isPausedToday
+                          ? 'PAUSED TODAY'
+                          : smsAutomationActive && smsQuota
+                            ? `${smsQuota.remaining}/${smsQuota.limit} LEFT`
+                            : 'SETUP'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
+                    {smsQuota
+                      ? `${smsQuota.planName} • ${smsQuota.remaining} SMS remaining${smsQuota.isPausedToday ? ' (paused until tomorrow)' : ''}`
+                      : "Auto-send SMS bills, low-stock alerts & Z-Reports using this phone's SIM card"}
+                  </Text>
+                </View>
+                <ChevronRightIcon size={18} color={isDarkMode ? '#94A3B8' : Colors.muted} />
+              </TouchableOpacity>
+
+              {/* [DISABLED] Automatic WhatsApp backend linking replaced by Android SIM SMS
+              <TouchableOpacity onPress={() => setWhatsappAutomationModalVisible(true)}>...</TouchableOpacity>
+              */}
+
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingVertical: 10,
+                  borderBottomWidth: 1,
+                  borderBottomColor: isDarkMode ? '#20232B' : '#F1F5F9',
+                }}
+                onPress={() => {
+                  setMessageTemplatesChannel('whatsapp');
+                  setMessageTemplatesModalVisible(true);
+                }}
+                activeOpacity={0.75}
+              >
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={[styles.settingToggleLabel, isDarkMode && { color: '#FFFFFF' }]}>Invoice Message Templates</Text>
+                    <View
+                      style={{
+                        paddingHorizontal: 7,
+                        paddingVertical: 2,
+                        borderRadius: 6,
+                        backgroundColor: templatesCustomized
+                          ? 'rgba(16, 185, 129, 0.16)'
+                          : isDarkMode
+                            ? '#20232B'
+                            : '#F1F5F9',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          fontWeight: '800',
+                          color: templatesCustomized
+                            ? '#10B981'
+                            : isDarkMode
+                              ? '#94A3B8'
+                              : '#64748B',
+                        }}
+                      >
+                        {templatesCustomized ? 'CUSTOMIZED' : 'DEFAULT'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.settingToggleSub, isDarkMode && { color: '#94A3B8' }]}>
+                    Edit WhatsApp, SIM SMS & payment reminder invoice messages sent to customers
+                  </Text>
+                </View>
+                <ChevronRightIcon size={18} color={isDarkMode ? '#94A3B8' : Colors.muted} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 }}
                 onPress={() => setCustomerDirectoryModalVisible(true)}
                 activeOpacity={0.75}
@@ -4708,118 +5510,126 @@ export default function App() {
             </View>
           </ScrollView>
         )}
+
+        {/* ===================== SUB-SCREEN: DELETED ORDERS (RECYCLE BIN) ===================== */}
+        {activeTab === 'DELETED_ORDERS' && (
+          <ScrollView
+            style={[styles.profileContainer, { backgroundColor: theme.background }]}
+            contentContainerStyle={[
+              { paddingBottom: 60 },
+              isWide && { width: '100%', maxWidth: 880, alignSelf: 'center', paddingTop: 12 },
+            ]}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.settingsHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                  <TouchableOpacity
+                    onPress={handleGoBack}
+                    style={[
+                      styles.settingsBackBtn,
+                      { backgroundColor: theme.surface, borderColor: theme.border },
+                      WebInteractiveStyle,
+                    ]}
+                    activeOpacity={0.75}
+                    accessibilityRole="button"
+                    accessibilityLabel="Back to Profile"
+                  >
+                    <ArrowLeftIcon size={18} color={theme.textPrimary} strokeWidth={2.4} />
+                  </TouchableOpacity>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.settingsHeaderTitle, { color: theme.textPrimary }]} numberOfLines={1}>
+                      Deleted Orders
+                    </Text>
+                  </View>
+                </View>
+                <View style={[styles.deletedBadge, deletedOrders.length > 0 ? styles.deletedBadgeActive : styles.deletedBadgeEmpty]}>
+                  <Text style={[styles.deletedBadgeText, deletedOrders.length > 0 ? styles.deletedBadgeTextActive : styles.deletedBadgeTextEmpty, TabularNumsStyle]}>
+                    {deletedOrders.length} {deletedOrders.length === 1 ? 'Order' : 'Orders'}
+                  </Text>
+                </View>
+              </View>
+              <Text style={[styles.settingsHeaderSub, { color: theme.textMuted }]}>
+                All deleted invoices preserved in Recycle Bin. Restore any order to bring it back to sales.
+              </Text>
+            </View>
+
+            <SearchField
+              value={deletedOrdersSearch}
+              onChangeText={setDeletedOrdersSearch}
+              placeholder="Search deleted invoice #, item, or mode..."
+              isDarkMode={isDarkMode}
+              style={{ marginBottom: 14 }}
+            />
+
+            {filteredDeletedOrders.length === 0 ? (
+              <EmptyState
+                isDarkMode={isDarkMode}
+                icon={<TrashIcon size={26} color={theme.textMuted} />}
+                title={deletedOrders.length === 0 ? 'Recycle bin is clean' : 'No matching deleted orders'}
+                subtitle={
+                  deletedOrders.length === 0
+                    ? 'Any completed invoice deleted from Analyser or Invoices will appear here for instant restoration.'
+                    : `No deleted orders match "${deletedOrdersSearch}".`
+                }
+                actionLabel={deletedOrdersSearch.trim() ? 'Clear Search' : 'Back to Profile'}
+                onAction={() => {
+                  if (deletedOrdersSearch.trim()) {
+                    setDeletedOrdersSearch('');
+                  } else {
+                    handleGoBack();
+                  }
+                }}
+              />
+            ) : (
+              <View style={[styles.profileCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                {filteredDeletedOrders.map(renderDeletedOrderRow)}
+              </View>
+            )}
+          </ScrollView>
+        )}
       </View>
     </SafeAreaView>
 
-    {/* Responsive Bottom Navigation Bar */}
-    <View style={[styles.navBar, isDarkMode && { backgroundColor: '#12141A', borderTopColor: '#20232B' }]}>
-        {/* 1. Home */}
-        <TouchableOpacity
-          style={styles.navItem}
-          onPress={() => setActiveTab('HOME')}
-          activeOpacity={0.75}
-        >
-          <HomeIcon
-            size={22}
-            color={activeTab === 'HOME' ? (isDarkMode ? '#FFFFFF' : Colors.black) : (isDarkMode ? '#64748B' : Colors.muted)}
-            strokeWidth={activeTab === 'HOME' ? 2.5 : 1.8}
-          />
-          <Text style={[
-            styles.navLabel,
-            isDarkMode && { color: '#64748B' },
-            activeTab === 'HOME' && (isDarkMode ? { color: '#FFFFFF' } : styles.navLabelActive),
-          ]}>
-            Home
-          </Text>
-        </TouchableOpacity>
-
-        {/* 2. Invoices (Between Home and Bill) */}
-        <TouchableOpacity
-          style={styles.navItem}
-          onPress={() => setActiveTab('INVOICES')}
-          activeOpacity={0.75}
-        >
-          <FileTextIcon
-            size={22}
-            color={activeTab === 'INVOICES' ? (isDarkMode ? '#FFFFFF' : Colors.black) : (isDarkMode ? '#64748B' : Colors.muted)}
-            strokeWidth={activeTab === 'INVOICES' ? 2.5 : 1.8}
-          />
-          <Text style={[
-            styles.navLabel,
-            isDarkMode && { color: '#64748B' },
-            activeTab === 'INVOICES' && (isDarkMode ? { color: '#FFFFFF' } : styles.navLabelActive),
-          ]}>
-            Invoices
-          </Text>
-        </TouchableOpacity>
-
-        {/* 3. Bill (In Center) */}
-        <TouchableOpacity
-          style={styles.navItem}
-          onPress={() => setActiveTab('POS')}
-          activeOpacity={0.75}
-        >
-          <ReceiptIcon
-            size={22}
-            color={activeTab === 'POS' ? (isDarkMode ? '#FFFFFF' : Colors.black) : (isDarkMode ? '#64748B' : Colors.muted)}
-            strokeWidth={activeTab === 'POS' ? 2.5 : 1.8}
-          />
-          <Text style={[
-            styles.navLabel,
-            isDarkMode && { color: '#64748B' },
-            activeTab === 'POS' && (isDarkMode ? { color: '#FFFFFF' } : styles.navLabelActive),
-          ]}>
-            Bill
-          </Text>
-        </TouchableOpacity>
-
-        {/* 3. Analyze */}
-        <TouchableOpacity
-          style={styles.navItem}
-          onPress={() => setActiveTab('REPORTS')}
-          activeOpacity={0.75}
-        >
-          <View style={styles.navIconWrapper}>
-            <ChartBarIcon
-              size={22}
-              color={activeTab === 'REPORTS' ? (isDarkMode ? '#FFFFFF' : Colors.black) : (isDarkMode ? '#64748B' : Colors.muted)}
-              strokeWidth={activeTab === 'REPORTS' ? 2.5 : 1.8}
-            />
-            {holdOrdersCount > 0 && (
-              <View style={styles.holdBadge}>
-                <Text style={styles.holdBadgeText}>{holdOrdersCount}</Text>
+    {/* Responsive Bottom Navigation Bar (Mobile & Tablet only; Desktop uses Left Sidebar Rail) */}
+    {!isDesktop && (
+      <View style={[styles.navBar, { backgroundColor: theme.surface, borderTopColor: theme.border }]}>
+        {navItems.map((item) => {
+          const active = activeTab === item.key || (item.key === 'PROFILE' && activeTab === 'DELETED_ORDERS');
+          return (
+            <TouchableOpacity
+              key={item.key}
+              style={[styles.navItem, WebInteractiveStyle]}
+              onPress={() => setActiveTab(item.key)}
+              activeOpacity={0.75}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={item.label}
+            >
+              <View style={styles.navIconWrapper}>
+                {item.renderIcon(active)}
+                {item.badge ? (
+                  <View style={[styles.holdBadge, { backgroundColor: theme.primary }]}>
+                    <Text style={[styles.holdBadgeText, { color: theme.primaryText }, TabularNumsStyle]}>
+                      {item.badge}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
-            )}
-          </View>
-          <Text style={[
-            styles.navLabel,
-            isDarkMode && { color: '#64748B' },
-            activeTab === 'REPORTS' && (isDarkMode ? { color: '#FFFFFF' } : styles.navLabelActive),
-          ]}>
-            Analyze
-          </Text>
-        </TouchableOpacity>
-
-        {/* 4. Profile */}
-        <TouchableOpacity
-          style={styles.navItem}
-          onPress={() => setActiveTab('PROFILE')}
-          activeOpacity={0.75}
-        >
-          <UserIcon
-            size={22}
-            color={activeTab === 'PROFILE' ? (isDarkMode ? '#FFFFFF' : Colors.black) : (isDarkMode ? '#64748B' : Colors.muted)}
-            strokeWidth={activeTab === 'PROFILE' ? 2.5 : 1.8}
-          />
-          <Text style={[
-            styles.navLabel,
-            isDarkMode && { color: '#64748B' },
-            activeTab === 'PROFILE' && (isDarkMode ? { color: '#FFFFFF' } : styles.navLabelActive),
-          ]}>
-            Profile
-          </Text>
-        </TouchableOpacity>
+              <Text
+                style={[
+                  styles.navLabel,
+                  { color: active ? theme.textPrimary : theme.textSubtle },
+                  active && { fontWeight: '800' },
+                ]}
+              >
+                {item.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
+    )}
 
       {/* ===================== MEANINGFUL STORE NOTIFICATIONS MODAL ===================== */}
       <Modal visible={notificationModalVisible} animationType="slide" transparent onRequestClose={() => setNotificationModalVisible(false)}>
@@ -5129,6 +5939,7 @@ export default function App() {
         customerName={activeCartCustomerName}
         customerPhone={activeCartCustomerPhone}
         onSetCustomerGst={handleSetCustomerGst}
+        onSetCustomerPhone={handleSetCustomerPhone}
       />
 
       {/* ===================== PARKED CARTS & MULTI-CUSTOMER TABS MODAL ===================== */}
@@ -5204,6 +6015,7 @@ export default function App() {
         customerTradeName={activeCartTradeName}
         customerName={activeCartCustomerName}
         customerPhone={activeCartCustomerPhone}
+        onSetCustomerPhone={handleSetCustomerPhone}
       />
 
       {/* ===================== DYNAMIC UPI QR SHEET (FINTECH RECEIPT STYLE) ===================== */}
@@ -5241,8 +6053,31 @@ export default function App() {
               ThermalPrinterService.printOrder(verifiedOrder, organization, receiptPaperWidth);
             }
             if (verifiedOrder) {
-              setWhatsAppOrder(verifiedOrder);
-              setWhatsAppModalVisible(true);
+              const autoRes = await SmsAutomationService.tryAutoSendInvoice(verifiedOrder, organization);
+              if (autoRes.sent) {
+                if (verifiedOrder.customerPhone) {
+                  WhatsAppService.saveCustomer(
+                    verifiedOrder.customerPhone,
+                    verifiedOrder.totalAmount,
+                    verifiedOrder.orderNumber,
+                    verifiedOrder.customerName || verifiedOrder.customerTradeName,
+                    verifiedOrder.customerGst,
+                    verifiedOrder.customerTradeName,
+                    verifiedOrder.customerAddress
+                  ).catch(() => {});
+                }
+                showToast({
+                  id: Date.now().toString(),
+                  type: 'SUCCESS',
+                  title: 'SMS Invoice Auto-Sent',
+                  message: `Bill #${orderNum} sent automatically via SIM SMS.`,
+                  duration: 3000,
+                });
+                promptLowSmsIfNeeded(autoRes.quota);
+              } else {
+                setWhatsAppOrder(verifiedOrder);
+                setWhatsAppModalVisible(true);
+              }
             }
           } catch (err: any) {
             showToast({
@@ -6740,7 +7575,37 @@ export default function App() {
             duration: 3000,
           });
         }}
+        onEditTemplate={() => {
+          setWhatsAppModalVisible(false);
+          setMessageTemplatesChannel('whatsapp');
+          setMessageTemplatesModalVisible(true);
+        }}
       />
+
+      {/* ===================== ANDROID SIM SMS AUTOMATIONS MODAL ===================== */}
+      <SmsAutomationModal
+        visible={smsAutomationModalVisible}
+        isDarkMode={isDarkMode}
+        organization={organization}
+        canManage={isStoreOwner || user?.role === 'ADMIN'}
+        onClose={() => setSmsAutomationModalVisible(false)}
+        onConfigChanged={(cfg, perm) => {
+          setSmsAutomationActive(Boolean(Platform.OS === 'android' && cfg.enabled && perm));
+        }}
+      />
+
+      {/* [DISABLED] Automatic WhatsApp backend modal
+      <WhatsAppAutomationModal
+        visible={whatsappAutomationModalVisible}
+        isDarkMode={isDarkMode}
+        organization={organization}
+        canManage={isStoreOwner || user?.role === 'ADMIN'}
+        onClose={() => setWhatsappAutomationModalVisible(false)}
+        onStatusChanged={(nextStatus) => {
+          if (nextStatus) setWhatsappAutomationStatus(nextStatus);
+        }}
+      />
+      */}
 
       {/* ===================== CUSTOMER DIRECTORY & FESTIVAL BROADCAST MODAL ===================== */}
       <CustomerDirectoryModal
@@ -6748,6 +7613,30 @@ export default function App() {
         isDarkMode={isDarkMode}
         organization={organization}
         onClose={() => setCustomerDirectoryModalVisible(false)}
+      />
+
+      {/* ===================== INVOICE MESSAGE TEMPLATES MODAL ===================== */}
+      <MessageTemplatesModal
+        visible={messageTemplatesModalVisible}
+        isDarkMode={isDarkMode}
+        organization={organization}
+        sampleOrder={whatsAppOrder || orders.find((o) => o.paymentStatus === 'PAID') || orders[0] || null}
+        initialChannel={messageTemplatesChannel}
+        onClose={() => setMessageTemplatesModalVisible(false)}
+        onSaveTemplates={handleSaveMessageTemplates}
+      />
+
+      {/* ===================== CUSTOMIZE & SHARE HOME BUSINESS CARD MODAL ===================== */}
+      <HomeCardModal
+        visible={homeCardModalVisible}
+        isOwner={isStoreOwner}
+        isDarkMode={isDarkMode}
+        organization={organization}
+        totalStockValue={products.reduce((sum, p) => sum + p.costPrice * p.currentStock, 0)}
+        totalProductsCount={products.length}
+        initialMode={homeCardModalMode}
+        onClose={() => setHomeCardModalVisible(false)}
+        onSaveConfig={handleSaveHomeCardConfig}
       />
 
       {/* ===================== BLUETOOTH THERMAL RECEIPT MODAL (58mm / 80mm) ===================== */}
@@ -6807,13 +7696,24 @@ export default function App() {
         organization={organization}
         userProfile={user}
         isDarkMode={isDarkMode}
-        onRegisterClosed={(closedReport) => {
+        onRegisterClosed={async (closedReport) => {
+          const lowStockCount = products.filter(
+            (p) => p.currentStock <= (p.lowStockThreshold || 5)
+          ).length;
+          const autoRes = await SmsAutomationService.tryAutoZReport(
+            closedReport,
+            organization,
+            lowStockCount
+          );
+          if (autoRes.sent) promptLowSmsIfNeeded(autoRes.quota);
           showToast({
             id: Date.now().toString(),
             type: 'SUCCESS',
-            title: 'Register Closed for Today',
-            message: `Hisab #${closedReport.id} locked. Total sales: ₹${closedReport.totalRevenue.toFixed(2)}`,
-            duration: 3500,
+            title: autoRes.sent ? 'Register Closed & Sent via SMS' : 'Register Closed for Today',
+            message: autoRes.sent
+              ? `Hisab #${closedReport.id} locked and auto-sent to Owner via SIM SMS.`
+              : `Hisab #${closedReport.id} locked. Total sales: ₹${closedReport.totalRevenue.toFixed(2)}`,
+            duration: 3800,
           });
         }}
       />
@@ -6829,6 +7729,82 @@ const styles = StyleSheet.create({
   appRoot: {
     flex: 1,
     backgroundColor: '#0B0D13',
+  },
+  desktopShell: {
+    flexDirection: 'row',
+  },
+  desktopSidebar: {
+    width: 232,
+    borderRightWidth: 1,
+    paddingHorizontal: 14,
+    paddingTop: 18,
+    paddingBottom: 16,
+    justifyContent: 'space-between',
+  },
+  desktopSidebarBrand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 6,
+    marginBottom: 22,
+  },
+  desktopOrgName: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  desktopOrgRole: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  desktopNavGroup: {
+    flex: 1,
+    gap: 4,
+  },
+  desktopNavItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 42,
+    paddingHorizontal: 12,
+    borderRadius: Radius.md,
+  },
+  desktopNavLabel: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    flex: 1,
+  },
+  desktopNavBadge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  desktopNavBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  desktopSidebarFooter: {
+    borderTopWidth: 1,
+    paddingTop: 12,
+    gap: 4,
+  },
+  topHeaderDesktop: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  desktopHeaderBreadcrumb: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  mainContainerWide: {
+    width: '100%',
+    maxWidth: 1180,
+    alignSelf: 'center',
   },
   safeArea: {
     flex: 1,
@@ -7612,6 +8588,20 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     borderWidth: 1,
     borderColor: '#ECEFF2',
+  },
+  viewMoreDeletedBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 40,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    marginTop: 6,
+  },
+  viewMoreDeletedText: {
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   navBar: {
     flexDirection: 'row',

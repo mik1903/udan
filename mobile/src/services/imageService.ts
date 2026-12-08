@@ -1,13 +1,23 @@
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { supabase } from './supabase';
+import { showPlatformAlert } from '../utils/platformAlert';
 
 export const ImageService = {
   async pickImage(): Promise<string | null> {
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        return null;
+      // Android's system photo picker grants access only to the chosen image.
+      // Requesting broad media-library permission first can block this flow on Android 13+.
+      if (Platform.OS !== 'android') {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+          showPlatformAlert(
+            'Photo access needed',
+            'Allow photo access in your device settings to choose an image.'
+          );
+          return null;
+        }
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -21,13 +31,14 @@ export const ImageService = {
       if (!result.canceled && result.assets && result.assets[0]) {
         const asset = result.assets[0];
         if (asset.base64) {
-          return `data:image/jpeg;base64,${asset.base64}`;
+          return `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`;
         }
         return asset.uri;
       }
       return null;
     } catch (e) {
       console.warn('pickImage error:', e);
+      showPlatformAlert('Could not open photos', 'Please try choosing the image again.');
       return null;
     }
   },

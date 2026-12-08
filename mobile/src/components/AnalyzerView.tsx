@@ -5,15 +5,34 @@ import {
   ScrollView,
   TouchableOpacity,
   StyleSheet,
-  FlatList,
-  Alert,
   RefreshControl,
 } from 'react-native';
-import Svg, { Path, Line, Circle, Polyline, Rect, G } from 'react-native-svg';
-import { Colors } from '../theme/colors';
+import Svg, { Path, Line, Circle, Polyline } from 'react-native-svg';
+import {
+  getThemeColors,
+  Radius,
+  TabularNumsStyle,
+  ThemeColors,
+  WebInteractiveStyle,
+} from '../theme/colors';
 import { Order, Product, PaymentLog, BusinessSuggestion, BusinessSuggestionContext } from '../types';
-import { CheckCircleIcon, QrCodeIcon, CheckIcon, TrashIcon, ChevronDownIcon, ChevronUpIcon, WhatsAppIcon, UsersIcon, PrinterIcon, ReceiptIcon, ChevronRightIcon } from './Icons';
+import {
+  CheckCircleIcon,
+  QrCodeIcon,
+  CheckIcon,
+  TrashIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  WhatsAppIcon,
+  UsersIcon,
+  PrinterIcon,
+  ReceiptIcon,
+  ChevronRightIcon,
+} from './Icons';
 import { sanitizeHoldNote } from '../utils/gstHelper';
+import { confirmPlatformAction } from '../utils/platformAlert';
+import { useResponsive } from '../hooks/useResponsive';
+import { EmptyState, FadeInSlide } from './ui/DesignSystem';
 
 // ─── Mini Icons ────────────────────────────────────────────────────────────────
 function TrendUpIcon({ size = 14, color = '#10B981' }: { size?: number; color?: string }) {
@@ -92,10 +111,9 @@ function ShoppingBagSmallIcon({ size = 15, color = '#111827' }: { size?: number;
   );
 }
 
-// ─── Sparkline Chart Component ────────────────────────────────────────────────
 function Sparkline({
   data,
-  color = Colors.green,
+  color = '#10B981',
   width = 80,
   height = 32,
 }: {
@@ -121,20 +139,21 @@ function Sparkline({
   );
 }
 
-// ─── Bar Chart (horizontal) ───────────────────────────────────────────────────
 function HorizontalBar({
   value,
   max,
   color,
+  trackColor,
 }: {
   value: number;
   max: number;
   color: string;
+  trackColor: string;
 }) {
-  const pct = max > 0 ? (value / max) * 100 : 0;
+  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-      <View style={hbStyles.track}>
+      <View style={[hbStyles.track, { backgroundColor: trackColor }]}>
         <View style={[hbStyles.fill, { width: `${pct}%`, backgroundColor: color }]} />
       </View>
     </View>
@@ -146,7 +165,6 @@ const hbStyles = StyleSheet.create({
     flex: 1,
     height: 6,
     borderRadius: 3,
-    backgroundColor: Colors.surfaceRaised,
     overflow: 'hidden',
   },
   fill: {
@@ -155,7 +173,6 @@ const hbStyles = StyleSheet.create({
   },
 });
 
-// ─── Types ────────────────────────────────────────────────────────────────────
 interface AnalyzerViewProps {
   orders: Order[];
   products: Product[];
@@ -192,11 +209,9 @@ function fmt(n: number): string {
   return `₹${n.toFixed(0)}`;
 }
 
-// ─── Main Component ───────────────────────────────────────────────────────────
 export function AnalyzerView({
   orders,
   products,
-  paymentLogs,
   refreshing = false,
   onRefresh,
   onManualVerify,
@@ -210,6 +225,11 @@ export function AnalyzerView({
   onFetchBusinessSuggestions,
   isDarkMode = false,
 }: AnalyzerViewProps) {
+  const theme = getThemeColors(isDarkMode);
+  const { width, isDesktop, isTablet } = useResponsive();
+  const isWide = isDesktop || isTablet;
+  const styles = useMemo(() => createStyles(theme, isDarkMode, width >= 880), [theme, isDarkMode, width]);
+
   const [period, setPeriod] = useState<Period>('today');
   const [activeSection, setActiveSection] = useState<'overview' | 'sales' | 'stock' | 'ideas' | 'queue'>('overview');
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
@@ -221,11 +241,9 @@ export function AnalyzerView({
     setExpandedOrderId((prev) => (prev === orderId ? null : orderId));
   };
 
-  // ── Safe Array Fallbacks ──────────────────────────────────────────────────
   const orderList = Array.isArray(orders) ? orders : [];
   const productList = Array.isArray(products) ? products : [];
 
-  // ── Date filter helper ─────────────────────────────────────────────────────
   const now = new Date();
   const filteredOrders = useMemo(() => {
     return orderList.filter((o) => {
@@ -257,7 +275,6 @@ export function AnalyzerView({
   const paidOrders = filteredOrders.filter((o) => o?.paymentStatus === 'PAID');
   const holdOrders = orderList.filter((o) => o?.paymentStatus === 'HOLD' || o?.paymentStatus === 'PENDING');
 
-  // ── Revenue & profit ───────────────────────────────────────────────────────
   const totalRevenue = paidOrders.reduce((s, o) => s + (o.totalAmount || 0), 0);
   const totalCOGS = paidOrders.reduce((s, o) => {
     return s + (o.items || []).reduce((is, item) => {
@@ -283,7 +300,6 @@ export function AnalyzerView({
     return s;
   }, 0);
 
-  // ── Best sellers ───────────────────────────────────────────────────────────
   const salesMap: Record<string, { name: string; qty: number; revenue: number }> = {};
   paidOrders.forEach((o) =>
     (o.items || []).forEach((item) => {
@@ -291,8 +307,8 @@ export function AnalyzerView({
       if (!salesMap[key]) {
         salesMap[key] = { name: item.productName || 'Item', qty: 0, revenue: 0 };
       }
-      salesMap[key].qty += (item.quantity || 1);
-      salesMap[key].revenue += (item.totalPrice || 0);
+      salesMap[key].qty += item.quantity || 1;
+      salesMap[key].revenue += item.totalPrice || 0;
     })
   );
   const bestSellers = Object.entries(salesMap)
@@ -302,38 +318,77 @@ export function AnalyzerView({
 
   const ideaSuggestions = useMemo(() => {
     const suggestions: { category: string; title: string; detail: string; automation: string; impact: string; tone: 'amber' | 'green' | 'blue' }[] = [];
-    const urgentStock = productList.filter((p) => p.currentStock <= p.lowStockThreshold && p.currentStock > 0)
-      .sort((a, b) => a.currentStock - b.currentStock).slice(0, 3);
+    const urgentStock = productList
+      .filter((p) => p.currentStock <= p.lowStockThreshold && p.currentStock > 0)
+      .sort((a, b) => a.currentStock - b.currentStock)
+      .slice(0, 3);
     const unavailable = productList.filter((p) => p.currentStock <= 0).slice(0, 2);
     if (urgentStock.length || unavailable.length) {
       const names = [...unavailable, ...urgentStock].slice(0, 3).map((p) => p.name).join(', ');
-      suggestions.push({ category: 'INVENTORY', title: unavailable.length ? 'Review products that need replenishing' : 'Review low stock before the next busy day', detail: `${names}${[...unavailable, ...urgentStock].length > 3 ? ' and more' : ''} ${unavailable.length ? 'need restocking or are' : 'is'} below its reorder level.`, automation: 'AI can forecast reorder dates from sales velocity and prepare a supplier purchase list for your approval.', impact: `${unavailable.length} out · ${urgentStock.length} low`, tone: 'amber' });
+      suggestions.push({
+        category: 'INVENTORY',
+        title: unavailable.length ? 'Review products that need replenishing' : 'Review low stock before the next busy day',
+        detail: `${names}${[...unavailable, ...urgentStock].length > 3 ? ' and more' : ''} ${unavailable.length ? 'need restocking or are' : 'is'} below its reorder level.`,
+        automation: 'AI can forecast reorder dates from sales velocity and prepare a supplier purchase list for your approval.',
+        impact: `${unavailable.length} out · ${urgentStock.length} low`,
+        tone: 'amber',
+      });
     }
     const best = bestSellers[0];
     if (best) {
       const pLabel = (periodLabel[period] || 'Period').toLowerCase();
-      suggestions.push({ category: 'GROW SALES', title: `Keep “${best.name}” easy to find`, detail: `It is your top seller in ${pLabel} with ${best.qty} units sold.`, automation: 'AI can spot repeat buying patterns and suggest bundles or timely restock reminders.', impact: `${best.qty} units sold`, tone: 'green' });
+      suggestions.push({
+        category: 'GROW SALES',
+        title: `Keep “${best.name}” easy to find`,
+        detail: `It is your top seller in ${pLabel} with ${best.qty} units sold.`,
+        automation: 'AI can spot repeat buying patterns and suggest bundles or timely restock reminders.',
+        impact: `${best.qty} units sold`,
+        tone: 'green',
+      });
     }
     const slowMovers = productList.filter((p) => p.isActive && p.currentStock > 0 && !salesMap[p.id]);
     if (slowMovers.length) {
       const tiedValue = slowMovers.reduce((sum, p) => sum + p.currentStock * (p.costPrice || 0), 0);
-      suggestions.push({ category: 'FREE UP CASH', title: 'Review products with no recorded sales', detail: `${slowMovers.length} stocked ${slowMovers.length === 1 ? 'product has' : 'products have'} no sales in this period, tying up about ${fmt(tiedValue)} at cost.`, automation: 'AI can detect slow movers, suggest a small promotion, and draft a customer message for you to review.', impact: `${slowMovers.length} products`, tone: 'blue' });
+      suggestions.push({
+        category: 'FREE UP CASH',
+        title: 'Review products with no recorded sales',
+        detail: `${slowMovers.length} stocked ${slowMovers.length === 1 ? 'product has' : 'products have'} no sales in this period, tying up about ${fmt(tiedValue)} at cost.`,
+        automation: 'AI can detect slow movers, suggest a small promotion, and draft a customer message for you to review.',
+        impact: `${slowMovers.length} products`,
+        tone: 'blue',
+      });
     }
-    const thinMargin = productList.filter((p) => p.sellingPrice > 0 && p.costPrice > 0 && ((p.sellingPrice - p.costPrice) / p.sellingPrice) * 100 < 15)
-      .sort((a, b) => ((a.sellingPrice - a.costPrice) / a.sellingPrice) - ((b.sellingPrice - b.costPrice) / b.sellingPrice)).slice(0, 3);
+    const thinMargin = productList
+      .filter((p) => p.sellingPrice > 0 && p.costPrice > 0 && ((p.sellingPrice - p.costPrice) / p.sellingPrice) * 100 < 15)
+      .sort((a, b) => (a.sellingPrice - a.costPrice) / a.sellingPrice - (b.sellingPrice - b.costPrice) / b.sellingPrice)
+      .slice(0, 3);
     if (thinMargin.length) {
       const p = thinMargin[0];
       const margin = ((p.sellingPrice - p.costPrice) / p.sellingPrice) * 100;
-      suggestions.push({ category: 'PROTECT MARGIN', title: `Check the price of “${p.name}”`, detail: `Its estimated gross margin is ${margin.toFixed(1)}%, based on the current cost and selling price.`, automation: 'AI can flag margin changes when costs move and suggest a price range before you update the catalog.', impact: `${margin.toFixed(1)}% margin`, tone: 'blue' });
+      suggestions.push({
+        category: 'PROTECT MARGIN',
+        title: `Check the price of “${p.name}”`,
+        detail: `Its estimated gross margin is ${margin.toFixed(1)}%, based on the current cost and selling price.`,
+        automation: 'AI can flag margin changes when costs move and suggest a price range before you update the catalog.',
+        impact: `${margin.toFixed(1)}% margin`,
+        tone: 'blue',
+      });
     }
     if (suggestions.length === 0) {
-      suggestions.push({ category: 'GET STARTED', title: 'Build a clearer picture of your business', detail: 'Record a few paid sales and add product cost prices to unlock more useful suggestions.', automation: 'As your data grows, AI can help forecast stock needs, identify slow movers, and highlight margin changes.', impact: 'More data = better ideas', tone: 'green' });
+      suggestions.push({
+        category: 'GET STARTED',
+        title: 'Build a clearer picture of your business',
+        detail: 'Record a few paid sales and add product cost prices to unlock more useful suggestions.',
+        automation: 'As your data grows, AI can help forecast stock needs, identify slow movers, and highlight margin changes.',
+        impact: 'More data = better ideas',
+        tone: 'green',
+      });
     }
     return suggestions;
   }, [productList, bestSellers, salesMap, period]);
+
   const maxQty = bestSellers.length > 0 ? bestSellers[0].qty : 1;
 
-  // ── Category breakdown ────────────────────────────────────────────────────
   const catMap: Record<string, number> = {};
   paidOrders.forEach((o) =>
     (o.items || []).forEach((item) => {
@@ -342,24 +397,19 @@ export function AnalyzerView({
       catMap[cat] = (catMap[cat] || 0) + (item.totalPrice || 0);
     })
   );
-  const catBreakdown = Object.entries(catMap)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 4);
+  const catBreakdown = Object.entries(catMap).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const maxCatRev = catBreakdown.length > 0 ? catBreakdown[0][1] : 1;
-  const catColors = [Colors.black, Colors.neonCyan, Colors.neonGreen, Colors.neonPurple];
+  const catColors = [theme.primary, theme.neonCyan, theme.green, theme.neonPurple];
 
-  // ── Sparkline data (hourly buckets for today, daily for week/month) ─────────
   const sparklineData = useMemo(() => {
     if (period === 'today') {
       const buckets = new Array(24).fill(0);
       paidOrders.forEach((o) => {
         const created = o.createdAt ? new Date(o.createdAt) : null;
         if (created && !isNaN(created.getTime())) {
-          const h = created.getHours();
-          buckets[h] += (o.totalAmount || 0);
+          buckets[created.getHours()] += o.totalAmount || 0;
         }
       });
-      // only show up to current hour
       return buckets.slice(0, now.getHours() + 1);
     }
     if (period === 'week') {
@@ -368,7 +418,7 @@ export function AnalyzerView({
         const created = o.createdAt ? new Date(o.createdAt) : null;
         if (created && !isNaN(created.getTime())) {
           const diff = Math.floor((now.getTime() - created.getTime()) / 86400000);
-          if (diff >= 0 && diff < 7) buckets[6 - diff] += (o.totalAmount || 0);
+          if (diff >= 0 && diff < 7) buckets[6 - diff] += o.totalAmount || 0;
         }
       });
       return buckets;
@@ -380,30 +430,27 @@ export function AnalyzerView({
         const created = o.createdAt ? new Date(o.createdAt) : null;
         if (created && !isNaN(created.getTime())) {
           const d = created.getDate() - 1;
-          if (d >= 0 && d < days) buckets[d] += (o.totalAmount || 0);
+          if (d >= 0 && d < days) buckets[d] += o.totalAmount || 0;
         }
       });
       return buckets;
     }
-    // all: last 12 months
     const buckets = new Array(12).fill(0);
     paidOrders.forEach((o) => {
       const created = o.createdAt ? new Date(o.createdAt) : null;
       if (created && !isNaN(created.getTime())) {
         const diff = (now.getMonth() - created.getMonth() + 12) % 12;
-        if (diff < 12) buckets[11 - diff] += (o.totalAmount || 0);
+        if (diff < 12) buckets[11 - diff] += o.totalAmount || 0;
       }
     });
     return buckets;
   }, [paidOrders, period]);
 
-  // ── Stock health ───────────────────────────────────────────────────────────
   const outOfStock = productList.filter((p) => p.currentStock <= 0);
   const lowStock = productList.filter((p) => p.currentStock > 0 && p.currentStock <= p.lowStockThreshold);
   const healthyStock = productList.filter((p) => p.currentStock > p.lowStockThreshold);
   const totalStockValue = productList.reduce((s, p) => s + (p.costPrice || 0) * (p.currentStock || 0), 0);
 
-  // ── Growth (compare to previous period) ───────────────────────────────────
   const prevOrders = useMemo(() => {
     return orderList.filter((o) => {
       if (!o || o.paymentStatus !== 'PAID') return false;
@@ -437,43 +484,41 @@ export function AnalyzerView({
   const revenueGrowth = prevRevenue > 0 ? ((totalRevenue - prevRevenue) / prevRevenue) * 100 : null;
 
   const promptDeleteOrder = (orderId: string, orderNumber: string, amount: number) => {
-    Alert.alert(
-      `Delete Order #${orderNumber}?`,
-      `Are you sure you want to delete this completed order (₹${amount.toFixed(2)})?\n\nThis will return purchased items back to your inventory stock and move the order to the Profile Recycle Bin.`,
-      [
-        { text: 'Keep Order', style: 'cancel' },
-        {
-          text: 'Delete & Return Stock',
-          style: 'destructive',
-          onPress: () => onDeleteOrder?.(orderId, orderNumber),
-        },
-      ]
-    );
+    confirmPlatformAction({
+      title: `Delete Order #${orderNumber}?`,
+      message: `Are you sure you want to delete this completed order (₹${amount.toFixed(2)})?\n\nThis will return purchased items back to your inventory stock and move the order to the Profile Recycle Bin.`,
+      confirmText: 'Delete & Return Stock',
+      cancelText: 'Keep Order',
+      destructive: true,
+      onConfirm: () => onDeleteOrder?.(orderId, orderNumber),
+    });
   };
 
   const renderRecentTransactions = () => (
-    <View style={[styles.sectionCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+    <View style={styles.sectionCard}>
       <View style={styles.cardTitleRow}>
-        <Text style={[styles.cardTitle, isDarkMode && { color: '#FFFFFF' }]}>Recent Transactions</Text>
-        <Text style={[styles.cardTitleSub, isDarkMode && { color: '#94A3B8' }]}>
+        <Text style={styles.cardTitle}>Recent Transactions</Text>
+        <Text style={styles.cardTitleSub}>
           {paidOrders.length} {paidOrders.length === 1 ? 'order' : 'orders'}
         </Text>
       </View>
       {paidOrders.length === 0 ? (
-        <Text style={[styles.emptyText, isDarkMode && { color: '#94A3B8' }]}>No paid orders for this period.</Text>
+        <Text style={styles.emptyText}>No paid orders for this period.</Text>
       ) : (
         paidOrders.slice(0, 15).map((o) => {
           const isExpanded = expandedOrderId === o.id;
           return (
-            <View key={o.id} style={[styles.txCard, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}>
+            <View key={o.id} style={styles.txCard}>
               <TouchableOpacity
-                style={styles.txRow}
+                style={[styles.txRow, WebInteractiveStyle]}
                 onPress={() => toggleOrderExpand(o.id)}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: isExpanded }}
               >
                 <View style={styles.txLeft}>
                   <View style={styles.txHeaderBadgeRow}>
-                    <Text style={[styles.txNumber, isDarkMode && { color: '#FFFFFF' }]}>#{o.orderNumber}</Text>
+                    <Text style={[styles.txNumber, TabularNumsStyle]}>#{o.orderNumber}</Text>
                     <View
                       style={[
                         styles.txModePill,
@@ -498,81 +543,83 @@ export function AnalyzerView({
                       </Text>
                     </View>
                   </View>
-                  <Text style={[styles.txTime, isDarkMode && { color: '#94A3B8' }]}>
+                  <Text style={styles.txTime}>
                     {new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    {' · '}{new Date(o.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                    {' · '}
+                    {new Date(o.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                     {o.items?.length ? ` · ${o.items.length} ${o.items.length === 1 ? 'item' : 'items'}` : ''}
                   </Text>
                 </View>
 
                 <View style={styles.txRight}>
-                  <Text style={[styles.txAmount, isDarkMode && { color: '#FFFFFF' }]}>₹{o.totalAmount.toFixed(2)}</Text>
+                  <Text style={[styles.txAmount, TabularNumsStyle]}>₹{o.totalAmount.toFixed(2)}</Text>
                   <View style={styles.chevronWrapper}>
                     {isExpanded ? (
-                      <ChevronUpIcon size={16} color={isDarkMode ? '#FFFFFF' : Colors.textSecondary} strokeWidth={2.4} />
+                      <ChevronUpIcon size={16} color={theme.textPrimary} strokeWidth={2.4} />
                     ) : (
-                      <ChevronDownIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.textSecondary} strokeWidth={2.4} />
+                      <ChevronDownIcon size={16} color={theme.textMuted} strokeWidth={2.4} />
                     )}
                   </View>
                 </View>
               </TouchableOpacity>
 
-              {/* Expandable Details Container */}
               {isExpanded && (
                 <View style={styles.txExpandedPanel}>
                   <View style={styles.txItemsHeader}>
                     <Text style={styles.txItemsHeaderTitle}>ORDERED ITEMS ({o.items?.length || 0})</Text>
                   </View>
 
-                  {(!o.items || o.items.length === 0) ? (
+                  {!o.items || o.items.length === 0 ? (
                     <Text style={styles.txNoItemsText}>No individual item records available for this order.</Text>
                   ) : (
                     o.items.map((it, idx) => (
                       <View key={it.id || idx.toString()} style={styles.txItemRow}>
                         <View style={styles.txItemInfo}>
                           <Text style={styles.txItemName} numberOfLines={1}>{it.productName}</Text>
-                          <Text style={styles.txItemQty}>
+                          <Text style={[styles.txItemQty, TabularNumsStyle]}>
                             {it.quantity} × ₹{it.unitPrice.toFixed(2)}
                             {it.taxRate ? ` · ${it.taxRate}% GST` : ''}
                           </Text>
                         </View>
-                        <Text style={styles.txItemPrice}>
+                        <Text style={[styles.txItemPrice, TabularNumsStyle]}>
                           ₹{(it.totalPrice || it.quantity * it.unitPrice).toFixed(2)}
                         </Text>
                       </View>
                     ))
                   )}
 
-                  {/* Financial Breakdown */}
                   <View style={styles.txDivider} />
                   <View style={styles.txSummaryRow}>
                     <Text style={styles.txSummaryLabel}>Subtotal</Text>
-                    <Text style={styles.txSummaryVal}>₹{(o.subtotal || o.totalAmount).toFixed(2)}</Text>
+                    <Text style={[styles.txSummaryVal, TabularNumsStyle]}>
+                      ₹{(o.subtotal || o.totalAmount).toFixed(2)}
+                    </Text>
                   </View>
                   {Boolean(o.taxAmount && o.taxAmount > 0) && (
                     <View style={styles.txSummaryRow}>
                       <Text style={styles.txSummaryLabel}>GST / Tax</Text>
-                      <Text style={styles.txSummaryVal}>₹{o.taxAmount.toFixed(2)}</Text>
+                      <Text style={[styles.txSummaryVal, TabularNumsStyle]}>₹{o.taxAmount.toFixed(2)}</Text>
                     </View>
                   )}
                   {Boolean(o.discount && o.discount > 0) && (
                     <View style={styles.txSummaryRow}>
                       <Text style={styles.txSummaryLabel}>Discount</Text>
-                      <Text style={[styles.txSummaryVal, { color: Colors.green }]}>-₹{o.discount.toFixed(2)}</Text>
+                      <Text style={[styles.txSummaryVal, { color: theme.green }, TabularNumsStyle]}>
+                        -₹{o.discount.toFixed(2)}
+                      </Text>
                     </View>
                   )}
                   <View style={[styles.txSummaryRow, { marginTop: 4 }]}>
                     <Text style={styles.txTotalLabel}>Total Paid</Text>
-                    <Text style={styles.txTotalVal}>₹{o.totalAmount.toFixed(2)}</Text>
+                    <Text style={[styles.txTotalVal, TabularNumsStyle]}>₹{o.totalAmount.toFixed(2)}</Text>
                   </View>
 
-                  {/* Audit & Reference Meta */}
                   <View style={styles.txMetaContainer}>
                     {o.paymentMode === 'UPI' && (
                       <View style={styles.txUpiCard}>
                         <View style={styles.txMetaRow}>
                           <Text style={styles.txUpiLabel}>UPI Transaction ID (UTR)</Text>
-                          <Text style={styles.txUpiValue}>
+                          <Text style={[styles.txUpiValue, TabularNumsStyle]}>
                             {o.paymentReference || 'UTR-' + o.orderNumber}
                           </Text>
                         </View>
@@ -588,7 +635,7 @@ export function AnalyzerView({
                       <View style={styles.txUpiCard}>
                         <View style={styles.txMetaRow}>
                           <Text style={styles.txMetaLabel}>Split Settlement:</Text>
-                          <Text style={[styles.txMetaValue, { fontWeight: '700', color: '#D97706' }]}>
+                          <Text style={[styles.txMetaValue, { fontWeight: '700', color: theme.amberText }, TabularNumsStyle]}>
                             Cash ₹{o.cashAmount?.toFixed(2) || '0.00'} + UPI ₹{o.upiAmount?.toFixed(2) || '0.00'}
                           </Text>
                         </View>
@@ -615,32 +662,33 @@ export function AnalyzerView({
                     <View style={styles.txMetaRow}>
                       <Text style={styles.txMetaLabel}>Status:</Text>
                       <View style={styles.paidStatusBadge}>
-                        <CheckIcon size={11} color="#065F46" />
+                        <CheckIcon size={11} color={theme.greenText} />
                         <Text style={styles.paidStatusText}>Settled &amp; Paid</Text>
                       </View>
                     </View>
 
-                    {/* Order Action Buttons: WhatsApp, Thermal Print & Delete */}
                     <View style={styles.txActionFooter}>
                       <View style={styles.txActionLeftGroup}>
                         {Boolean(onOpenWhatsApp) && (
                           <TouchableOpacity
-                            style={styles.txWhatsAppBtn}
+                            style={[styles.txWhatsAppBtn, WebInteractiveStyle]}
                             onPress={() => onOpenWhatsApp?.(o)}
                             activeOpacity={0.75}
+                            accessibilityRole="button"
                           >
-                            <WhatsAppIcon size={14} color="#059669" />
+                            <WhatsAppIcon size={14} color={theme.greenText} />
                             <Text style={styles.txWhatsAppBtnText}>WhatsApp</Text>
                           </TouchableOpacity>
                         )}
 
                         {Boolean(onOpenThermalPrint) && (
                           <TouchableOpacity
-                            style={styles.txPrintBtn}
+                            style={[styles.txPrintBtn, WebInteractiveStyle]}
                             onPress={() => onOpenThermalPrint?.(o)}
                             activeOpacity={0.75}
+                            accessibilityRole="button"
                           >
-                            <PrinterIcon size={14} color="#000000" />
+                            <PrinterIcon size={14} color={theme.textPrimary} />
                             <Text style={styles.txPrintBtnText}>Print Slip</Text>
                           </TouchableOpacity>
                         )}
@@ -648,11 +696,12 @@ export function AnalyzerView({
 
                       {Boolean(onDeleteOrder) && (
                         <TouchableOpacity
-                          style={styles.txDeleteBtn}
+                          style={[styles.txDeleteBtn, WebInteractiveStyle]}
                           onPress={() => promptDeleteOrder(o.id, o.orderNumber, o.totalAmount)}
                           activeOpacity={0.75}
+                          accessibilityRole="button"
                         >
-                          <TrashIcon size={12} color="#DC2626" />
+                          <TrashIcon size={12} color={theme.redText} />
                           <Text style={styles.txDeleteBtnText}>Delete</Text>
                         </TouchableOpacity>
                       )}
@@ -683,15 +732,20 @@ export function AnalyzerView({
         revenue: totalRevenue,
         orderCount: paidOrders.length,
         stock: [...productList]
-          .sort((a, b) => (a.currentStock - a.lowStockThreshold) - (b.currentStock - b.lowStockThreshold))
+          .sort((a, b) => a.currentStock - a.lowStockThreshold - (b.currentStock - b.lowStockThreshold))
           .slice(0, 40)
           .map((p) => ({ name: p.name, stock: p.currentStock, threshold: p.lowStockThreshold, cost: p.costPrice, price: p.sellingPrice })),
         topSellers: bestSellers.map((p) => ({ name: p.name, units: p.qty, revenue: p.revenue })),
-        slowMovers: productList.filter((p) => p.isActive && p.currentStock > 0 && !soldProductIds.has(p.id)).slice(0, 10)
+        slowMovers: productList
+          .filter((p) => p.isActive && p.currentStock > 0 && !soldProductIds.has(p.id))
+          .slice(0, 10)
           .map((p) => ({ name: p.name, stock: p.currentStock, cost: p.costPrice })),
-        thinMargins: productList.filter((p) => p.sellingPrice > 0 && p.costPrice > 0)
+        thinMargins: productList
+          .filter((p) => p.sellingPrice > 0 && p.costPrice > 0)
           .map((p) => ({ name: p.name, margin: ((p.sellingPrice - p.costPrice) / p.sellingPrice) * 100 }))
-          .filter((p) => p.margin < 25).sort((a, b) => a.margin - b.margin).slice(0, 5),
+          .filter((p) => p.margin < 25)
+          .sort((a, b) => a.margin - b.margin)
+          .slice(0, 5),
       };
       const result = await onFetchBusinessSuggestions(context);
       setAiSuggestions(result);
@@ -708,162 +762,162 @@ export function AnalyzerView({
   }, [activeSection, period, orders, products]);
 
   return (
-    <View style={[styles.root, isDarkMode && { backgroundColor: '#0B0D13' }]}>
+    <View style={styles.root}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, isDarkMode && { backgroundColor: '#0B0D13' }]}
+        contentContainerStyle={[styles.scrollContent, isWide && styles.scrollContentWide]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           onRefresh ? (
             <RefreshControl
               refreshing={Boolean(refreshing)}
               onRefresh={onRefresh}
-              tintColor={isDarkMode ? '#FFFFFF' : Colors.black}
-              colors={[isDarkMode ? '#FFFFFF' : Colors.black]}
+              tintColor={theme.primary}
+              colors={[theme.primary]}
             />
           ) : undefined
         }
       >
-        {/* ── Top Header ─────────────────────────────────────────────── */}
-        <View style={styles.header}>
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <Text style={[styles.heading, isDarkMode && { color: '#FFFFFF' }]}>Analyser</Text>
-            <Text style={[styles.subheading, isDarkMode && { color: '#94A3B8' }]}>Business intelligence & insights</Text>
+        <FadeInSlide offset={6}>
+          <View style={styles.header}>
+            <View style={{ flex: 1, marginRight: 8 }}>
+              <Text style={styles.heading}>Analyser</Text>
+              <Text style={styles.subheading}>Business intelligence, margins &amp; reconciliation</Text>
+            </View>
+            <View style={styles.headerRight}>
+              {Boolean(onOpenZReport) && (
+                <TouchableOpacity
+                  style={[styles.headerPillBtn, WebInteractiveStyle]}
+                  onPress={onOpenZReport}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                >
+                  <ReceiptIcon size={13} color={theme.textPrimary} />
+                  <Text style={styles.headerPillBtnText}>Z-Report</Text>
+                </TouchableOpacity>
+              )}
+              {Boolean(onOpenCustomerDirectory) && (
+                <TouchableOpacity
+                  style={[styles.headerPillBtn, WebInteractiveStyle]}
+                  onPress={onOpenCustomerDirectory}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                >
+                  <UsersIcon size={13} color={theme.textPrimary} />
+                  <Text style={styles.headerPillBtnText}>Customers</Text>
+                </TouchableOpacity>
+              )}
+              {holdOrders.length > 0 && (
+                <View style={styles.queueBadge}>
+                  <View style={styles.queueDot} />
+                  <Text style={styles.queueBadgeText}>{holdOrders.length} Pending</Text>
+                </View>
+              )}
+            </View>
           </View>
-          <View style={styles.headerRight}>
-            {Boolean(onOpenZReport) && (
-              <TouchableOpacity
-                style={[styles.zReportHeaderBtn, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
-                onPress={onOpenZReport}
-                activeOpacity={0.8}
-              >
-                <ReceiptIcon size={13} color={isDarkMode ? '#FFFFFF' : '#000000'} />
-                <Text style={[styles.zReportHeaderBtnText, isDarkMode && { color: '#FFFFFF' }]}>Z-Report</Text>
-              </TouchableOpacity>
-            )}
-            {Boolean(onOpenCustomerDirectory) && (
-              <TouchableOpacity
-                style={[styles.customerDirectoryPill, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
-                onPress={onOpenCustomerDirectory}
-                activeOpacity={0.8}
-              >
-                <UsersIcon size={13} color={isDarkMode ? '#FFFFFF' : '#000000'} />
-                <Text style={[styles.customerDirectoryPillText, isDarkMode && { color: '#FFFFFF' }]}>Customers</Text>
-              </TouchableOpacity>
-            )}
-            {holdOrders.length > 0 && (
-              <View style={styles.queueBadge}>
-                <View style={styles.queueDot} />
-                <Text style={styles.queueBadgeText}>{holdOrders.length} Pending</Text>
-              </View>
-            )}
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.periodScrollWrapper}
+            contentContainerStyle={styles.periodScrollContent}
+          >
+            {PERIODS.map((p) => {
+              const active = period === p;
+              return (
+                <TouchableOpacity
+                  key={p}
+                  style={[styles.periodPill, active && styles.periodPillActive, WebInteractiveStyle]}
+                  onPress={() => setPeriod(p)}
+                  activeOpacity={0.75}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.periodPillText, active && styles.periodPillTextActive]}>
+                    {periodLabel[p]}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          <View style={styles.sectionTabRow} accessibilityRole="tablist">
+            {(['overview', 'sales', 'stock', 'ideas', 'queue'] as const).map((sec) => {
+              const active = activeSection === sec;
+              return (
+                <TouchableOpacity
+                  key={sec}
+                  style={[styles.sectionTab, active && styles.sectionTabActive, WebInteractiveStyle]}
+                  onPress={() => setActiveSection(sec)}
+                  activeOpacity={0.75}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.sectionTabText, active && styles.sectionTabTextActive]}>
+                    {sec === 'overview'
+                      ? 'Overview'
+                      : sec === 'sales'
+                      ? 'Sales'
+                      : sec === 'stock'
+                      ? 'Stock'
+                      : sec === 'ideas'
+                      ? 'Ideas'
+                      : `Queue${holdOrders.length > 0 ? ` (${holdOrders.length})` : ''}`}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
-        </View>
+        </FadeInSlide>
 
-        {/* ── Period Selector ─────────────────────────────────────────── */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.periodScrollWrapper}
-          contentContainerStyle={styles.periodScrollContent}
-        >
-          {PERIODS.map((p) => (
-            <TouchableOpacity
-              key={p}
-              style={[
-                styles.periodPill,
-                period === p && styles.periodPillActive,
-                isDarkMode && (period === p
-                  ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                  : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-              ]}
-              onPress={() => setPeriod(p)}
-              activeOpacity={0.75}
-            >
-              <Text style={[
-                styles.periodPillText,
-                period === p && styles.periodPillTextActive,
-                isDarkMode && (period === p ? { color: '#0F1115' } : { color: '#94A3B8' }),
-              ]}>
-                {periodLabel[p]}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        {/* ── Section Tabs ────────────────────────────────────────────── */}
-        <View style={[styles.sectionTabRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
-          {(['overview', 'sales', 'stock', 'ideas', 'queue'] as const).map((sec) => (
-            <TouchableOpacity
-              key={sec}
-              style={[
-                styles.sectionTab,
-                activeSection === sec && styles.sectionTabActive,
-                isDarkMode && activeSection === sec && { borderBottomColor: '#FFFFFF' },
-              ]}
-              onPress={() => setActiveSection(sec)}
-              activeOpacity={0.75}
-            >
-              <Text style={[
-                styles.sectionTabText,
-                activeSection === sec && styles.sectionTabTextActive,
-                isDarkMode && { color: activeSection === sec ? '#FFFFFF' : '#64748B' },
-              ]}>
-                {sec === 'overview' ? 'Overview' : sec === 'sales' ? 'Sales' : sec === 'stock' ? 'Stock' : sec === 'ideas' ? 'Ideas' : `Queue${holdOrders.length > 0 ? ` (${holdOrders.length})` : ''}`}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        {/* ════════════════════ OVERVIEW ════════════════════ */}
         {activeSection === 'overview' && (
           <>
-            {/* Day-End Closing Hisab (Z-Report) Banner */}
             {Boolean(onOpenZReport) && (
               <TouchableOpacity
-                style={[styles.zReportBanner, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}
+                style={[styles.zReportBanner, WebInteractiveStyle]}
                 onPress={onOpenZReport}
                 activeOpacity={0.85}
+                accessibilityRole="button"
               >
                 <View style={styles.zReportBannerLeft}>
-                  <View style={[styles.zReportBannerIcon, isDarkMode && { backgroundColor: '#20232B' }]}>
-                    <ReceiptIcon size={20} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+                  <View style={styles.zReportBannerIcon}>
+                    <ReceiptIcon size={20} color={theme.textPrimary} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={[styles.zReportBannerTitle, isDarkMode && { color: '#FFFFFF' }]}>Day-End Closing Hisab (Z-Report)</Text>
-                      <View style={[styles.eodBadge, isDarkMode && { backgroundColor: '#20232B' }]}>
-                        <Text style={[styles.eodBadgeText, isDarkMode && { color: '#34D399' }]}>DAILY HISAB</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <Text style={styles.zReportBannerTitle}>Day-End Closing Hisab (Z-Report)</Text>
+                      <View style={styles.eodBadge}>
+                        <Text style={styles.eodBadgeText}>DAILY HISAB</Text>
                       </View>
                     </View>
-                    <Text style={[styles.zReportBannerSub, isDarkMode && { color: '#94A3B8' }]}>
-                      Reconcile Cash & UPI, count drawer cash & send PDF to Owner's WhatsApp
+                    <Text style={styles.zReportBannerSub}>
+                      Reconcile Cash &amp; UPI, count drawer cash &amp; send PDF to Owner's WhatsApp
                     </Text>
                   </View>
                 </View>
-                <View style={[styles.zReportBannerBtn, isDarkMode && { backgroundColor: '#FFFFFF' }]}>
-                  <Text style={[styles.zReportBannerBtnText, isDarkMode && { color: '#0F1115' }]}>Close Till</Text>
-                  <ChevronRightIcon size={14} color={isDarkMode ? '#0F1115' : '#FFFFFF'} />
+                <View style={styles.zReportBannerBtn}>
+                  <Text style={styles.zReportBannerBtnText}>Close Till</Text>
+                  <ChevronRightIcon size={14} color={theme.primaryText} />
                 </View>
               </TouchableOpacity>
             )}
 
-            {/* KPI Grid */}
             <View style={styles.kpiGrid}>
-              {/* Revenue */}
-              <View style={[styles.kpiCard, styles.kpiCardPrimary, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+              <View style={[styles.kpiCard, styles.kpiCardPrimary]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                   <View>
                     <Text style={styles.kpiLabelLight}>Total Revenue</Text>
-                    <Text style={styles.kpiValueLight}>{fmt(totalRevenue)}</Text>
+                    <Text style={[styles.kpiValueLight, TabularNumsStyle]}>{fmt(totalRevenue)}</Text>
                     {revenueGrowth !== null && (
                       <View style={styles.kpiTrendRow}>
                         {revenueGrowth >= 0 ? (
-                          <TrendUpIcon size={12} color="#A7F3D0" />
+                          <TrendUpIcon size={12} color="#34D399" />
                         ) : (
-                          <TrendDownIcon size={12} color="#FCA5A5" />
+                          <TrendDownIcon size={12} color="#F87171" />
                         )}
-                        <Text style={styles.kpiTrendTextLight}>
-                          {revenueGrowth >= 0 ? '+' : ''}{revenueGrowth.toFixed(1)}%
+                        <Text style={[styles.kpiTrendTextLight, TabularNumsStyle]}>
+                          {revenueGrowth >= 0 ? '+' : ''}
+                          {revenueGrowth.toFixed(1)}%
                         </Text>
                       </View>
                     )}
@@ -874,92 +928,86 @@ export function AnalyzerView({
                 </View>
               </View>
 
-              {/* Profit */}
-              <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-                <View style={[styles.kpiIconBox, { backgroundColor: isDarkMode ? '#20232B' : Colors.greenBg }]}>
-                  <CoinIcon size={14} color={Colors.green} />
+              <View style={styles.kpiCard}>
+                <View style={[styles.kpiIconBox, { backgroundColor: theme.greenBg }]}>
+                  <CoinIcon size={14} color={theme.green} />
                 </View>
-                <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>Gross Profit</Text>
-                <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>{fmt(grossProfit)}</Text>
-                <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>{profitMargin.toFixed(1)}% margin</Text>
+                <Text style={styles.kpiLabel}>Gross Profit</Text>
+                <Text style={[styles.kpiValue, TabularNumsStyle]}>{fmt(grossProfit)}</Text>
+                <Text style={[styles.kpiSub, TabularNumsStyle]}>{profitMargin.toFixed(1)}% margin</Text>
               </View>
 
-              {/* Orders */}
-              <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-                <View style={[styles.kpiIconBox, { backgroundColor: isDarkMode ? '#20232B' : '#EDE9FE' }]}>
-                  <ReceiptSmallIcon size={14} color={Colors.neonPurple} />
+              <View style={styles.kpiCard}>
+                <View style={[styles.kpiIconBox, { backgroundColor: theme.blueBg }]}>
+                  <ReceiptSmallIcon size={14} color={theme.blueText} />
                 </View>
-                <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>Orders</Text>
-                <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>{paidOrders.length}</Text>
-                <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>{filteredOrders.length} total</Text>
+                <Text style={styles.kpiLabel}>Orders</Text>
+                <Text style={[styles.kpiValue, TabularNumsStyle]}>{paidOrders.length}</Text>
+                <Text style={[styles.kpiSub, TabularNumsStyle]}>{filteredOrders.length} total</Text>
               </View>
 
-              {/* Avg Order */}
-              <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-                <View style={[styles.kpiIconBox, { backgroundColor: isDarkMode ? '#20232B' : '#F1F3F5' }]}>
-                  <BoxSmallIcon size={14} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+              <View style={styles.kpiCard}>
+                <View style={[styles.kpiIconBox, { backgroundColor: theme.surfaceRaised }]}>
+                  <BoxSmallIcon size={14} color={theme.textPrimary} />
                 </View>
-                <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>Avg. Bill</Text>
-                <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>
+                <Text style={styles.kpiLabel}>Avg. Bill</Text>
+                <Text style={[styles.kpiValue, TabularNumsStyle]}>
                   {fmt(paidOrders.length > 0 ? totalRevenue / paidOrders.length : 0)}
                 </Text>
-                <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>per transaction</Text>
+                <Text style={styles.kpiSub}>per transaction</Text>
               </View>
 
-              {/* Items Sold */}
-              <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-                <View style={[styles.kpiIconBox, { backgroundColor: isDarkMode ? '#20232B' : '#FEF3C7' }]}>
-                  <ShoppingBagSmallIcon size={14} color={Colors.amber} />
+              <View style={styles.kpiCard}>
+                <View style={[styles.kpiIconBox, { backgroundColor: theme.amberBg }]}>
+                  <ShoppingBagSmallIcon size={14} color={theme.amber} />
                 </View>
-                <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>Items Sold</Text>
-                <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>{totalUnitsSold}</Text>
-                <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>units moved</Text>
+                <Text style={styles.kpiLabel}>Items Sold</Text>
+                <Text style={[styles.kpiValue, TabularNumsStyle]}>{totalUnitsSold}</Text>
+                <Text style={styles.kpiSub}>units moved</Text>
               </View>
             </View>
 
-            {/* Payment Mode Split */}
-            <View style={[styles.sectionCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-              <Text style={[styles.cardTitle, isDarkMode && { color: '#FFFFFF' }]}>Payment Split</Text>
+            <View style={styles.sectionCard}>
+              <Text style={styles.cardTitle}>Payment Split</Text>
               <View style={styles.paymentSplitRow}>
                 <View style={styles.paymentSplitItem}>
-                  <View style={[styles.payDot, { backgroundColor: isDarkMode ? '#FFFFFF' : Colors.black }]} />
+                  <View style={[styles.payDot, { backgroundColor: theme.primary }]} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.payLabel, isDarkMode && { color: '#FFFFFF' }]}>UPI Payments</Text>
-                    <Text style={[styles.payAmount, isDarkMode && { color: '#94A3B8' }]}>{fmt(upiSales)}</Text>
+                    <Text style={styles.payLabel}>UPI Payments</Text>
+                    <Text style={[styles.payAmount, TabularNumsStyle]}>{fmt(upiSales)}</Text>
                   </View>
-                  <Text style={[styles.payPct, isDarkMode && { color: '#94A3B8' }]}>
+                  <Text style={[styles.payPct, TabularNumsStyle]}>
                     {totalRevenue > 0 ? Math.round((upiSales / totalRevenue) * 100) : 0}%
                   </Text>
                 </View>
-                {/* UPI bar */}
-                <View style={[styles.splitBarTrack, isDarkMode && { backgroundColor: '#20232B' }]}>
+                <View style={styles.splitBarTrack}>
                   <View
                     style={[
                       styles.splitBarFill,
                       {
                         width: `${totalRevenue > 0 ? (upiSales / totalRevenue) * 100 : 0}%`,
-                        backgroundColor: isDarkMode ? '#FFFFFF' : Colors.black,
+                        backgroundColor: theme.primary,
                       },
                     ]}
                   />
                 </View>
                 <View style={styles.paymentSplitItem}>
-                  <View style={[styles.payDot, { backgroundColor: Colors.amber }]} />
+                  <View style={[styles.payDot, { backgroundColor: theme.amber }]} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.payLabel, isDarkMode && { color: '#FFFFFF' }]}>Cash Payments</Text>
-                    <Text style={[styles.payAmount, isDarkMode && { color: '#94A3B8' }]}>{fmt(cashSales)}</Text>
+                    <Text style={styles.payLabel}>Cash Payments</Text>
+                    <Text style={[styles.payAmount, TabularNumsStyle]}>{fmt(cashSales)}</Text>
                   </View>
-                  <Text style={[styles.payPct, isDarkMode && { color: '#94A3B8' }]}>
+                  <Text style={[styles.payPct, TabularNumsStyle]}>
                     {totalRevenue > 0 ? Math.round((cashSales / totalRevenue) * 100) : 0}%
                   </Text>
                 </View>
-                <View style={[styles.splitBarTrack, isDarkMode && { backgroundColor: '#20232B' }]}>
+                <View style={styles.splitBarTrack}>
                   <View
                     style={[
                       styles.splitBarFill,
                       {
                         width: `${totalRevenue > 0 ? (cashSales / totalRevenue) * 100 : 0}%`,
-                        backgroundColor: Colors.amber,
+                        backgroundColor: theme.amber,
                       },
                     ]}
                   />
@@ -967,89 +1015,90 @@ export function AnalyzerView({
               </View>
             </View>
 
-            {/* Stock Health Snapshot */}
-            <View style={[styles.sectionCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-              <Text style={[styles.cardTitle, isDarkMode && { color: '#FFFFFF' }]}>Stock Health</Text>
+            <View style={styles.sectionCard}>
+              <Text style={styles.cardTitle}>Stock Health</Text>
               <View style={styles.stockHealthRow}>
-                <View style={[styles.stockHealthPill, { backgroundColor: Colors.greenBg }]}>
-                  <Text style={[styles.stockHealthCount, { color: Colors.green }]}>{healthyStock.length}</Text>
-                  <Text style={[styles.stockHealthLabel, { color: Colors.greenText }]}>Healthy</Text>
+                <View style={[styles.stockHealthPill, { backgroundColor: theme.greenBg }]}>
+                  <Text style={[styles.stockHealthCount, { color: theme.green }, TabularNumsStyle]}>
+                    {healthyStock.length}
+                  </Text>
+                  <Text style={[styles.stockHealthLabel, { color: theme.greenText }]}>Healthy</Text>
                 </View>
-                <View style={[styles.stockHealthPill, { backgroundColor: Colors.amberBg }]}>
-                  <Text style={[styles.stockHealthCount, { color: Colors.amber }]}>{lowStock.length}</Text>
-                  <Text style={[styles.stockHealthLabel, { color: Colors.amberText }]}>Low Stock</Text>
+                <View style={[styles.stockHealthPill, { backgroundColor: theme.amberBg }]}>
+                  <Text style={[styles.stockHealthCount, { color: theme.amber }, TabularNumsStyle]}>
+                    {lowStock.length}
+                  </Text>
+                  <Text style={[styles.stockHealthLabel, { color: theme.amberText }]}>Low Stock</Text>
                 </View>
-                <View style={[styles.stockHealthPill, { backgroundColor: Colors.redBg }]}>
-                  <Text style={[styles.stockHealthCount, { color: Colors.red }]}>{outOfStock.length}</Text>
-                  <Text style={[styles.stockHealthLabel, { color: Colors.redText }]}>Out of Stock</Text>
+                <View style={[styles.stockHealthPill, { backgroundColor: theme.redBg }]}>
+                  <Text style={[styles.stockHealthCount, { color: theme.red }, TabularNumsStyle]}>
+                    {outOfStock.length}
+                  </Text>
+                  <Text style={[styles.stockHealthLabel, { color: theme.redText }]}>Out of Stock</Text>
                 </View>
               </View>
               <View style={styles.stockValueRow}>
                 <Text style={styles.stockValueLabel}>Total Inventory Value</Text>
-                <Text style={styles.stockValueNum}>{fmt(totalStockValue)}</Text>
+                <Text style={[styles.stockValueNum, TabularNumsStyle]}>{fmt(totalStockValue)}</Text>
               </View>
             </View>
 
-            {/* Category Breakdown */}
             {catBreakdown.length > 0 && (
               <View style={styles.sectionCard}>
                 <Text style={styles.cardTitle}>Revenue by Category</Text>
                 {catBreakdown.map(([cat, rev], idx) => (
                   <View key={cat} style={styles.catRow}>
-                    <View style={[styles.catDot, { backgroundColor: catColors[idx] || Colors.muted }]} />
+                    <View style={[styles.catDot, { backgroundColor: catColors[idx] || theme.textMuted }]} />
                     <Text style={styles.catName} numberOfLines={1}>{cat}</Text>
-                    <HorizontalBar value={rev} max={maxCatRev} color={catColors[idx] || Colors.muted} />
-                    <Text style={styles.catRevText}>{fmt(rev)}</Text>
+                    <HorizontalBar
+                      value={rev}
+                      max={maxCatRev}
+                      color={catColors[idx] || theme.textMuted}
+                      trackColor={theme.surfaceRaised}
+                    />
+                    <Text style={[styles.catRevText, TabularNumsStyle]}>{fmt(rev)}</Text>
                   </View>
                 ))}
               </View>
             )}
 
-            {/* Recent Transactions in Overview */}
             {renderRecentTransactions()}
           </>
         )}
 
-        {/* ════════════════════ SALES ════════════════════ */}
         {activeSection === 'sales' && (
           <>
-            {/* Revenue sparkline card */}
             <View style={[styles.sectionCard, { paddingBottom: 20 }]}>
               <View style={styles.cardTitleRow}>
                 <Text style={styles.cardTitle}>Revenue Trend</Text>
                 <Text style={styles.cardTitleSub}>{periodLabel[period]}</Text>
               </View>
-              <Text style={styles.bigNumber}>{fmt(totalRevenue)}</Text>
+              <Text style={[styles.bigNumber, TabularNumsStyle]}>{fmt(totalRevenue)}</Text>
               {revenueGrowth !== null && (
                 <View style={styles.growthRow}>
                   {revenueGrowth >= 0 ? (
-                    <TrendUpIcon size={14} color={Colors.green} />
+                    <TrendUpIcon size={14} color={theme.green} />
                   ) : (
-                    <TrendDownIcon size={14} color={Colors.red} />
+                    <TrendDownIcon size={14} color={theme.red} />
                   )}
-                  <Text style={[styles.growthText, { color: revenueGrowth >= 0 ? Colors.green : Colors.red }]}>
-                    {revenueGrowth >= 0 ? '+' : ''}{revenueGrowth.toFixed(1)}% vs previous {periodLabel[period].toLowerCase()}
+                  <Text style={[styles.growthText, { color: revenueGrowth >= 0 ? theme.green : theme.red }, TabularNumsStyle]}>
+                    {revenueGrowth >= 0 ? '+' : ''}
+                    {revenueGrowth.toFixed(1)}% vs previous {periodLabel[period].toLowerCase()}
                   </Text>
                 </View>
               )}
               <View style={styles.fullSparkline}>
-                <Sparkline
-                  data={sparklineData}
-                  color={Colors.black}
-                  width={300}
-                  height={60}
-                />
+                <Sparkline data={sparklineData} color={theme.green} width={300} height={60} />
               </View>
             </View>
 
-            {/* Sales Summary */}
             <View style={styles.sectionCard}>
               <Text style={styles.cardTitle}>Summary</Text>
               {[
                 { label: 'Total Revenue', value: fmt(totalRevenue), sub: `${paidOrders.length} orders` },
                 { label: 'Gross Profit', value: fmt(grossProfit), sub: `${profitMargin.toFixed(1)}% margin` },
-                { label: 'UPI Collections', value: fmt(upiSales), sub: `${paidOrders.filter(o => o.paymentMode === 'UPI').length} orders` },
-                { label: 'Cash Collections', value: fmt(cashSales), sub: `${paidOrders.filter(o => o.paymentMode === 'CASH').length} orders` },
+                { label: 'UPI Collections', value: fmt(upiSales), sub: `${paidOrders.filter((o) => o.paymentMode === 'UPI').length} orders` },
+                { label: 'Cash Collections', value: fmt(cashSales), sub: `${paidOrders.filter((o) => o.paymentMode === 'CASH').length} orders` },
                 { label: 'Average Bill Size', value: fmt(paidOrders.length > 0 ? totalRevenue / paidOrders.length : 0), sub: 'per transaction' },
                 { label: 'Tax Collected', value: fmt(paidOrders.reduce((s, o) => s + o.taxAmount, 0)), sub: 'incl. in revenue' },
               ].map((row) => (
@@ -1058,49 +1107,45 @@ export function AnalyzerView({
                     <Text style={styles.summaryLabel}>{row.label}</Text>
                     <Text style={styles.summarySub}>{row.sub}</Text>
                   </View>
-                  <Text style={styles.summaryValue}>{row.value}</Text>
+                  <Text style={[styles.summaryValue, TabularNumsStyle]}>{row.value}</Text>
                 </View>
               ))}
             </View>
 
-            {/* Recent Paid Orders */}
             {renderRecentTransactions()}
           </>
         )}
 
-        {/* ════════════════════ STOCK ════════════════════ */}
         {activeSection === 'stock' && (
           <>
-            {/* Stock overview cards */}
             <View style={styles.kpiGrid}>
-              <View style={[styles.kpiCard, { borderColor: Colors.greenBg }]}>
+              <View style={[styles.kpiCard, { borderColor: theme.greenBorder }]}>
                 <Text style={styles.kpiLabel}>Healthy</Text>
-                <Text style={[styles.kpiValue, { color: Colors.green }]}>{healthyStock.length}</Text>
+                <Text style={[styles.kpiValue, { color: theme.green }, TabularNumsStyle]}>{healthyStock.length}</Text>
                 <Text style={styles.kpiSub}>SKUs in stock</Text>
               </View>
-              <View style={[styles.kpiCard, { borderColor: Colors.amberBg }]}>
+              <View style={[styles.kpiCard, { borderColor: theme.amberBorder }]}>
                 <Text style={styles.kpiLabel}>Low Stock</Text>
-                <Text style={[styles.kpiValue, { color: Colors.amber }]}>{lowStock.length}</Text>
+                <Text style={[styles.kpiValue, { color: theme.amber }, TabularNumsStyle]}>{lowStock.length}</Text>
                 <Text style={styles.kpiSub}>need reorder</Text>
               </View>
-              <View style={[styles.kpiCard, { borderColor: Colors.redBg }]}>
+              <View style={[styles.kpiCard, { borderColor: theme.redBorder }]}>
                 <Text style={styles.kpiLabel}>Out of Stock</Text>
-                <Text style={[styles.kpiValue, { color: Colors.red }]}>{outOfStock.length}</Text>
+                <Text style={[styles.kpiValue, { color: theme.red }, TabularNumsStyle]}>{outOfStock.length}</Text>
                 <Text style={styles.kpiSub}>unavailable</Text>
               </View>
               <View style={styles.kpiCard}>
                 <Text style={styles.kpiLabel}>Stock Value</Text>
-                <Text style={styles.kpiValue}>{fmt(totalStockValue)}</Text>
+                <Text style={[styles.kpiValue, TabularNumsStyle]}>{fmt(totalStockValue)}</Text>
                 <Text style={styles.kpiSub}>cost price</Text>
               </View>
             </View>
 
-            {/* Low Stock Alert */}
             {(lowStock.length > 0 || outOfStock.length > 0) && (
               <View style={styles.sectionCard}>
                 <View style={styles.alertHeader}>
-                  <AlertTriangleIcon size={15} color={Colors.amber} />
-                  <Text style={styles.cardTitle}>Needs Attention</Text>
+                  <AlertTriangleIcon size={15} color={theme.amber} />
+                  <Text style={[styles.cardTitle, { marginBottom: 0 }]}>Needs Attention</Text>
                 </View>
                 {[...outOfStock, ...lowStock].slice(0, 10).map((p) => {
                   const isOut = p.currentStock <= 0;
@@ -1109,7 +1154,7 @@ export function AnalyzerView({
                       <View
                         style={[
                           styles.stockAlertDot,
-                          { backgroundColor: isOut ? Colors.red : Colors.amber },
+                          { backgroundColor: isOut ? theme.red : theme.amber },
                         ]}
                       />
                       <View style={{ flex: 1 }}>
@@ -1119,13 +1164,14 @@ export function AnalyzerView({
                       <View
                         style={[
                           styles.stockAlertBadge,
-                          { backgroundColor: isOut ? Colors.redBg : Colors.amberBg },
+                          { backgroundColor: isOut ? theme.redBg : theme.amberBg },
                         ]}
                       >
                         <Text
                           style={[
                             styles.stockAlertBadgeText,
-                            { color: isOut ? Colors.red : Colors.amber },
+                            { color: isOut ? theme.redText : theme.amberText },
+                            TabularNumsStyle,
                           ]}
                         >
                           {isOut ? 'Out' : `${p.currentStock} left`}
@@ -1137,30 +1183,33 @@ export function AnalyzerView({
               </View>
             )}
 
-            {/* Best Sellers */}
             {bestSellers.length > 0 && (
               <View style={styles.sectionCard}>
                 <View style={styles.cardTitleRow}>
                   <Text style={styles.cardTitle}>Best Sellers</Text>
-                  <StarIcon size={14} color={Colors.amber} />
+                  <StarIcon size={14} color={theme.amber} />
                 </View>
                 {bestSellers.map((item, idx) => (
                   <View key={item.id} style={styles.bsRow}>
-                    <Text style={styles.bsRank}>#{idx + 1}</Text>
+                    <Text style={[styles.bsRank, TabularNumsStyle]}>#{idx + 1}</Text>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.bsName} numberOfLines={1}>{item.name}</Text>
-                      <HorizontalBar value={item.qty} max={maxQty} color={Colors.black} />
+                      <HorizontalBar
+                        value={item.qty}
+                        max={maxQty}
+                        color={theme.primary}
+                        trackColor={theme.surfaceRaised}
+                      />
                     </View>
                     <View style={styles.bsStats}>
-                      <Text style={styles.bsQty}>{item.qty} sold</Text>
-                      <Text style={styles.bsRev}>{fmt(item.revenue)}</Text>
+                      <Text style={[styles.bsQty, TabularNumsStyle]}>{item.qty} sold</Text>
+                      <Text style={[styles.bsRev, TabularNumsStyle]}>{fmt(item.revenue)}</Text>
                     </View>
                   </View>
                 ))}
               </View>
             )}
 
-            {/* Full product stock table */}
             <View style={styles.sectionCard}>
               <Text style={styles.cardTitle}>All Products ({products.length})</Text>
               {products
@@ -1169,17 +1218,17 @@ export function AnalyzerView({
                 .map((p) => {
                   const isOut = p.currentStock <= 0;
                   const isLow = !isOut && p.currentStock <= p.lowStockThreshold;
-                  const statusColor = isOut ? Colors.red : isLow ? Colors.amber : Colors.green;
-                  const statusBg = isOut ? Colors.redBg : isLow ? Colors.amberBg : Colors.greenBg;
+                  const statusColor = isOut ? theme.redText : isLow ? theme.amberText : theme.greenText;
+                  const statusBg = isOut ? theme.redBg : isLow ? theme.amberBg : theme.greenBg;
                   return (
                     <View key={p.id} style={styles.stockTableRow}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.stockTableName} numberOfLines={1}>{p.name}</Text>
                         <Text style={styles.stockTableCat}>{p.category}</Text>
                       </View>
-                      <Text style={styles.stockTablePrice}>₹{p.sellingPrice}</Text>
+                      <Text style={[styles.stockTablePrice, TabularNumsStyle]}>₹{p.sellingPrice}</Text>
                       <View style={[styles.stockTableBadge, { backgroundColor: statusBg }]}>
-                        <Text style={[styles.stockTableBadgeText, { color: statusColor }]}>
+                        <Text style={[styles.stockTableBadgeText, { color: statusColor }, TabularNumsStyle]}>
                           {p.currentStock}
                         </Text>
                       </View>
@@ -1190,20 +1239,29 @@ export function AnalyzerView({
           </>
         )}
 
-        {/* ════════════════════ BUSINESS IDEAS ════════════════════ */}
         {activeSection === 'ideas' && (
           <>
-            <View style={[styles.ideasIntro, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-              <View style={styles.ideasSpark}><StarIcon size={16} color="#7C3AED" /></View>
+            <View style={styles.ideasIntro}>
+              <View style={styles.ideasSpark}>
+                <StarIcon size={16} color={theme.neonPurple} />
+              </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.ideasIntroTitle, isDarkMode && { color: '#FFFFFF' }]}>Small changes, smarter business</Text>
-                <Text style={[styles.ideasIntroText, isDarkMode && { color: '#94A3B8' }]}>Ideas based on your {periodLabel[period].toLowerCase()} sales and current stock. AI automations are concepts to explore.</Text>
+                <Text style={styles.ideasIntroTitle}>Small changes, smarter business</Text>
+                <Text style={styles.ideasIntroText}>
+                  Ideas based on your {periodLabel[period].toLowerCase()} sales and current stock.
+                </Text>
               </View>
             </View>
             {Boolean(onFetchBusinessSuggestions) && (
               <View style={styles.aiStatusRow}>
-                <Text style={[styles.aiStatusText, isDarkMode && { color: '#94A3B8' }]}>
-                  {aiLoading ? 'Getting personalized suggestions…' : aiSuggestions ? 'AI suggestions · Review before acting' : aiError ? 'AI unavailable · Showing data-based ideas' : 'AI suggestions are ready'}
+                <Text style={styles.aiStatusText}>
+                  {aiLoading
+                    ? 'Getting personalized suggestions…'
+                    : aiSuggestions
+                    ? 'AI suggestions · Review before acting'
+                    : aiError
+                    ? 'AI unavailable · Showing data-based ideas'
+                    : 'AI suggestions are ready'}
                 </Text>
                 {!aiLoading && !aiSuggestions && (
                   <TouchableOpacity onPress={() => void loadAiSuggestions()} activeOpacity={0.7}>
@@ -1213,46 +1271,58 @@ export function AnalyzerView({
               </View>
             )}
             {(aiSuggestions || ideaSuggestions).map((idea, index) => {
-              const palette = idea.tone === 'amber'
-                ? { bg: '#FFFBEB', border: '#FDE68A', accent: '#B45309', badge: '#FEF3C7' }
-                : idea.tone === 'green'
-                  ? { bg: '#F0FDF4', border: '#BBF7D0', accent: '#15803D', badge: '#DCFCE7' }
-                  : { bg: '#EFF6FF', border: '#BFDBFE', accent: '#1D4ED8', badge: '#DBEAFE' };
+              const palette =
+                idea.tone === 'amber'
+                  ? { bg: theme.amberBg, border: theme.amberBorder, accent: theme.amberText }
+                  : idea.tone === 'green'
+                  ? { bg: theme.greenBg, border: theme.greenBorder, accent: theme.greenText }
+                  : { bg: theme.blueBg, border: theme.blueBorder, accent: theme.blueText };
               return (
-                <View key={`${idea.category}-${index}`} style={[styles.ideaCard, { backgroundColor: palette.bg, borderColor: palette.border }, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
+                <View
+                  key={`${idea.category}-${index}`}
+                  style={[
+                    styles.ideaCard,
+                    {
+                      backgroundColor: isDarkMode ? theme.surface : palette.bg,
+                      borderColor: isDarkMode ? theme.border : palette.border,
+                    },
+                  ]}
+                >
                   <View style={styles.ideaTopline}>
                     <Text style={[styles.ideaCategory, { color: palette.accent }]}>{idea.category}</Text>
-                    <View style={[styles.ideaImpact, { backgroundColor: isDarkMode ? '#20232B' : palette.badge }]}><Text style={[styles.ideaImpactText, { color: isDarkMode ? '#CBD5E1' : palette.accent }]}>{idea.impact}</Text></View>
+                    <View style={[styles.ideaImpact, { backgroundColor: isDarkMode ? theme.surfaceRaised : theme.surface }]}>
+                      <Text style={[styles.ideaImpactText, { color: palette.accent }]}>{idea.impact}</Text>
+                    </View>
                   </View>
-                  <Text style={[styles.ideaTitle, isDarkMode && { color: '#FFFFFF' }]}>{idea.title}</Text>
-                  <Text style={[styles.ideaDetail, isDarkMode && { color: '#94A3B8' }]}>{idea.detail}</Text>
-                  <View style={[styles.automationBox, isDarkMode && { backgroundColor: '#20232B' }]}>
+                  <Text style={styles.ideaTitle}>{idea.title}</Text>
+                  <Text style={styles.ideaDetail}>{idea.detail}</Text>
+                  <View style={styles.automationBox}>
                     <Text style={styles.automationLabel}>✦  AI AUTOMATION IDEA</Text>
-                    <Text style={[styles.automationText, isDarkMode && { color: '#CBD5E1' }]}>{idea.automation}</Text>
+                    <Text style={styles.automationText}>{idea.automation}</Text>
                   </View>
                 </View>
               );
             })}
-            <Text style={[styles.ideasFootnote, isDarkMode && { color: '#64748B' }]}>Suggestions use the data available in this report. Review any change before applying it.</Text>
+            <Text style={styles.ideasFootnote}>
+              Suggestions use the data available in this report. Review any change before applying it.
+            </Text>
           </>
         )}
 
-        {/* ════════════════════ QUEUE ════════════════════ */}
         {activeSection === 'queue' && (
           <>
             <View style={styles.queueHeader}>
-              <Text style={styles.queueHeaderTitle}>Hold & Pending Queue ({holdOrders.length})</Text>
+              <Text style={styles.queueHeaderTitle}>Hold &amp; Pending Queue ({holdOrders.length})</Text>
               <Text style={styles.queueHeaderSub}>Live sync · Auto-clears on payment</Text>
             </View>
 
             {holdOrders.length === 0 ? (
-              <View style={styles.emptyQueue}>
-                <View style={styles.emptyQueueIcon}>
-                  <CheckCircleIcon size={32} color={Colors.black} />
-                </View>
-                <Text style={styles.emptyQueueTitle}>Queue is Clean</Text>
-                <Text style={styles.emptyQueueSub}>All customer bills have been settled and processed.</Text>
-              </View>
+              <EmptyState
+                isDarkMode={isDarkMode}
+                icon={<CheckCircleIcon size={28} color={theme.green} />}
+                title="Queue is clean"
+                subtitle="All held and pending customer bills have been settled and processed."
+              />
             ) : (
               holdOrders.map((item) => {
                 const isHold = item.paymentStatus === 'HOLD';
@@ -1264,19 +1334,19 @@ export function AnalyzerView({
                   <View key={item.id} style={styles.orderCard}>
                     <View style={styles.orderCardHeader}>
                       <View>
-                        <Text style={styles.orderNumber}>#{item.orderNumber}</Text>
+                        <Text style={[styles.orderNumber, TabularNumsStyle]}>#{item.orderNumber}</Text>
                         <Text style={styles.orderTime}>{timeStr}</Text>
                       </View>
                       <View
                         style={[
                           styles.statusPill,
-                          isHold ? styles.statusPillHold : styles.statusPillPending,
+                          { backgroundColor: isHold ? theme.amberBg : theme.blueBg },
                         ]}
                       >
                         <Text
                           style={[
                             styles.statusPillText,
-                            isHold ? styles.statusTextHold : styles.statusTextPending,
+                            { color: isHold ? theme.amberText : theme.blueText },
                           ]}
                         >
                           {item.paymentStatus}
@@ -1289,7 +1359,7 @@ export function AnalyzerView({
                         {item.items?.length || 0} products
                         {item.paymentMode === 'UPI' ? ' · UPI' : ' · Cash'}
                       </Text>
-                      <Text style={styles.totalAmountText}>₹{item.totalAmount.toFixed(2)}</Text>
+                      <Text style={[styles.totalAmountText, TabularNumsStyle]}>₹{item.totalAmount.toFixed(2)}</Text>
                     </View>
 
                     {sanitizeHoldNote(item.holdNote) ? (
@@ -1299,28 +1369,32 @@ export function AnalyzerView({
                     <View style={styles.orderActions}>
                       {item.paymentMode === 'UPI' && (
                         <TouchableOpacity
-                          style={styles.actionBtnGhost}
+                          style={[styles.actionBtnGhost, WebInteractiveStyle]}
                           onPress={() => onOpenQrAgain(item)}
                           activeOpacity={0.8}
+                          accessibilityRole="button"
                         >
-                          <QrCodeIcon size={14} color={Colors.black} />
+                          <QrCodeIcon size={14} color={theme.textPrimary} />
                           <Text style={styles.actionBtnGhostText}>QR</Text>
                         </TouchableOpacity>
                       )}
                       <TouchableOpacity
-                        style={styles.actionBtnPrimary}
+                        style={[styles.actionBtnPrimary, WebInteractiveStyle]}
                         onPress={() => onManualVerify(item.id, item.orderNumber)}
                         activeOpacity={0.8}
+                        accessibilityRole="button"
                       >
-                        <CheckIcon size={13} color="#fff" />
+                        <CheckIcon size={13} color={theme.primaryText} />
                         <Text style={styles.actionBtnPrimaryText}>Mark Paid</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={styles.actionBtnDanger}
+                        style={[styles.actionBtnDanger, WebInteractiveStyle]}
                         onPress={() => onCancelOrder(item.id)}
                         activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Cancel order ${item.orderNumber}`}
                       >
-                        <TrashIcon size={13} color={Colors.red} />
+                        <TrashIcon size={13} color={theme.redText} />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -1336,1095 +1410,678 @@ export function AnalyzerView({
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-
-  // Header
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 4,
-    marginBottom: 8,
-  },
-  heading: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-    letterSpacing: -0.5,
-  },
-  subheading: {
-    fontSize: 12,
-    color: Colors.textMuted,
-    marginTop: 1,
-  },
-  queueBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.amberBg,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-  },
-  queueDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Colors.amber,
-  },
-  queueBadgeText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: Colors.amberText,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  customerDirectoryPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  customerDirectoryPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#000000',
-  },
-  zReportHeaderBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  zReportHeaderBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#000000',
-  },
-  zReportBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: Colors.surface,
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  zReportBannerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-    marginRight: 10,
-  },
-  zReportBannerIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#F1F3F5',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  zReportBannerTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  eodBadge: {
-    backgroundColor: '#F1F3F5',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  eodBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#475569',
-    letterSpacing: 0.5,
-  },
-  zReportBannerSub: {
-    fontSize: 10.5,
-    color: Colors.textSecondary,
-    marginTop: 2,
-    lineHeight: 14,
-  },
-  zReportBannerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: Colors.black,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  zReportBannerBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-
-  // Period pills
-  periodScrollWrapper: {
-    marginHorizontal: -16,
-    marginBottom: 8,
-  },
-  periodScrollContent: {
-    flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingBottom: 2,
-  },
-  periodRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-    gap: 6,
-    marginBottom: 8,
-  },
-  periodPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 5.5,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  periodPillActive: {
-    backgroundColor: Colors.black,
-    borderColor: Colors.black,
-  },
-  periodPillText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-  },
-  periodPillTextActive: {
-    color: '#fff',
-    fontWeight: '700',
-  },
-
-  // Section tabs
-  sectionTabRow: {
-    flexDirection: 'row',
-    marginHorizontal: -16,
-    paddingHorizontal: 16,
-    gap: 0,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    marginBottom: 10,
-  },
-  sectionTab: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-    marginBottom: -1,
-  },
-  sectionTabActive: {
-    borderBottomColor: Colors.black,
-  },
-  sectionTabText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textMuted,
-  },
-  sectionTabTextActive: {
-    color: Colors.black,
-    fontWeight: '700',
-  },
-  ideasIntro: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-    backgroundColor: '#F5F3FF',
-    borderColor: '#DDD6FE',
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
-  },
-  ideasSpark: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    backgroundColor: '#EDE9FE',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ideasIntroTitle: { fontSize: 14, fontWeight: '800', color: '#1F2937' },
-  ideasIntroText: { fontSize: 11, lineHeight: 16, color: '#64748B', marginTop: 3 },
-  ideaCard: {
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 9,
-  },
-  ideaTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  ideaCategory: { fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
-  ideaImpact: { borderRadius: 20, paddingHorizontal: 8, paddingVertical: 4 },
-  ideaImpactText: { fontSize: 9, fontWeight: '700' },
-  ideaTitle: { fontSize: 14, lineHeight: 19, fontWeight: '800', color: '#1F2937' },
-  ideaDetail: { fontSize: 11, lineHeight: 16, color: '#64748B', marginTop: 5 },
-  automationBox: { backgroundColor: 'rgba(255,255,255,0.72)', borderRadius: 10, padding: 10, marginTop: 11 },
-  automationLabel: { fontSize: 9, fontWeight: '800', letterSpacing: 0.5, color: '#7C3AED', marginBottom: 4 },
-  automationText: { fontSize: 10.5, lineHeight: 15, color: '#475569' },
-  ideasFootnote: { fontSize: 10, lineHeight: 15, color: '#94A3B8', textAlign: 'center', paddingHorizontal: 18, marginTop: 2 },
-  aiStatusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2, marginBottom: 8 },
-  aiStatusText: { fontSize: 10, color: '#64748B' },
-  aiRetryText: { fontSize: 10, fontWeight: '700', color: '#7C3AED', padding: 4 },
-
-  // Scroll
-  scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 110 },
-
-  // KPI Grid
-  kpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 10,
-  },
-  kpiCard: {
-    flex: 1,
-    minWidth: '47%',
-    backgroundColor: Colors.surface,
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  kpiCardPrimary: {
-    backgroundColor: Colors.black,
-    minWidth: '100%',
-    borderColor: Colors.black,
-    borderRadius: 14,
-    padding: 14,
-  },
-  kpiIconBox: {
-    width: 26,
-    height: 26,
-    borderRadius: 7,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  kpiLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Colors.textMuted,
-    marginBottom: 2,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  kpiLabelLight: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: 'rgba(255,255,255,0.6)',
-    marginBottom: 2,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  kpiValue: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-    letterSpacing: -0.3,
-  },
-  kpiValueLight: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: '#fff',
-    letterSpacing: -0.5,
-  },
-  kpiSub: {
-    fontSize: 10.5,
-    color: Colors.textMuted,
-    marginTop: 1,
-  },
-  kpiTrendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 4,
-  },
-  kpiTrendTextLight: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: 'rgba(255,255,255,0.75)',
-  },
-  sparklineWrap: {
-    marginTop: 6,
-    opacity: 0.7,
-  },
-
-  // Section cards
-  sectionCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginBottom: 10,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  cardTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    marginBottom: 10,
-  },
-  cardTitleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  cardTitleSub: {
-    fontSize: 11,
-    color: Colors.textMuted,
-    fontWeight: '500',
-  },
-
-  // Payment split
-  paymentSplitRow: { gap: 6 },
-  paymentSplitItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 4,
-  },
-  payDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  payLabel: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontWeight: '500',
-  },
-  payAmount: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  payPct: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textMuted,
-    width: 36,
-    textAlign: 'right',
-  },
-  splitBarTrack: {
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: Colors.surfaceRaised,
-    overflow: 'hidden',
-    marginBottom: 10,
-  },
-  splitBarFill: {
-    height: 5,
-    borderRadius: 3,
-  },
-
-  // Stock health
-  stockHealthRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 12,
-  },
-  stockHealthPill: {
-    flex: 1,
-    borderRadius: 12,
-    padding: 12,
-    alignItems: 'center',
-  },
-  stockHealthCount: {
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-  },
-  stockHealthLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    marginTop: 2,
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
-  },
-  stockValueRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderLight,
-  },
-  stockValueLabel: {
-    fontSize: 12,
-    color: Colors.textSecondary,
-    fontWeight: '500',
-  },
-  stockValueNum: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-
-  // Category breakdown
-  catRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 10,
-  },
-  catDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    flexShrink: 0,
-  },
-  catName: {
-    width: 72,
-    fontSize: 11.5,
-    color: Colors.textSecondary,
-    fontWeight: '500',
-  },
-  catRevText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    width: 52,
-    textAlign: 'right',
-  },
-
-  // Sales section
-  bigNumber: {
-    fontSize: 36,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-    letterSpacing: -1.5,
-    marginBottom: 4,
-  },
-  growthRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginBottom: 14,
-  },
-  growthText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  fullSparkline: {
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
-  },
-  summaryLabel: {
-    fontSize: 13,
-    color: Colors.textPrimary,
-    fontWeight: '500',
-  },
-  summarySub: {
-    fontSize: 11,
-    color: Colors.textMuted,
-    marginTop: 1,
-  },
-  summaryValue: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  txCard: {
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
-    paddingVertical: 2,
-  },
-  txRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  txLeft: {
-    flex: 1,
-    gap: 3,
-  },
-  txHeaderBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  txModePill: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  txModeUpi: {
-    backgroundColor: '#EEF2FF',
-  },
-  txModeCash: {
-    backgroundColor: '#FFFBEB',
-  },
-  txModeSplit: {
-    backgroundColor: '#FEF3C7',
-  },
-  txModeText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  txModeTextUpi: {
-    color: '#4F46E5',
-  },
-  txModeTextCash: {
-    color: '#D97706',
-  },
-  txModeTextSplit: {
-    color: '#B45309',
-  },
-  txNumber: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  txTime: {
-    fontSize: 11,
-    color: Colors.textMuted,
-  },
-  txRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  txAmount: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  chevronWrapper: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#F3F4F6',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  txExpandedPanel: {
-    backgroundColor: '#F9FAFB',
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 2,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-  },
-  txItemsHeader: {
-    marginBottom: 8,
-  },
-  txItemsHeaderTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#6B7280',
-    letterSpacing: 0.5,
-  },
-  txItemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-  },
-  txItemInfo: {
-    flex: 1,
-    marginRight: 8,
-  },
-  txItemName: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  txItemQty: {
-    fontSize: 11,
-    color: '#6B7280',
-    marginTop: 1,
-  },
-  txItemPrice: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  txDivider: {
-    height: 1,
-    backgroundColor: '#E5E7EB',
-    marginVertical: 8,
-  },
-  txSummaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 2,
-  },
-  txSummaryLabel: {
-    fontSize: 12,
-    color: '#6B7280',
-  },
-  txSummaryVal: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  txTotalLabel: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  txTotalVal: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  txMetaContainer: {
-    marginTop: 10,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-    gap: 4,
-  },
-  txUpiCard: {
-    backgroundColor: '#EEF2FF',
-    borderRadius: 8,
-    padding: 8,
-    marginBottom: 4,
-    borderWidth: 1,
-    borderColor: '#E0E7FF',
-  },
-  txUpiLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#4338CA',
-  },
-  txUpiValue: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#312E81',
-    letterSpacing: 0.5,
-  },
-  txMetaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  txMetaLabel: {
-    fontSize: 11,
-    color: '#9CA3AF',
-  },
-  txMetaValue: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#374151',
-  },
-  paidStatusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#ECFDF5',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  paidStatusText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#065F46',
-  },
-  txNoItemsText: {
-    fontSize: 12,
-    color: Colors.textMuted,
-    fontStyle: 'italic',
-    paddingVertical: 6,
-  },
-  emptyText: {
-    fontSize: 13,
-    color: Colors.textMuted,
-    textAlign: 'center',
-    paddingVertical: 20,
-  },
-
-  // Stock section
-  alertHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 10,
-  },
-  stockAlertRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
-  },
-  stockAlertDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    flexShrink: 0,
-  },
-  stockAlertName: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  stockAlertSku: {
-    fontSize: 11,
-    color: Colors.textMuted,
-    marginTop: 1,
-  },
-  stockAlertBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  stockAlertBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  bsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
-  },
-  bsRank: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textMuted,
-    width: 20,
-  },
-  bsName: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-    marginBottom: 4,
-  },
-  bsStats: {
-    alignItems: 'flex-end',
-    gap: 2,
-  },
-  bsQty: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  bsRev: {
-    fontSize: 11,
-    color: Colors.textMuted,
-  },
-  stockTableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
-    gap: 10,
-  },
-  stockTableName: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  stockTableCat: {
-    fontSize: 10.5,
-    color: Colors.textMuted,
-    marginTop: 1,
-  },
-  stockTablePrice: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.textSecondary,
-    width: 52,
-    textAlign: 'right',
-  },
-  stockTableBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    minWidth: 36,
-    alignItems: 'center',
-  },
-  stockTableBadgeText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-
-  // Queue section
-  queueHeader: {
-    marginBottom: 14,
-  },
-  queueHeaderTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  queueHeaderSub: {
-    fontSize: 11.5,
-    color: Colors.textMuted,
-    marginTop: 2,
-  },
-  emptyQueue: {
-    alignItems: 'center',
-    paddingVertical: 48,
-    paddingHorizontal: 24,
-  },
-  emptyQueueIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: Colors.surfaceRaised,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  emptyQueueTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    marginBottom: 6,
-  },
-  emptyQueueSub: {
-    fontSize: 13,
-    color: Colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-
-  // Order cards
-  orderCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  orderCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 10,
-  },
-  orderNumber: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  orderTime: {
-    fontSize: 11.5,
-    color: Colors.textMuted,
-    marginTop: 2,
-  },
-  statusPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 10,
-  },
-  statusPillHold: {
-    backgroundColor: Colors.amberBg,
-  },
-  statusPillPending: {
-    backgroundColor: '#EDE9FE',
-  },
-  statusPillText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  statusTextHold: {
-    color: Colors.amberText,
-  },
-  statusTextPending: {
-    color: Colors.neonPurple,
-  },
-  orderSummaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  itemCountText: {
-    fontSize: 12,
-    color: Colors.textMuted,
-    fontWeight: '500',
-  },
-  totalAmountText: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  holdNoteText: {
-    fontSize: 11,
-    color: Colors.textMuted,
-    marginBottom: 10,
-    fontStyle: 'italic',
-  },
-  orderActions: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderLight,
-  },
-  actionBtnGhost: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-  },
-  actionBtnGhostText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  actionBtnPrimary: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: Colors.black,
-  },
-  actionBtnPrimaryText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  actionBtnDanger: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: Colors.redBg,
-    backgroundColor: Colors.redBg,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  txActionFooter: {
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  txWhatsAppBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-  },
-  txWhatsAppBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#065F46',
-  },
-  txActionLeftGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  txPrintBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  txPrintBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#000000',
-  },
-  txDeleteBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FECACA',
-  },
-  txDeleteBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#DC2626',
-  },
-  txDeleteNotice: {
-    fontSize: 11,
-    color: Colors.muted,
-  },
-});
+function createStyles(theme: ThemeColors, isDark: boolean, isMultiCol: boolean) {
+  return StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: theme.background,
+    },
+    scroll: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingHorizontal: 16,
+      paddingTop: 6,
+      paddingBottom: 110,
+    },
+    scrollContentWide: {
+      paddingHorizontal: 24,
+      paddingTop: 16,
+      paddingBottom: 48,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingTop: 4,
+      marginBottom: 10,
+    },
+    heading: {
+      fontSize: 24,
+      fontWeight: '800',
+      color: theme.textPrimary,
+      letterSpacing: -0.6,
+    },
+    subheading: {
+      fontSize: 12.5,
+      color: theme.textMuted,
+      marginTop: 2,
+    },
+    queueBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: theme.amberBg,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: Radius.pill,
+      borderWidth: 1,
+      borderColor: theme.amberBorder,
+    },
+    queueDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: theme.amber,
+    },
+    queueBadgeText: {
+      fontSize: 10.5,
+      fontWeight: '700',
+      color: theme.amberText,
+    },
+    headerRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    headerPillBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: theme.surface,
+      paddingHorizontal: 10,
+      height: 32,
+      borderRadius: Radius.sm + 2,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    headerPillBtnText: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: theme.textPrimary,
+    },
+    zReportBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: theme.surface,
+      borderRadius: Radius.lg,
+      padding: 13,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    zReportBannerLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      flex: 1,
+      marginRight: 10,
+    },
+    zReportBannerIcon: {
+      width: 38,
+      height: 38,
+      borderRadius: Radius.md,
+      backgroundColor: theme.surfaceRaised,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    zReportBannerTitle: {
+      fontSize: 13.5,
+      fontWeight: '700',
+      color: theme.textPrimary,
+    },
+    eodBadge: {
+      backgroundColor: theme.greenBg,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    eodBadgeText: {
+      fontSize: 9,
+      fontWeight: '800',
+      color: theme.greenText,
+      letterSpacing: 0.5,
+    },
+    zReportBannerSub: {
+      fontSize: 11,
+      color: theme.textMuted,
+      marginTop: 2,
+      lineHeight: 15,
+    },
+    zReportBannerBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: theme.primary,
+      paddingHorizontal: 11,
+      height: 34,
+      borderRadius: Radius.sm + 2,
+    },
+    zReportBannerBtnText: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: theme.primaryText,
+    },
+    periodScrollWrapper: {
+      marginHorizontal: -16,
+      marginBottom: 10,
+    },
+    periodScrollContent: {
+      flexDirection: 'row',
+      gap: 6,
+      paddingHorizontal: 16,
+      paddingBottom: 2,
+    },
+    periodPill: {
+      paddingHorizontal: 13,
+      paddingVertical: 6.5,
+      borderRadius: Radius.pill,
+      backgroundColor: theme.surface,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    periodPillActive: {
+      backgroundColor: theme.primary,
+      borderColor: theme.primary,
+    },
+    periodPillText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.textSecondary,
+    },
+    periodPillTextActive: {
+      color: theme.primaryText,
+      fontWeight: '700',
+    },
+    sectionTabRow: {
+      flexDirection: 'row',
+      marginHorizontal: -16,
+      paddingHorizontal: 16,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.border,
+      marginBottom: 12,
+    },
+    sectionTab: {
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+      borderBottomWidth: 2,
+      borderBottomColor: 'transparent',
+      marginBottom: -1,
+    },
+    sectionTabActive: {
+      borderBottomColor: theme.primary,
+    },
+    sectionTabText: {
+      fontSize: 12.5,
+      fontWeight: '600',
+      color: theme.textMuted,
+    },
+    sectionTabTextActive: {
+      color: theme.textPrimary,
+      fontWeight: '700',
+    },
+    ideasIntro: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: theme.surface,
+      borderColor: theme.border,
+      borderWidth: 1,
+      borderRadius: Radius.lg,
+      padding: 14,
+      marginBottom: 10,
+    },
+    ideasSpark: {
+      width: 36,
+      height: 36,
+      borderRadius: Radius.md,
+      backgroundColor: isDark ? theme.surfaceRaised : '#F5F3FF',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    ideasIntroTitle: { fontSize: 14, fontWeight: '800', color: theme.textPrimary },
+    ideasIntroText: { fontSize: 11.5, lineHeight: 16, color: theme.textMuted, marginTop: 2 },
+    ideaCard: {
+      borderWidth: 1,
+      borderRadius: Radius.lg,
+      padding: 14,
+      marginBottom: 10,
+    },
+    ideaTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+    ideaCategory: { fontSize: 9.5, fontWeight: '800', letterSpacing: 0.8 },
+    ideaImpact: { borderRadius: Radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
+    ideaImpactText: { fontSize: 10, fontWeight: '700' },
+    ideaTitle: { fontSize: 14.5, lineHeight: 20, fontWeight: '800', color: theme.textPrimary },
+    ideaDetail: { fontSize: 12, lineHeight: 17, color: theme.textSecondary, marginTop: 4 },
+    automationBox: {
+      backgroundColor: isDark ? theme.surfaceRaised : 'rgba(255,255,255,0.8)',
+      borderRadius: Radius.md,
+      padding: 10,
+      marginTop: 10,
+    },
+    automationLabel: { fontSize: 9.5, fontWeight: '800', letterSpacing: 0.5, color: theme.neonPurple, marginBottom: 4 },
+    automationText: { fontSize: 11.5, lineHeight: 16, color: theme.textSecondary },
+    ideasFootnote: { fontSize: 11, lineHeight: 16, color: theme.textMuted, textAlign: 'center', paddingHorizontal: 18, marginTop: 4 },
+    aiStatusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2, marginBottom: 8 },
+    aiStatusText: { fontSize: 11, color: theme.textMuted },
+    aiRetryText: { fontSize: 11, fontWeight: '700', color: theme.neonPurple, padding: 4 },
+    kpiGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 10,
+      marginBottom: 12,
+    },
+    kpiCard: {
+      flex: 1,
+      minWidth: isMultiCol ? '22%' : '47%',
+      backgroundColor: theme.surface,
+      borderRadius: Radius.lg,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    kpiCardPrimary: {
+      backgroundColor: isDark ? theme.surface : '#111318',
+      minWidth: '100%',
+      borderColor: isDark ? theme.border : '#111318',
+      padding: 16,
+    },
+    kpiIconBox: {
+      width: 28,
+      height: 28,
+      borderRadius: Radius.sm,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginBottom: 8,
+    },
+    kpiLabel: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: theme.textMuted,
+      marginBottom: 2,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    kpiLabelLight: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: 'rgba(255,255,255,0.65)',
+      marginBottom: 3,
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    kpiValue: {
+      fontSize: 19,
+      fontWeight: '800',
+      color: theme.textPrimary,
+      letterSpacing: -0.4,
+    },
+    kpiValueLight: {
+      fontSize: 28,
+      fontWeight: '800',
+      color: '#FFFFFF',
+      letterSpacing: -0.6,
+    },
+    kpiSub: {
+      fontSize: 11,
+      color: theme.textMuted,
+      marginTop: 2,
+    },
+    kpiTrendRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginTop: 4,
+    },
+    kpiTrendTextLight: {
+      fontSize: 11.5,
+      fontWeight: '700',
+      color: 'rgba(255,255,255,0.8)',
+    },
+    sparklineWrap: {
+      marginTop: 6,
+      opacity: 0.85,
+    },
+    sectionCard: {
+      backgroundColor: theme.surface,
+      borderRadius: Radius.lg,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: theme.border,
+      marginBottom: 12,
+    },
+    cardTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.textPrimary,
+      marginBottom: 10,
+    },
+    cardTitleRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 8,
+    },
+    cardTitleSub: {
+      fontSize: 11.5,
+      color: theme.textMuted,
+      fontWeight: '600',
+    },
+    paymentSplitRow: { gap: 6 },
+    paymentSplitItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      marginBottom: 4,
+    },
+    payDot: { width: 8, height: 8, borderRadius: 4 },
+    payLabel: { fontSize: 12.5, color: theme.textSecondary, fontWeight: '500' },
+    payAmount: { fontSize: 13.5, fontWeight: '700', color: theme.textPrimary },
+    payPct: { fontSize: 12, fontWeight: '700', color: theme.textMuted, width: 38, textAlign: 'right' },
+    splitBarTrack: {
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: theme.surfaceRaised,
+      overflow: 'hidden',
+      marginBottom: 10,
+    },
+    splitBarFill: { height: 5, borderRadius: 3 },
+    stockHealthRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginBottom: 12,
+    },
+    stockHealthPill: {
+      flex: 1,
+      borderRadius: Radius.md,
+      padding: 12,
+      alignItems: 'center',
+    },
+    stockHealthCount: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4 },
+    stockHealthLabel: { fontSize: 10, fontWeight: '700', marginTop: 2, textTransform: 'uppercase', letterSpacing: 0.3 },
+    stockValueRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: theme.borderLight,
+    },
+    stockValueLabel: { fontSize: 12.5, color: theme.textSecondary, fontWeight: '500' },
+    stockValueNum: { fontSize: 14.5, fontWeight: '800', color: theme.textPrimary },
+    catRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 10,
+    },
+    catDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
+    catName: { width: 84, fontSize: 12, color: theme.textSecondary, fontWeight: '500' },
+    catRevText: { fontSize: 12, fontWeight: '700', color: theme.textPrimary, width: 56, textAlign: 'right' },
+    bigNumber: {
+      fontSize: 34,
+      fontWeight: '800',
+      color: theme.textPrimary,
+      letterSpacing: -1.2,
+      marginBottom: 4,
+    },
+    growthRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 14 },
+    growthText: { fontSize: 12, fontWeight: '600' },
+    fullSparkline: { alignItems: 'center', marginTop: 4 },
+    summaryRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.borderLight,
+    },
+    summaryLabel: { fontSize: 13, color: theme.textPrimary, fontWeight: '600' },
+    summarySub: { fontSize: 11, color: theme.textMuted, marginTop: 1 },
+    summaryValue: { fontSize: 14, fontWeight: '700', color: theme.textPrimary },
+    txCard: {
+      borderBottomWidth: 1,
+      borderBottomColor: theme.borderLight,
+      paddingVertical: 2,
+    },
+    txRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: 10,
+    },
+    txLeft: { flex: 1, gap: 3 },
+    txHeaderBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    txModePill: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5 },
+    txModeUpi: { backgroundColor: theme.blueBg },
+    txModeCash: { backgroundColor: theme.greenBg },
+    txModeSplit: { backgroundColor: theme.amberBg },
+    txModeText: { fontSize: 10, fontWeight: '700' },
+    txModeTextUpi: { color: theme.blueText },
+    txModeTextCash: { color: theme.greenText },
+    txModeTextSplit: { color: theme.amberText },
+    txNumber: { fontSize: 13.5, fontWeight: '700', color: theme.textPrimary },
+    txTime: { fontSize: 11, color: theme.textMuted },
+    txRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    txAmount: { fontSize: 14, fontWeight: '800', color: theme.textPrimary },
+    chevronWrapper: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: theme.surfaceRaised,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    txExpandedPanel: {
+      backgroundColor: theme.surfaceRaised,
+      borderRadius: Radius.md,
+      padding: 12,
+      marginTop: 2,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    txItemsHeader: { marginBottom: 8 },
+    txItemsHeaderTitle: { fontSize: 10.5, fontWeight: '800', color: theme.textMuted, letterSpacing: 0.5 },
+    txItemRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingVertical: 6,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.borderLight,
+    },
+    txItemInfo: { flex: 1, marginRight: 8 },
+    txItemName: { fontSize: 13, fontWeight: '600', color: theme.textPrimary },
+    txItemQty: { fontSize: 11, color: theme.textMuted, marginTop: 1 },
+    txItemPrice: { fontSize: 13, fontWeight: '700', color: theme.textPrimary },
+    txDivider: { height: 1, backgroundColor: theme.border, marginVertical: 8 },
+    txSummaryRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 },
+    txSummaryLabel: { fontSize: 12, color: theme.textMuted },
+    txSummaryVal: { fontSize: 12, fontWeight: '600', color: theme.textPrimary },
+    txTotalLabel: { fontSize: 13, fontWeight: '800', color: theme.textPrimary },
+    txTotalVal: { fontSize: 14, fontWeight: '800', color: theme.textPrimary },
+    txMetaContainer: {
+      marginTop: 10,
+      paddingTop: 8,
+      borderTopWidth: 1,
+      borderTopColor: theme.border,
+      gap: 5,
+    },
+    txUpiCard: {
+      backgroundColor: theme.blueBg,
+      borderRadius: Radius.sm,
+      padding: 8,
+      marginBottom: 4,
+      borderWidth: 1,
+      borderColor: theme.blueBorder,
+    },
+    txUpiLabel: { fontSize: 11, fontWeight: '700', color: theme.blueText },
+    txUpiValue: { fontSize: 12, fontWeight: '800', color: theme.textPrimary, letterSpacing: 0.4 },
+    txMetaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    txMetaLabel: { fontSize: 11, color: theme.textMuted },
+    txMetaValue: { fontSize: 11.5, fontWeight: '600', color: theme.textSecondary },
+    paidStatusBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: theme.greenBg,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 5,
+    },
+    paidStatusText: { fontSize: 10.5, fontWeight: '700', color: theme.greenText },
+    txNoItemsText: { fontSize: 12, color: theme.textMuted, fontStyle: 'italic', paddingVertical: 6 },
+    emptyText: { fontSize: 13, color: theme.textMuted, textAlign: 'center', paddingVertical: 20 },
+    alertHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
+    stockAlertRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 9,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.borderLight,
+    },
+    stockAlertDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
+    stockAlertName: { fontSize: 13, fontWeight: '600', color: theme.textPrimary },
+    stockAlertSku: { fontSize: 11, color: theme.textMuted, marginTop: 1 },
+    stockAlertBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radius.sm },
+    stockAlertBadgeText: { fontSize: 11, fontWeight: '700' },
+    bsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 9,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.borderLight,
+    },
+    bsRank: { fontSize: 11, fontWeight: '700', color: theme.textMuted, width: 22 },
+    bsName: { fontSize: 12.5, fontWeight: '600', color: theme.textPrimary, marginBottom: 4 },
+    bsStats: { alignItems: 'flex-end', gap: 2 },
+    bsQty: { fontSize: 11, fontWeight: '700', color: theme.textPrimary },
+    bsRev: { fontSize: 11, color: theme.textMuted },
+    stockTableRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 9,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.borderLight,
+      gap: 10,
+    },
+    stockTableName: { fontSize: 12.5, fontWeight: '600', color: theme.textPrimary },
+    stockTableCat: { fontSize: 10.5, color: theme.textMuted, marginTop: 1 },
+    stockTablePrice: { fontSize: 12, fontWeight: '600', color: theme.textSecondary, width: 56, textAlign: 'right' },
+    stockTableBadge: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: Radius.sm,
+      minWidth: 38,
+      alignItems: 'center',
+    },
+    stockTableBadgeText: { fontSize: 12, fontWeight: '800' },
+    queueHeader: { marginBottom: 12 },
+    queueHeaderTitle: { fontSize: 15.5, fontWeight: '700', color: theme.textPrimary },
+    queueHeaderSub: { fontSize: 11.5, color: theme.textMuted, marginTop: 2 },
+    orderCard: {
+      backgroundColor: theme.surface,
+      borderRadius: Radius.lg,
+      padding: 14,
+      marginBottom: 10,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    orderCardHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      marginBottom: 10,
+    },
+    orderNumber: { fontSize: 15, fontWeight: '800', color: theme.textPrimary },
+    orderTime: { fontSize: 11.5, color: theme.textMuted, marginTop: 2 },
+    statusPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.pill },
+    statusPillText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+    orderSummaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+    itemCountText: { fontSize: 12, color: theme.textMuted, fontWeight: '500' },
+    totalAmountText: { fontSize: 17, fontWeight: '800', color: theme.textPrimary },
+    holdNoteText: { fontSize: 11.5, color: theme.textMuted, marginBottom: 10, fontStyle: 'italic' },
+    orderActions: {
+      flexDirection: 'row',
+      gap: 8,
+      marginTop: 10,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: theme.borderLight,
+    },
+    actionBtnGhost: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 12,
+      height: 36,
+      borderRadius: Radius.sm + 2,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.surfaceRaised,
+    },
+    actionBtnGhostText: { fontSize: 12, fontWeight: '700', color: theme.textPrimary },
+    actionBtnPrimary: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 5,
+      height: 36,
+      borderRadius: Radius.sm + 2,
+      backgroundColor: theme.primary,
+    },
+    actionBtnPrimaryText: { fontSize: 12, fontWeight: '700', color: theme.primaryText },
+    actionBtnDanger: {
+      paddingHorizontal: 12,
+      height: 36,
+      borderRadius: Radius.sm + 2,
+      borderWidth: 1,
+      borderColor: theme.redBorder,
+      backgroundColor: theme.redBg,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    txActionFooter: {
+      marginTop: 10,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: theme.border,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    txWhatsAppBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      height: 32,
+      paddingHorizontal: 12,
+      borderRadius: Radius.sm,
+      backgroundColor: theme.greenBg,
+      borderWidth: 1,
+      borderColor: theme.greenBorder,
+    },
+    txWhatsAppBtnText: { fontSize: 12, fontWeight: '700', color: theme.greenText },
+    txActionLeftGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    txPrintBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      height: 32,
+      paddingHorizontal: 10,
+      borderRadius: Radius.sm,
+      backgroundColor: theme.surface,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    txPrintBtnText: { fontSize: 12, fontWeight: '700', color: theme.textPrimary },
+    txDeleteBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      height: 32,
+      paddingHorizontal: 12,
+      borderRadius: Radius.sm,
+      backgroundColor: theme.redBg,
+      borderWidth: 1,
+      borderColor: theme.redBorder,
+    },
+    txDeleteBtnText: { fontSize: 12, fontWeight: '700', color: theme.redText },
+    txDeleteNotice: { fontSize: 11, color: theme.textMuted, marginTop: 2 },
+  });
+}

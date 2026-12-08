@@ -1377,7 +1377,7 @@ export const SupabaseData = {
       let resolvedOwners: string[] | undefined = Array.isArray(data.owners) && data.owners.length > 0 ? data.owners : undefined;
       let resolvedLegalName: string | undefined = data.legal_name || undefined;
       let resolvedOrgImage: string | undefined = data.org_image || undefined;
-      let resolvedFeatureDefaults: { barcodeScannerEnabled?: boolean; numpadPosEnabled?: boolean } | undefined =
+      let resolvedFeatureDefaults: Organization['featureDefaults'] | undefined =
         data.feature_defaults || undefined;
 
       // 1. Only fill missing DB fields from Supabase Auth user metadata (never overwrite explicit DB has_gst/values!)
@@ -1446,6 +1446,7 @@ export const SupabaseData = {
     updates: {
       name?: string;
       phone?: string;
+      contactEmail?: string;
       address?: string;
       hasGst?: boolean;
       gstNumber?: string | null;
@@ -1454,7 +1455,7 @@ export const SupabaseData = {
       constitution?: string;
       owners?: string[];
       orgImage?: string | null;
-      featureDefaults?: { barcodeScannerEnabled?: boolean; numpadPosEnabled?: boolean };
+      featureDefaults?: Organization['featureDefaults'];
     }
   ): Promise<Organization> {
     const cleanGst = updates.gstNumber && updates.gstNumber !== 'Not Registered'
@@ -1478,7 +1479,11 @@ export const SupabaseData = {
     if (updates.constitution !== undefined) payload.constitution = updates.constitution || null;
     if (updates.owners !== undefined) payload.owners = updates.owners || [];
     if (updates.orgImage !== undefined) payload.org_image = updates.orgImage || null;
-    if (updates.featureDefaults !== undefined) payload.feature_defaults = updates.featureDefaults;
+    if (updates.contactEmail !== undefined) {
+      const { data: existing, error: readError } = await supabase.from('organizations').select('feature_defaults').eq('id', orgId).single();
+      if (readError) throw new Error(readError.message || 'Could not load organization settings.');
+      payload.feature_defaults = { ...(existing?.feature_defaults || {}), ...(updates.featureDefaults || {}), contactEmail: updates.contactEmail.trim() };
+    } else if (updates.featureDefaults !== undefined) payload.feature_defaults = updates.featureDefaults;
 
     // 1. Update organizations table in Supabase (throw on error so UI never silently diverges)
     const { data, error } = await supabase

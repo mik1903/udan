@@ -1,5 +1,6 @@
 import { supabase, createEphemeralClient } from './supabase';
 import { ImageService } from './imageService';
+import { Organization } from '../types';
 
 export interface UserProfile {
   id: string;
@@ -17,10 +18,7 @@ export interface UserProfile {
   orgImage?: string;
   barcodeScannerEnabled?: boolean;
   numpadPosEnabled?: boolean;
-  orgFeatureDefaults?: {
-    barcodeScannerEnabled?: boolean;
-    numpadPosEnabled?: boolean;
-  };
+  orgFeatureDefaults?: Organization['featureDefaults'];
 }
 
 export interface TeamMember {

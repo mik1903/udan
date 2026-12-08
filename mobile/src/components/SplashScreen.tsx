@@ -99,31 +99,39 @@ export function SplashScreen({ onSessionCheckComplete }: SplashScreenProps) {
     ]).start();
 
     // 3. Crisp modern progress bar
-    Animated.loop(
+    const progressLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(progressAnim, {
           toValue: 1,
           duration: 1100,
           easing: Easing.inOut(Easing.quad),
-          useNativeDriver: false,
+          useNativeDriver: true,
         }),
         Animated.timing(progressAnim, {
           toValue: 0,
           duration: 800,
           easing: Easing.inOut(Easing.quad),
-          useNativeDriver: false,
+          useNativeDriver: true,
         }),
       ])
-    ).start();
+    );
+    progressLoop.start();
 
     let isMounted = true;
+    let sessionTimeout: ReturnType<typeof setTimeout> | undefined;
 
     // 4. Session verification logic matching the splash duration
     async function checkUserSession() {
       try {
         const presentationDuration = new Promise((resolve) => setTimeout(resolve, 1400));
-        const [profile] = await Promise.all([
+        const sessionCheck = Promise.race([
           SupabaseAuth.getCurrentUser(),
+          new Promise<null>((resolve) => {
+            sessionTimeout = setTimeout(() => resolve(null), 12000);
+          }),
+        ]);
+        const [profile] = await Promise.all([
+          sessionCheck,
           presentationDuration,
         ]);
 
@@ -142,12 +150,14 @@ export function SplashScreen({ onSessionCheckComplete }: SplashScreenProps) {
 
     return () => {
       isMounted = false;
+      if (sessionTimeout) clearTimeout(sessionTimeout);
+      progressLoop.stop();
     };
   }, []);
 
-  const progressWidth = progressAnim.interpolate({
+  const progressScale = progressAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: ['0%', '100%'],
+    outputRange: [0, 1],
   });
 
   return (
@@ -217,7 +227,8 @@ export function SplashScreen({ onSessionCheckComplete }: SplashScreenProps) {
             style={[
               styles.progressBar,
               {
-                width: progressWidth,
+                width: '100%',
+                transform: [{ scaleX: progressScale }],
               },
             ]}
           />

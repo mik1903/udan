@@ -29,8 +29,10 @@ import {
   StoreIcon,
   CheckCircleIcon,
   UserIcon,
+  WhatsAppIcon,
 } from './Icons';
-import { Colors } from '../theme/colors';
+import { Colors, Radius } from '../theme/colors';
+import { useResponsive } from '../hooks/useResponsive';
 import { isWeighedOrMeasured, formatQuantityWithUnit } from '../utils/unitHelper';
 import { GstinService, STATE_CODE_MAP, PAN_CONSTITUTION_MAP } from '../services/gstinService';
 import { GstCalculationService } from '../services/gstCalculationService';
@@ -73,6 +75,7 @@ interface CartSheetModalProps {
     customerName?: string,
     customerPhone?: string
   ) => void;
+  onSetCustomerPhone?: (phone: string, name?: string) => void;
 }
 
 export function CartSheetModal({
@@ -101,9 +104,12 @@ export function CartSheetModal({
   customerTradeName,
   customerAddress,
   onSetCustomerGst,
+  onSetCustomerPhone,
 }: CartSheetModalProps) {
   const [internalDiscountType, setInternalDiscountType] = useState<'FIXED' | 'PERCENT'>('PERCENT');
   const isDark = !!isDarkMode;
+  const { width } = useResponsive();
+  const isWide = width >= 640;
   const styles = useMemo(() => createStyles(isDark), [isDark]);
   const [editingItemQty, setEditingItemQty] = useState<{ [id: string]: string }>({});
   const [keyboardHeight, setKeyboardHeight] = useState<number>(0);
@@ -363,15 +369,15 @@ export function CartSheetModal({
   const isKeyboardOpen = keyboardHeight > 0;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <SafeAreaView style={styles.fullScreenBackdrop}>
+    <Modal visible={visible} animationType={isWide ? 'fade' : 'slide'} transparent onRequestClose={onClose}>
+      <SafeAreaView style={[styles.fullScreenBackdrop, isWide && styles.fullScreenBackdropCentered]}>
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={isDark ? '#0B0D13' : '#FFFFFF'} />
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
-          style={styles.keyboardContainer}
+          style={[styles.keyboardContainer, isWide && styles.keyboardContainerCentered]}
         >
-          <View style={[styles.sheetContent, isKeyboardOpen && styles.sheetContentKeyboard]}>
+          <View style={[styles.sheetContent, isKeyboardOpen && styles.sheetContentKeyboard, isWide && styles.sheetContentCentered]}>
             {/* Handle bar */}
             <View style={styles.handleContainer}>
               <View style={styles.handleBar} />
@@ -678,6 +684,47 @@ export function CartSheetModal({
                     </Text>
                   </View>
                 )}
+              </View>
+            )}
+
+            {/* Customer WhatsApp Number (Always available for auto-invoice) */}
+            {cart.length > 0 && onSetCustomerPhone && (
+              <View style={styles.gstCard}>
+                <View style={[styles.gstCardHeader, { marginBottom: 6 }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <WhatsAppIcon size={14} color="#2563EB" />
+                    <Text style={styles.gstCardTitle}>Customer Mobile (Auto SMS Bill)</Text>
+                  </View>
+                  {phoneInput.replace(/\D/g, '').length >= 10 && (
+                    <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#10B981' }}>✓ Ready</Text>
+                  )}
+                </View>
+                <View style={styles.metaInputWrap}>
+                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: isDark ? '#94A3B8' : '#64748B', marginRight: 4 }}>+91</Text>
+                  <TextInput
+                    style={styles.metaTextInput}
+                    placeholder="10-digit mobile number (optional)"
+                    placeholderTextColor="#94A3B8"
+                    keyboardType="phone-pad"
+                    maxLength={13}
+                    value={phoneInput.replace(/\D/g, '').replace(/^91(\d{10})$/, '$1')}
+                    onChangeText={(txt) => {
+                      const digits = txt.replace(/\D/g, '');
+                      setPhoneInput(digits);
+                      onSetCustomerPhone(digits);
+                    }}
+                  />
+                  {phoneInput.length > 0 && (
+                    <TouchableOpacity
+                      onPress={() => {
+                        setPhoneInput('');
+                        onSetCustomerPhone('');
+                      }}
+                    >
+                      <CloseIcon size={13} color="#94A3B8" />
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
             )}
 
@@ -998,16 +1045,34 @@ function createStyles(isDark: boolean) {
   return StyleSheet.create({
     fullScreenBackdrop: {
       flex: 1,
-      backgroundColor: isDark ? '#0B0D13' : '#FFFFFF',
+      backgroundColor: isDark ? '#090B10' : '#FFFFFF',
       paddingTop: 0,
+    },
+    fullScreenBackdropCentered: {
+      backgroundColor: 'rgba(9, 11, 16, 0.65)',
+      justifyContent: 'center',
+      alignItems: 'center',
+      padding: 24,
     },
     keyboardContainer: {
       flex: 1,
-      backgroundColor: isDark ? '#0B0D13' : '#FFFFFF',
+      backgroundColor: isDark ? '#090B10' : '#FFFFFF',
+    },
+    keyboardContainerCentered: {
+      width: '100%',
+      maxWidth: 620,
+      maxHeight: '90%',
+      borderRadius: Radius.xl,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: isDark ? '#242936' : '#E4E7EC',
     },
     sheetContent: {
       flex: 1,
-      backgroundColor: isDark ? '#0B0D13' : '#FFFFFF',
+      backgroundColor: isDark ? '#090B10' : '#FFFFFF',
+    },
+    sheetContentCentered: {
+      borderRadius: Radius.xl,
     },
     sheetContentKeyboard: {
       paddingBottom: 6,

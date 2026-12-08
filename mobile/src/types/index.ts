@@ -20,8 +20,11 @@ export interface Organization {
   constitution?: string;
   owners?: string[];
   featureDefaults?: {
+    contactEmail?: string;
     barcodeScannerEnabled?: boolean;
     numpadPosEnabled?: boolean;
+    messageTemplates?: MessageTemplatesConfig;
+    homeCard?: HomeCardConfig;
   };
 }
 
@@ -164,4 +167,134 @@ export interface PaymentLog {
   isMatched: boolean;
   createdAt: string;
   order?: { orderNumber: string; totalAmount: number };
+}
+
+export interface WhatsAppAutomationStatus {
+  orgId: string;
+  status: 'DISCONNECTED' | 'PAIRING' | 'CONNECTED';
+  phoneNumber?: string | null;
+  pushName?: string | null;
+  ownerWhatsappPhone?: string | null;
+  autoInvoiceOnPaid: boolean;
+  autoLowStockAlert: boolean;
+  autoZReportDaily: boolean;
+  autoHoldOrderReminder: boolean;
+  holdReminderHours: number;
+  dailyReportTime: string;
+  lastConnectedAt?: string | null;
+  lastError?: string | null;
+  qrCode?: string | null;
+  pairingCode?: string | null;
+}
+
+export interface WhatsAppMessageLogItem {
+  id: string;
+  orgId: string;
+  triggerType: 'INVOICE' | 'LOW_STOCK' | 'Z_REPORT' | 'HOLD_REMINDER' | 'TEST' | string;
+  recipient: string;
+  message: string;
+  referenceId?: string | null;
+  status: 'QUEUED' | 'SENT' | 'FAILED' | string;
+  error?: string | null;
+  sentAt?: string | null;
+  createdAt: string;
+}
+
+export interface SmsAutomationConfig {
+  enabled: boolean;
+  ownerSmsPhone: string;
+  autoInvoiceOnPaid: boolean;
+  autoLowStockAlert: boolean;
+  autoZReportDaily: boolean;
+  autoHoldOrderReminder: boolean;
+  planName: string;
+  planType: 'DAILY' | 'PACK';
+  planLimit: number;
+  lowSmsThreshold: number;
+  sentCountToday: number;
+  sentCountPack: number;
+  manualUsedOffset: number;
+  lastResetDate: string;
+  pausedForDate?: string | null;
+  lowAlertDismissedDate?: string | null;
+}
+
+export interface SmsQuotaSnapshot {
+  planName: string;
+  planType: 'DAILY' | 'PACK';
+  limit: number;
+  used: number;
+  remaining: number;
+  lowThreshold: number;
+  isLow: boolean;
+  isExhausted: boolean;
+  isPausedToday: boolean;
+  isLowAlertDismissedToday: boolean;
+  percentUsed: number;
+}
+
+export interface SmsMessageLogItem {
+  id: string;
+  triggerType: 'INVOICE' | 'LOW_STOCK' | 'Z_REPORT' | 'HOLD_REMINDER' | 'TEST';
+  recipient: string;
+  message: string;
+  referenceId?: string;
+  status: 'SENT' | 'FAILED';
+  parts?: number;
+  error?: string;
+  createdAt: string;
+}
+
+export interface MessageTemplatesConfig {
+  whatsappInvoiceTemplate: string;
+  smsInvoiceTemplate: string;
+  holdReminderTemplate: string;
+  updatedAt?: string;
+}
+
+export type HomeCardThemeId = 'obsidian' | 'emerald' | 'indigo' | 'saffron' | 'pearl';
+export type HomeCardLayoutId = 'classic' | 'minimal' | 'split' | 'executive';
+export type HomeCardAccentStyle = 'arc' | 'orb' | 'grid' | 'none';
+export type HomeCardCornerStyle = 'sharp' | 'rounded' | 'soft';
+export type HomeCardTextAlign = 'left' | 'center' | 'right';
+export type HomeCardTextPosition = 'top' | 'center' | 'bottom';
+export type HomeCardHeaderPosition = 'top' | 'bottom';
+export type HomeCardTextScale = 'compact' | 'regular' | 'large';
+
+export type CardElementId = 'name' | 'tag' | 'contact' | 'phone' | 'email' | 'logo';
+export interface CardElementPlacement { x: number; y: number; scale: number }
+export interface HomeCardConfig {
+  templateId?: string;
+  templateArtwork?: string;
+  elementPlacements?: Partial<Record<CardElementId, CardElementPlacement>>;
+  logoCrop?: { zoom: number; x: number; y: number };
+  logoBackground?: 'transparent' | 'white';
+  themeId: HomeCardThemeId;
+  layout?: HomeCardLayoutId;
+  accentStyle?: HomeCardAccentStyle;
+  cornerStyle?: HomeCardCornerStyle;
+  cardDensity?: 'compact' | 'standard' | 'tall';
+  textAlign?: HomeCardTextAlign;
+  textPosition?: HomeCardTextPosition;
+  headerPosition?: HomeCardHeaderPosition;
+  textScale?: HomeCardTextScale;
+  customBgColor?: string;
+  customTextColor?: string;
+  customAccentColor?: string;
+  displayName?: string;
+  badgeText?: string;
+  tagline?: string;
+  contactName?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  footerNote?: string;
+  showStockValueOnHome: boolean;
+  showPhone: boolean;
+  showEmail?: boolean;
+  showAddress: boolean;
+  showGst: boolean;
+  showLogo: boolean;
+  showNeonArc: boolean;
+  updatedAt?: string;
 }

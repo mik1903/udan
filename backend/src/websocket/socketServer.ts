@@ -75,4 +75,10 @@ export const RealtimeEvents = {
   notifyUpiUpdated: (orgId: string, upiAccount: any) => {
     ioInstance?.to(`org:${orgId}`).emit('upi:updated', upiAccount);
   },
+  notifyWhatsAppStatus: (orgId: string, payload: any) => {
+    ioInstance?.to(`org:${orgId}`).emit('whatsapp:status', payload);
+  },
+  notifyWhatsAppMessageLog: (orgId: string, log: any) => {
+    ioInstance?.to(`org:${orgId}`).emit('whatsapp:message_log', log);
+  },
 };

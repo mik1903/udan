@@ -18,9 +18,13 @@ import {
   TrashIcon,
   CheckCircleIcon,
   QrCodeIcon,
+  WhatsAppIcon,
+  CloseIcon,
 } from './Icons';
-import { Colors } from '../theme/colors';
+import { getThemeColors, Radius, TabularNumsStyle, WebInteractiveStyle } from '../theme/colors';
 import { formatQuantityWithUnit } from '../utils/unitHelper';
+import { useResponsive } from '../hooks/useResponsive';
+import { SearchField } from './ui/DesignSystem';
 
 interface FastVendorViewProps {
   products: Product[];
@@ -29,8 +33,8 @@ interface FastVendorViewProps {
   onAddToCart: (product: Product) => void;
   onRemoveFromCart: (productId: string) => void;
   onOpenManualQuantity?: (product: Product) => void;
-  onQuickCashCheckout: () => void;
-  onQuickUpiCheckout: () => void;
+  onQuickCashCheckout: (customerPhone?: string) => void;
+  onQuickUpiCheckout: (customerPhone?: string) => void;
   onAddCustomAmountItem: (amount: number, name?: string) => void;
   onClearCart: () => void;
   onOpenStandardCart: () => void;
@@ -51,8 +55,13 @@ export function FastVendorView({
   onOpenStandardCart,
   isProcessing = false,
 }: FastVendorViewProps) {
+  const theme = getThemeColors(isDarkMode);
+  const { width } = useResponsive();
+  const fastCols = width >= 1100 ? 5 : width >= 760 ? 4 : 3;
+
   const [search, setSearch] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [customerPhone, setCustomerPhone] = useState<string>('');
 
   // Filter products by search and category
   const categories = ['All', ...Array.from(new Set(products.map((p) => p.category || 'General')))];
@@ -76,39 +85,37 @@ export function FastVendorView({
   const quickAmounts = [10, 20, 50, 100, 200, 500];
 
   return (
-    <View style={[styles.container, isDarkMode && { backgroundColor: '#0B0D13' }]}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       {/* Top Bar: Search & Category Filter */}
       <View style={styles.topSection}>
-        <View style={[styles.searchBar, isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' }]}>
-          <SearchIcon size={16} color={isDarkMode ? '#94A3B8' : Colors.muted} />
-          <TextInput
-            style={[styles.searchInput, isDarkMode && { color: '#FFFFFF' }]}
-            placeholder="Fast search items..."
-            placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
-            value={search}
-            onChangeText={setSearch}
-          />
-          {search ? (
-            <TouchableOpacity onPress={() => setSearch('')}>
-              <Text style={{ fontSize: 12, color: isDarkMode ? '#94A3B8' : '#64748B', paddingHorizontal: 6 }}>
-                Clear
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
+        <SearchField
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Fast search items..."
+          isDarkMode={isDarkMode}
+          style={{ marginBottom: 8 }}
+        />
 
         {/* Quick Loose Rupees Add Strip */}
         <View style={styles.quickRupeesRow}>
-          <Text style={[styles.quickRupeesLabel, isDarkMode && { color: '#64748B' }]}>+ QUICK ₹:</Text>
+          <Text style={[styles.quickRupeesLabel, { color: theme.textMuted }]}>+ QUICK ₹:</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rupeeChips}>
             {quickAmounts.map((amt) => (
               <TouchableOpacity
                 key={amt}
-                style={[styles.rupeeChip, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2E3544' }]}
+                style={[
+                  styles.rupeeChip,
+                  { backgroundColor: theme.surface, borderColor: theme.border },
+                  WebInteractiveStyle,
+                ]}
                 onPress={() => onAddCustomAmountItem(amt, `Item ₹${amt}`)}
                 activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`Quick add ₹${amt}`}
               >
-                <Text style={[styles.rupeeChipText, isDarkMode && { color: '#F8FAFC' }]}>+₹{amt}</Text>
+                <Text style={[styles.rupeeChipText, { color: theme.textPrimary }, TabularNumsStyle]}>
+                  +₹{amt}
+                </Text>
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -116,37 +123,43 @@ export function FastVendorView({
 
         {/* Categories Bar */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesRow}>
-          {categories.slice(0, 8).map((cat) => (
-            <TouchableOpacity
-              key={cat}
-              style={[
-                styles.categoryChip,
-                selectedCategory === cat && styles.categoryChipActive,
-                isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' },
-                selectedCategory === cat && isDarkMode && { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
-              ]}
-              onPress={() => setSelectedCategory(cat)}
-            >
-              <Text
+          {categories.slice(0, 8).map((cat) => {
+            const active = selectedCategory === cat;
+            return (
+              <TouchableOpacity
+                key={cat}
                 style={[
-                  styles.categoryChipText,
-                  selectedCategory === cat && styles.categoryChipTextActive,
-                  isDarkMode && { color: '#94A3B8' },
-                  selectedCategory === cat && isDarkMode && { color: '#0F1115' },
+                  styles.categoryChip,
+                  {
+                    backgroundColor: active ? theme.primary : theme.surface,
+                    borderColor: active ? theme.primary : theme.border,
+                  },
+                  WebInteractiveStyle,
                 ]}
+                onPress={() => setSelectedCategory(cat)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
               >
-                {cat}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                <Text
+                  style={[
+                    styles.categoryChipText,
+                    { color: active ? theme.primaryText : theme.textSecondary },
+                  ]}
+                >
+                  {cat}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
       </View>
 
       {/* Touch-Friendly Grid of Fast Products */}
       <FlatList
+        key={`fast-cols-${fastCols}`}
         data={filteredProducts}
         keyExtractor={(item) => item.id}
-        numColumns={3}
+        numColumns={fastCols}
         contentContainerStyle={styles.gridContent}
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => {
@@ -266,6 +279,38 @@ export function FastVendorView({
           </View>
         ) : null}
 
+        {/* Optional Customer Mobile for Auto WhatsApp Invoice */}
+        {cart.length > 0 && (
+          <View
+            style={[
+              styles.fastPhoneRow,
+              isDarkMode && { backgroundColor: '#161922', borderColor: '#2E3544' },
+            ]}
+          >
+            <WhatsAppIcon size={14} color="#2563EB" />
+            <Text style={[styles.fastPhonePrefix, isDarkMode && { color: '#94A3B8' }]}>+91</Text>
+            <TextInput
+              style={[styles.fastPhoneInput, isDarkMode && { color: '#FFFFFF' }]}
+              placeholder="Customer mobile for auto SMS bill (optional)"
+              placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+              keyboardType="phone-pad"
+              maxLength={13}
+              value={customerPhone}
+              onChangeText={(txt) => setCustomerPhone(txt.replace(/\D/g, ''))}
+            />
+            {customerPhone.length >= 10 && (
+              <Text style={{ fontSize: 10, fontWeight: '800', color: '#10B981', marginRight: 6 }}>
+                ⚡ Auto
+              </Text>
+            )}
+            {customerPhone.length > 0 && (
+              <TouchableOpacity onPress={() => setCustomerPhone('')}>
+                <CloseIcon size={13} color="#94A3B8" />
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
         {/* Total & Quick Action Buttons */}
         <View style={styles.checkoutActionsRow}>
           <TouchableOpacity
@@ -289,7 +334,11 @@ export function FastVendorView({
                 isDarkMode && { backgroundColor: '#FFFFFF' },
                 (cart.length === 0 || isProcessing) && styles.disabledBtn,
               ]}
-              onPress={onQuickUpiCheckout}
+              onPress={() => {
+                const ph = customerPhone.trim() || undefined;
+                onQuickUpiCheckout(ph);
+                setCustomerPhone('');
+              }}
               disabled={cart.length === 0 || isProcessing}
               activeOpacity={0.85}
             >
@@ -303,7 +352,11 @@ export function FastVendorView({
                 styles.cashSpeedBtn,
                 (cart.length === 0 || isProcessing) && styles.disabledBtn,
               ]}
-              onPress={onQuickCashCheckout}
+              onPress={() => {
+                const ph = customerPhone.trim() || undefined;
+                onQuickCashCheckout(ph);
+                setCustomerPhone('');
+              }}
               disabled={cart.length === 0 || isProcessing}
               activeOpacity={0.85}
             >
@@ -574,5 +627,30 @@ const styles = StyleSheet.create({
   },
   disabledBtn: {
     opacity: 0.4,
+  },
+  fastPhoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    height: 36,
+    marginBottom: 10,
+  },
+  fastPhonePrefix: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+    marginLeft: 6,
+    marginRight: 6,
+  },
+  fastPhoneInput: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#0F172A',
+    paddingVertical: 0,
   },
 });

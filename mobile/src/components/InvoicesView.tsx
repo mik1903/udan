@@ -4,18 +4,14 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  TextInput,
   FlatList,
   RefreshControl,
   Modal,
   ScrollView,
   Platform,
-  Alert,
 } from 'react-native';
-import { Order, OrderItem } from '../types';
+import { Order } from '../types';
 import {
-  SearchIcon,
-  CloseIcon,
   WhatsAppIcon,
   PrinterIcon,
   EyeIcon,
@@ -27,10 +23,24 @@ import {
   SplitIcon,
   FileTextIcon,
   ChevronRightIcon,
+  CloseIcon,
 } from './Icons';
-import { Colors } from '../theme/colors';
+import {
+  getThemeColors,
+  Radius,
+  TabularNumsStyle,
+  WebInteractiveStyle,
+} from '../theme/colors';
 import { formatQuantityWithUnit } from '../utils/unitHelper';
 import { sanitizeHoldNote } from '../utils/gstHelper';
+import { confirmPlatformAction } from '../utils/platformAlert';
+import { useResponsive } from '../hooks/useResponsive';
+import {
+  EmptyState,
+  FadeInSlide,
+  SearchField,
+  StatusBadge,
+} from './ui/DesignSystem';
 
 interface InvoicesViewProps {
   orders: Order[];
@@ -48,7 +58,6 @@ type FilterType = 'ALL' | 'PAID' | 'UPI' | 'CASH' | 'SPLIT' | 'PENDING' | 'CANCE
 
 export function InvoicesView({
   orders,
-  organization,
   isOwner = false,
   onDeleteOrder,
   onOpenWhatsAppInvoice,
@@ -57,17 +66,20 @@ export function InvoicesView({
   isRefreshing = false,
   isDarkMode = false,
 }: InvoicesViewProps) {
+  const theme = getThemeColors(isDarkMode);
+  const { width, isDesktop, isTablet } = useResponsive();
+  const numColumns = width >= 880 ? 2 : 1;
+  const isWide = isDesktop || isTablet;
+
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<FilterType>('ALL');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
-  // Exclude soft-deleted orders so deleted invoices disappear from Invoices & move to Profile Recycle Bin
   const activeOrders = useMemo(
     () => orders.filter((o) => o.paymentStatus !== 'DELETED'),
     [orders],
   );
 
-  // Compute KPI statistics
   const stats = useMemo(() => {
     const paid = activeOrders.filter((o) => o.paymentStatus === 'PAID');
     const totalRevenue = paid.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
@@ -94,10 +106,8 @@ export function InvoicesView({
     };
   }, [activeOrders]);
 
-  // Filter & Search Logic
   const filteredOrders = useMemo(() => {
     return activeOrders.filter((o) => {
-      // 1. Filter Tab
       if (activeFilter === 'PAID' && o.paymentStatus !== 'PAID') return false;
       if (activeFilter === 'PENDING' && o.paymentStatus !== 'PENDING' && o.paymentStatus !== 'HOLD') return false;
       if (activeFilter === 'CANCELLED' && o.paymentStatus !== 'CANCELLED') return false;
@@ -105,29 +115,20 @@ export function InvoicesView({
       if (activeFilter === 'CASH' && (o.paymentStatus !== 'PAID' || o.paymentMode !== 'CASH')) return false;
       if (activeFilter === 'SPLIT' && (o.paymentStatus !== 'PAID' || o.paymentMode !== 'SPLIT')) return false;
 
-      // 2. Search Query
       if (searchQuery.trim()) {
         const query = searchQuery.trim().toLowerCase();
         const orderNum = (o.orderNumber || '').toLowerCase();
         const note = (sanitizeHoldNote(o.holdNote) || '').toLowerCase();
         const hasItem = o.items?.some((it) => (it.productName || '').toLowerCase().includes(query));
         const amountStr = (o.totalAmount || 0).toString();
-
-        if (
-          !orderNum.includes(query) &&
-          !note.includes(query) &&
-          !amountStr.includes(query) &&
-          !hasItem
-        ) {
+        if (!orderNum.includes(query) && !note.includes(query) && !amountStr.includes(query) && !hasItem) {
           return false;
         }
       }
-
       return true;
     });
   }, [activeOrders, activeFilter, searchQuery]);
 
-  // Counts for filter pills
   const counts = useMemo(() => {
     const paid = activeOrders.filter((o) => o.paymentStatus === 'PAID');
     return {
@@ -141,25 +142,34 @@ export function InvoicesView({
     };
   }, [activeOrders]);
 
-  const confirmDeleteCancelledOrder = (order: Order) => {
-    if (!isOwner || !onDeleteOrder || order.paymentStatus !== 'CANCELLED') return;
-    Alert.alert(
-      'Delete Cancelled Invoice',
-      `Remove cancelled invoice #${order.orderNumber} from active invoices? You can restore it anytime from Profile.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            if (selectedOrder?.id === order.id) {
-              setSelectedOrder(null);
-            }
-            void onDeleteOrder(order.id, order.orderNumber);
-          },
-        },
-      ],
-    );
+  const filterTabs: Array<{ key: FilterType; label: string; count: number; show?: boolean }> = [
+    { key: 'ALL', label: 'All', count: counts.all, show: true },
+    { key: 'PAID', label: 'Paid', count: counts.paid, show: true },
+    { key: 'UPI', label: 'UPI', count: counts.upi, show: true },
+    { key: 'CASH', label: 'Cash', count: counts.cash, show: true },
+    { key: 'SPLIT', label: 'Split', count: counts.split, show: true },
+    { key: 'PENDING', label: 'Pending', count: counts.pending, show: counts.pending > 0 },
+    { key: 'CANCELLED', label: 'Cancelled', count: counts.cancelled, show: counts.cancelled > 0 },
+  ];
+
+  const confirmDeleteOrder = (order: Order) => {
+    if (!isOwner || !onDeleteOrder) return;
+    if (order.paymentStatus !== 'CANCELLED' && order.paymentStatus !== 'PAID') return;
+    const isPaid = order.paymentStatus === 'PAID';
+    confirmPlatformAction({
+      title: isPaid ? 'Delete Paid Invoice' : 'Delete Cancelled Invoice',
+      message: isPaid
+        ? `Remove paid invoice #${order.orderNumber} (₹${order.totalAmount.toFixed(2)}) and restore its sold items back to stock? You can restore it anytime from Profile.`
+        : `Remove cancelled invoice #${order.orderNumber} from active invoices? You can restore it anytime from Profile.`,
+      confirmText: isPaid ? 'Delete & Restore Stock' : 'Delete',
+      destructive: true,
+      onConfirm: () => {
+        if (selectedOrder?.id === order.id) {
+          setSelectedOrder(null);
+        }
+        return onDeleteOrder(order.id, order.orderNumber);
+      },
+    });
   };
 
   const formatDate = (isoString?: string) => {
@@ -173,9 +183,7 @@ export function InvoicesView({
         d.getFullYear() === now.getFullYear();
 
       const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      if (isToday) {
-        return `Today, ${timeStr}`;
-      }
+      if (isToday) return `Today, ${timeStr}`;
       const dateStr = d.toLocaleDateString([], { day: 'numeric', month: 'short' });
       return `${dateStr}, ${timeStr}`;
     } catch {
@@ -187,169 +195,162 @@ export function InvoicesView({
     const isPaid = item.paymentStatus === 'PAID';
     const isPending = item.paymentStatus === 'PENDING' || item.paymentStatus === 'HOLD';
     const itemCount = item.items?.length || 0;
+    const statusTone = isPaid ? 'success' : isPending ? 'warning' : 'danger';
 
     return (
       <TouchableOpacity
-        style={[styles.invoiceCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}
+        style={[
+          styles.invoiceCard,
+          numColumns === 2 && styles.invoiceCardHalf,
+          { backgroundColor: theme.surface, borderColor: theme.border },
+          WebInteractiveStyle,
+        ]}
         onPress={() => setSelectedOrder(item)}
         activeOpacity={0.88}
+        accessibilityRole="button"
+        accessibilityLabel={`Invoice ${item.orderNumber}, ₹${item.totalAmount.toFixed(2)}`}
       >
-        {/* Top Header Row */}
         <View style={styles.cardHeaderRow}>
           <View style={styles.invoiceIdWrapper}>
-            <FileTextIcon size={14} color={isDarkMode ? '#FFFFFF' : '#000000'} strokeWidth={2.2} />
-            <Text style={[styles.invoiceIdText, isDarkMode && { color: '#FFFFFF' }]}>#{item.orderNumber}</Text>
+            <FileTextIcon size={14} color={theme.textPrimary} strokeWidth={2.2} />
+            <Text style={[styles.invoiceIdText, { color: theme.textPrimary }, TabularNumsStyle]}>
+              #{item.orderNumber}
+            </Text>
           </View>
 
           <View style={styles.statusAndTimeRow}>
-            <Text style={[styles.timestampText, isDarkMode && { color: '#94A3B8' }]}>{formatDate(item.createdAt)}</Text>
-            <View
-              style={[
-                styles.statusBadge,
-                isPaid && (isDarkMode ? { backgroundColor: 'rgba(16, 185, 129, 0.15)' } : styles.statusBadgePaid),
-                isPending && (isDarkMode ? { backgroundColor: 'rgba(245, 158, 11, 0.15)' } : styles.statusBadgePending),
-                !isPaid && !isPending && (isDarkMode ? { backgroundColor: 'rgba(239, 68, 68, 0.15)' } : styles.statusBadgeCancelled),
-              ]}
-            >
-              <View
-                style={[
-                  styles.statusDot,
-                  isPaid && styles.statusDotPaid,
-                  isPending && styles.statusDotPending,
-                  !isPaid && !isPending && styles.statusDotCancelled,
-                ]}
-              />
-              <Text
-                style={[
-                  styles.statusText,
-                  isPaid && (isDarkMode ? { color: '#34D399' } : styles.statusTextPaid),
-                  isPending && (isDarkMode ? { color: '#FBBF24' } : styles.statusTextPending),
-                  !isPaid && !isPending && (isDarkMode ? { color: '#F87171' } : styles.statusTextCancelled),
-                ]}
-              >
-                {item.paymentStatus}
-              </Text>
-            </View>
+            <Text style={[styles.timestampText, { color: theme.textMuted }]}>
+              {formatDate(item.createdAt)}
+            </Text>
+            <StatusBadge label={item.paymentStatus} tone={statusTone} dot isDarkMode={isDarkMode} />
           </View>
         </View>
 
-        {/* Amount & Payment Mode Row */}
         <View style={styles.cardMainRow}>
           <View style={styles.amountBlock}>
-            <Text style={[styles.currencySymbol, isDarkMode && { color: '#FFFFFF' }]}>₹</Text>
-            <Text style={[styles.totalAmountText, isDarkMode && { color: '#FFFFFF' }]}>{item.totalAmount.toFixed(2)}</Text>
+            <Text style={[styles.currencySymbol, { color: theme.textPrimary }]}>₹</Text>
+            <Text style={[styles.totalAmountText, { color: theme.textPrimary }, TabularNumsStyle]}>
+              {item.totalAmount.toFixed(2)}
+            </Text>
           </View>
 
-          <View style={[styles.paymentModePill, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}>
+          <View
+            style={[
+              styles.paymentModePill,
+              { backgroundColor: theme.surfaceRaised, borderColor: theme.border },
+            ]}
+          >
             {item.paymentMode === 'UPI' && (
               <>
-                <QrCodeIcon size={12} color={isDarkMode ? '#FFFFFF' : '#111827'} strokeWidth={2.4} />
-                <Text style={[styles.paymentModeText, { color: isDarkMode ? '#FFFFFF' : '#111827' }]}>UPI</Text>
+                <QrCodeIcon size={12} color={theme.textPrimary} strokeWidth={2.3} />
+                <Text style={[styles.paymentModeText, { color: theme.textPrimary }]}>UPI</Text>
               </>
             )}
             {item.paymentMode === 'CASH' && (
               <>
-                <BanknoteIcon size={12} color={isDarkMode ? '#34D399' : '#065F46'} strokeWidth={2.2} />
-                <Text style={[styles.paymentModeText, { color: isDarkMode ? '#34D399' : '#065F46' }]}>CASH</Text>
+                <BanknoteIcon size={12} color={theme.greenText} strokeWidth={2.2} />
+                <Text style={[styles.paymentModeText, { color: theme.greenText }]}>CASH</Text>
               </>
             )}
             {item.paymentMode === 'SPLIT' && (
               <>
-                <SplitIcon size={12} color={isDarkMode ? '#FBBF24' : '#92400E'} strokeWidth={2.2} />
-                <Text style={[styles.paymentModeText, { color: isDarkMode ? '#FBBF24' : '#92400E' }]}>SPLIT</Text>
+                <SplitIcon size={12} color={theme.amberText} strokeWidth={2.2} />
+                <Text style={[styles.paymentModeText, { color: theme.amberText }]}>SPLIT</Text>
               </>
             )}
           </View>
         </View>
 
-        {/* Items Summary Row */}
-        {item.items && item.items.length > 0 ? (
-          <View style={[styles.itemsSummaryRow, isDarkMode && { backgroundColor: '#20232B' }]}>
-            <Text style={[styles.itemsSummaryText, isDarkMode && { color: '#94A3B8' }]} numberOfLines={1}>
-              {item.items.map((it) => `${it.quantity < 1 ? formatQuantityWithUnit(it.quantity, 'KG') : `${it.quantity}×`} ${it.productName}`).join('  ·  ')}
+        <View style={[styles.itemsSummaryRow, { backgroundColor: theme.surfaceRaised }]}>
+          <Text style={[styles.itemsSummaryText, { color: theme.textSecondary }]} numberOfLines={1}>
+            {item.items && item.items.length > 0
+              ? item.items
+                  .map((it) => `${it.quantity < 1 ? formatQuantityWithUnit(it.quantity, 'KG') : `${it.quantity}×`} ${it.productName}`)
+                  .join('  ·  ')
+              : sanitizeHoldNote(item.holdNote) || '1× Quick Sale'}
+          </Text>
+          <View style={[styles.itemCountBadge, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Text style={[styles.itemCountBadgeText, { color: theme.textPrimary }]}>
+              {item.items && item.items.length > 0
+                ? `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`
+                : '1 item'}
             </Text>
-            <View style={[styles.itemCountBadge, isDarkMode && { backgroundColor: '#2A2E39' }]}>
-              <Text style={[styles.itemCountBadgeText, isDarkMode && { color: '#FFFFFF' }]}>
-                {itemCount} {itemCount === 1 ? 'item' : 'items'}
-              </Text>
-            </View>
           </View>
-        ) : (
-          <View style={[styles.itemsSummaryRow, isDarkMode && { backgroundColor: '#20232B' }]}>
-            <Text style={[styles.itemsSummaryText, isDarkMode && { color: '#94A3B8' }]} numberOfLines={1}>
-              {sanitizeHoldNote(item.holdNote) || '1× Quick Sale'}
-            </Text>
-            <View style={[styles.itemCountBadge, isDarkMode && { backgroundColor: '#2A2E39' }]}>
-              <Text style={[styles.itemCountBadgeText, isDarkMode && { color: '#FFFFFF' }]}>
-                1 item
-              </Text>
-            </View>
-          </View>
-        )}
+        </View>
 
-        {/* Customer Note if present */}
         {sanitizeHoldNote(item.holdNote) ? (
-          <View style={[styles.noteBox, isDarkMode && { backgroundColor: 'rgba(245, 158, 11, 0.15)', borderColor: 'rgba(245, 158, 11, 0.3)' }]}>
-            <Text style={[styles.noteText, isDarkMode && { color: '#FBBF24' }]} numberOfLines={1}>
+          <View style={[styles.noteBox, { backgroundColor: theme.amberBg, borderColor: theme.amberBorder }]}>
+            <Text style={[styles.noteText, { color: theme.amberText }]} numberOfLines={1}>
               Note: {sanitizeHoldNote(item.holdNote)}
             </Text>
           </View>
         ) : null}
 
-        {/* Action Buttons Row */}
-        <View style={[styles.cardActionsRow, isDarkMode && { borderTopColor: '#20232B' }]}>
+        <View style={[styles.cardActionsRow, { borderTopColor: theme.borderLight }]}>
           <TouchableOpacity
             style={[
               styles.actionBtnWhatsApp,
-              isDarkMode && { backgroundColor: 'rgba(16, 185, 129, 0.15)', borderColor: 'rgba(16, 185, 129, 0.30)' },
+              { backgroundColor: theme.greenBg, borderColor: theme.greenBorder },
+              WebInteractiveStyle,
             ]}
             onPress={(e) => {
               e.stopPropagation();
               onOpenWhatsAppInvoice(item);
             }}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={`Send WhatsApp bill for invoice ${item.orderNumber}`}
           >
-            <WhatsAppIcon size={13} color={isDarkMode ? '#34D399' : '#065F46'} strokeWidth={2.2} />
-            <Text style={[styles.actionBtnWhatsAppText, isDarkMode && { color: '#34D399' }]}>WhatsApp Bill</Text>
+            <WhatsAppIcon size={13} color={theme.greenText} strokeWidth={2.2} />
+            <Text style={[styles.actionBtnWhatsAppText, { color: theme.greenText }]}>WhatsApp Bill</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.actionBtnPrint, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}
+            style={[
+              styles.actionBtnIcon,
+              { backgroundColor: theme.surfaceRaised, borderColor: theme.border },
+              WebInteractiveStyle,
+            ]}
             onPress={(e) => {
               e.stopPropagation();
               onOpenThermalPrint(item);
             }}
             activeOpacity={0.8}
+            accessibilityRole="button"
             accessibilityLabel="Print invoice"
           >
-            <PrinterIcon size={14} color={isDarkMode ? '#FFFFFF' : '#111827'} strokeWidth={2.2} />
+            <PrinterIcon size={14} color={theme.textPrimary} strokeWidth={2.2} />
           </TouchableOpacity>
 
-          {isOwner && item.paymentStatus === 'CANCELLED' && onDeleteOrder && (
+          {isOwner && (item.paymentStatus === 'CANCELLED' || item.paymentStatus === 'PAID') && onDeleteOrder && (
             <TouchableOpacity
               style={[
-                styles.actionBtnDelete,
-                isDarkMode && { backgroundColor: 'rgba(239, 68, 68, 0.15)', borderColor: 'rgba(248, 113, 113, 0.30)' },
+                styles.actionBtnIcon,
+                { backgroundColor: theme.redBg, borderColor: theme.redBorder },
+                WebInteractiveStyle,
               ]}
               onPress={(e) => {
                 e.stopPropagation();
-                confirmDeleteCancelledOrder(item);
+                confirmDeleteOrder(item);
               }}
               activeOpacity={0.8}
-              accessibilityLabel="Delete cancelled invoice"
+              accessibilityRole="button"
+              accessibilityLabel={item.paymentStatus === 'PAID' ? 'Delete paid invoice' : 'Delete cancelled invoice'}
             >
-              <TrashIcon size={14} color={isDarkMode ? '#F87171' : '#991B1B'} strokeWidth={2.2} />
+              <TrashIcon size={14} color={theme.redText} strokeWidth={2.2} />
             </TouchableOpacity>
           )}
 
           <TouchableOpacity
-            style={styles.actionBtnDetails}
+            style={[styles.actionBtnDetails, WebInteractiveStyle]}
             onPress={() => setSelectedOrder(item)}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="View invoice details"
           >
-            <EyeIcon size={13} color={isDarkMode ? '#94A3B8' : '#475569'} strokeWidth={2.2} />
-            <Text style={[styles.actionBtnDetailsText, isDarkMode && { color: '#94A3B8' }]}>Details</Text>
-            <ChevronRightIcon size={12} color={isDarkMode ? '#64748B' : '#64748B'} />
+            <EyeIcon size={13} color={theme.textMuted} strokeWidth={2.2} />
+            <Text style={[styles.actionBtnDetailsText, { color: theme.textMuted }]}>Details</Text>
+            <ChevronRightIcon size={12} color={theme.textSubtle} />
           </TouchableOpacity>
         </View>
       </TouchableOpacity>
@@ -357,391 +358,359 @@ export function InvoicesView({
   };
 
   return (
-    <View style={[styles.container, isDarkMode && { backgroundColor: '#0B0D13' }]}>
-      {/* Invoices List with Integrated Scrolling Header */}
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <FlatList
+        key={`inv-list-${numColumns}`}
         data={filteredOrders}
         keyExtractor={(item) => item.id}
+        numColumns={numColumns}
+        columnWrapperStyle={numColumns === 2 ? styles.gridRow : undefined}
         renderItem={renderInvoiceCard}
-        contentContainerStyle={[styles.listContent, isDarkMode && { backgroundColor: '#0B0D13' }]}
+        contentContainerStyle={[
+          styles.listContent,
+          isWide && styles.listContentWide,
+        ]}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={
-          <View style={styles.headerComponentContainer}>
-            {/* Top Header Section */}
+          <FadeInSlide offset={6} style={styles.headerComponentContainer}>
             <View style={styles.headerTitleRow}>
               <View>
-                <Text style={[styles.headerTitle, isDarkMode && { color: '#FFFFFF' }]}>Invoices</Text>
-                <Text style={[styles.headerSub, isDarkMode && { color: '#94A3B8' }]}>Store billing records & receipts</Text>
+                <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Invoices</Text>
+                <Text style={[styles.headerSub, { color: theme.textMuted }]}>
+                  Store billing records, GST receipts & WhatsApp shares
+                </Text>
               </View>
-              <View style={[styles.totalBadge, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39', borderWidth: 1 }]}>
-                <Text style={[styles.totalBadgeNum, isDarkMode && { color: '#FFFFFF' }]}>{stats.totalCount}</Text>
-                <Text style={[styles.totalBadgeLabel, isDarkMode && { color: '#94A3B8' }]}>Total Paid</Text>
+              <View
+                style={[
+                  styles.totalBadge,
+                  { backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              >
+                <Text style={[styles.totalBadgeNum, { color: theme.textPrimary }, TabularNumsStyle]}>
+                  {stats.totalCount}
+                </Text>
+                <Text style={[styles.totalBadgeLabel, { color: theme.textMuted }]}>Total Paid</Text>
               </View>
             </View>
 
-            {/* KPI Mini Summary Row */}
             <View style={styles.kpiRow}>
-              <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-                <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>TODAY'S REVENUE</Text>
-                <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>₹{stats.todayRevenue.toFixed(0)}</Text>
-                <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>{stats.todayCount} bills today</Text>
+              <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <Text style={[styles.kpiLabel, { color: theme.textMuted }]}>TODAY'S REVENUE</Text>
+                <Text style={[styles.kpiValue, { color: theme.textPrimary }, TabularNumsStyle]}>
+                  ₹{stats.todayRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                </Text>
+                <Text style={[styles.kpiSub, { color: theme.textSubtle }]}>
+                  {stats.todayCount} {stats.todayCount === 1 ? 'bill' : 'bills'} today
+                </Text>
               </View>
 
-              <View style={[styles.kpiCard, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-                <Text style={[styles.kpiLabel, isDarkMode && { color: '#94A3B8' }]}>TOTAL REVENUE</Text>
-                <Text style={[styles.kpiValue, isDarkMode && { color: '#FFFFFF' }]}>₹{stats.totalRevenue.toFixed(0)}</Text>
-                <Text style={[styles.kpiSub, isDarkMode && { color: '#64748B' }]}>Avg. ₹{stats.avgBill.toFixed(0)} / bill</Text>
+              <View style={[styles.kpiCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <Text style={[styles.kpiLabel, { color: theme.textMuted }]}>TOTAL REVENUE</Text>
+                <Text style={[styles.kpiValue, { color: theme.textPrimary }, TabularNumsStyle]}>
+                  ₹{stats.totalRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                </Text>
+                <Text style={[styles.kpiSub, { color: theme.textSubtle }, TabularNumsStyle]}>
+                  Avg. ₹{stats.avgBill.toFixed(0)} / bill
+                </Text>
               </View>
             </View>
 
-            {/* Search Bar */}
-            <View style={[styles.searchBar, isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' }]}>
-              <SearchIcon size={16} color={isDarkMode ? '#94A3B8' : '#64748B'} />
-              <TextInput
-                style={[styles.searchInput, isDarkMode && { color: '#FFFFFF' }]}
-                placeholder="Search invoice #, items, notes..."
-                placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                returnKeyType="search"
-              />
-              {searchQuery.length > 0 && (
-                <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <CloseIcon size={14} color={isDarkMode ? '#94A3B8' : '#64748B'} />
-                </TouchableOpacity>
-              )}
-            </View>
+            <SearchField
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search invoice #, items, amount, or notes..."
+              isDarkMode={isDarkMode}
+              returnKeyType="search"
+              style={{ marginBottom: 10 }}
+            />
 
-            {/* Filter Tabs */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               style={styles.filterScrollWrapper}
               contentContainerStyle={styles.filterScroll}
             >
-              <TouchableOpacity
-                style={[
-                  styles.filterPill,
-                  activeFilter === 'ALL' && styles.filterPillActive,
-                  isDarkMode && (activeFilter === 'ALL'
-                    ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                    : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-                ]}
-                onPress={() => setActiveFilter('ALL')}
-                activeOpacity={0.8}
-              >
-                <Text style={[
-                  styles.filterPillText,
-                  activeFilter === 'ALL' && styles.filterPillTextActive,
-                  isDarkMode && (activeFilter === 'ALL' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-                ]}>
-                  All ({counts.all})
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.filterPill,
-                  activeFilter === 'PAID' && styles.filterPillActive,
-                  isDarkMode && (activeFilter === 'PAID'
-                    ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                    : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-                ]}
-                onPress={() => setActiveFilter('PAID')}
-                activeOpacity={0.8}
-              >
-                <Text style={[
-                  styles.filterPillText,
-                  activeFilter === 'PAID' && styles.filterPillTextActive,
-                  isDarkMode && (activeFilter === 'PAID' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-                ]}>
-                  Paid ({counts.paid})
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.filterPill,
-                  activeFilter === 'UPI' && styles.filterPillActive,
-                  isDarkMode && (activeFilter === 'UPI'
-                    ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                    : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-                ]}
-                onPress={() => setActiveFilter('UPI')}
-                activeOpacity={0.8}
-              >
-                <Text style={[
-                  styles.filterPillText,
-                  activeFilter === 'UPI' && styles.filterPillTextActive,
-                  isDarkMode && (activeFilter === 'UPI' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-                ]}>
-                  UPI ({counts.upi})
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.filterPill,
-                  activeFilter === 'CASH' && styles.filterPillActive,
-                  isDarkMode && (activeFilter === 'CASH'
-                    ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                    : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-                ]}
-                onPress={() => setActiveFilter('CASH')}
-                activeOpacity={0.8}
-              >
-                <Text style={[
-                  styles.filterPillText,
-                  activeFilter === 'CASH' && styles.filterPillTextActive,
-                  isDarkMode && (activeFilter === 'CASH' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-                ]}>
-                  Cash ({counts.cash})
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.filterPill,
-                  activeFilter === 'SPLIT' && styles.filterPillActive,
-                  isDarkMode && (activeFilter === 'SPLIT'
-                    ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                    : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-                ]}
-                onPress={() => setActiveFilter('SPLIT')}
-                activeOpacity={0.8}
-              >
-                <Text style={[
-                  styles.filterPillText,
-                  activeFilter === 'SPLIT' && styles.filterPillTextActive,
-                  isDarkMode && (activeFilter === 'SPLIT' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-                ]}>
-                  Split ({counts.split})
-                </Text>
-              </TouchableOpacity>
-
-              {counts.pending > 0 && (
-                <TouchableOpacity
-                  style={[
-                    styles.filterPill,
-                    activeFilter === 'PENDING' && styles.filterPillActive,
-                    isDarkMode && (activeFilter === 'PENDING'
-                      ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                      : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-                  ]}
-                  onPress={() => setActiveFilter('PENDING')}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[
-                    styles.filterPillText,
-                    activeFilter === 'PENDING' && styles.filterPillTextActive,
-                    isDarkMode && (activeFilter === 'PENDING' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-                  ]}>
-                    Pending ({counts.pending})
-                  </Text>
-                </TouchableOpacity>
-              )}
-
-              {counts.cancelled > 0 && (
-                <TouchableOpacity
-                  style={[
-                    styles.filterPill,
-                    activeFilter === 'CANCELLED' && styles.filterPillActive,
-                    isDarkMode && (activeFilter === 'CANCELLED'
-                      ? { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' }
-                      : { backgroundColor: '#16181F', borderColor: '#2A2E39' }),
-                  ]}
-                  onPress={() => setActiveFilter('CANCELLED')}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[
-                    styles.filterPillText,
-                    activeFilter === 'CANCELLED' && styles.filterPillTextActive,
-                    isDarkMode && (activeFilter === 'CANCELLED' ? { color: '#0F1115' } : { color: '#94A3B8' }),
-                  ]}>
-                    Cancelled ({counts.cancelled})
-                  </Text>
-                </TouchableOpacity>
-              )}
+              {filterTabs
+                .filter((t) => t.show)
+                .map((tab) => {
+                  const isActive = activeFilter === tab.key;
+                  return (
+                    <TouchableOpacity
+                      key={tab.key}
+                      style={[
+                        styles.filterPill,
+                        {
+                          backgroundColor: isActive ? theme.primary : theme.surface,
+                          borderColor: isActive ? theme.primary : theme.border,
+                        },
+                        WebInteractiveStyle,
+                      ]}
+                      onPress={() => setActiveFilter(tab.key)}
+                      activeOpacity={0.8}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: isActive }}
+                    >
+                      <Text
+                        style={[
+                          styles.filterPillText,
+                          { color: isActive ? theme.primaryText : theme.textSecondary },
+                          isActive && { fontWeight: '700' },
+                        ]}
+                      >
+                        {tab.label} ({tab.count})
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
             </ScrollView>
-          </View>
+          </FadeInSlide>
         }
         refreshControl={
           onRefresh ? (
-            <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} tintColor={isDarkMode ? '#FFFFFF' : '#000000'} />
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={onRefresh}
+              tintColor={theme.primary}
+            />
           ) : undefined
         }
         ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <View style={[styles.emptyIconCircle, isDarkMode && { backgroundColor: '#1E212B' }]}>
-              <FileTextIcon size={28} color={isDarkMode ? '#64748B' : '#94A3B8'} strokeWidth={1.8} />
-            </View>
-            <Text style={[styles.emptyTitle, isDarkMode && { color: '#FFFFFF' }]}>No Invoices Found</Text>
-            <Text style={[styles.emptySub, isDarkMode && { color: '#94A3B8' }]}>
-              {searchQuery.trim()
-                ? `No invoices match "${searchQuery}".`
-                : 'Complete orders in the Bill tab to generate customer invoices.'}
-            </Text>
-          </View>
+          <EmptyState
+            isDarkMode={isDarkMode}
+            icon={<FileTextIcon size={26} color={theme.textMuted} strokeWidth={1.8} />}
+            title="No invoices found"
+            subtitle={
+              searchQuery.trim()
+                ? `No invoices match "${searchQuery}". Try searching by invoice number or item name.`
+                : 'Complete orders in the Bill tab to generate customer invoices and receipts.'
+            }
+            actionLabel={searchQuery.trim() || activeFilter !== 'ALL' ? 'Clear Filters' : undefined}
+            onAction={
+              searchQuery.trim() || activeFilter !== 'ALL'
+                ? () => {
+                    setSearchQuery('');
+                    setActiveFilter('ALL');
+                  }
+                : undefined
+            }
+          />
         }
       />
 
-      {/* ===================== INVOICE DETAIL MODAL ===================== */}
-      <Modal visible={!!selectedOrder} animationType="slide" transparent onRequestClose={() => setSelectedOrder(null)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, isDarkMode && { backgroundColor: '#16181F', borderTopWidth: 1, borderColor: '#2A2E39' }]}>
-            {/* Modal Header */}
-            <View style={[styles.modalHeader, isDarkMode && { borderBottomColor: '#20232B' }]}>
+      {/* Invoice Detail Modal */}
+      <Modal
+        visible={!!selectedOrder}
+        animationType={isWide ? 'fade' : 'slide'}
+        transparent
+        onRequestClose={() => setSelectedOrder(null)}
+      >
+        <View style={[styles.modalBackdrop, isWide && styles.modalBackdropCentered]}>
+          <View
+            style={[
+              styles.modalCard,
+              isWide && styles.modalCardCentered,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+          >
+            <View style={[styles.modalHeader, { borderBottomColor: theme.borderLight }]}>
               <View>
-                <Text style={[styles.modalInvoiceTitle, isDarkMode && { color: '#FFFFFF' }]}>Invoice #{selectedOrder?.orderNumber}</Text>
-                <Text style={[styles.modalInvoiceDate, isDarkMode && { color: '#94A3B8' }]}>{formatDate(selectedOrder?.createdAt)}</Text>
+                <Text style={[styles.modalInvoiceTitle, { color: theme.textPrimary }, TabularNumsStyle]}>
+                  Invoice #{selectedOrder?.orderNumber}
+                </Text>
+                <Text style={[styles.modalInvoiceDate, { color: theme.textMuted }]}>
+                  {formatDate(selectedOrder?.createdAt)}
+                </Text>
               </View>
               <TouchableOpacity
-                style={[styles.modalCloseBtn, isDarkMode && { backgroundColor: '#20232B', borderWidth: 1, borderColor: '#2A2E39' }]}
+                style={[
+                  styles.modalCloseBtn,
+                  { backgroundColor: theme.surfaceRaised, borderColor: theme.border },
+                  WebInteractiveStyle,
+                ]}
                 onPress={() => setSelectedOrder(null)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Close invoice details"
               >
-                <CloseIcon size={18} color={isDarkMode ? '#FFFFFF' : '#111827'} />
+                <CloseIcon size={18} color={theme.textPrimary} />
               </TouchableOpacity>
             </View>
 
             <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false}>
-              {/* Payment Status Banner */}
-              <View style={[styles.modalStatusBanner, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}>
+              <View
+                style={[
+                  styles.modalStatusBanner,
+                  { backgroundColor: theme.surfaceRaised, borderColor: theme.border },
+                ]}
+              >
                 <View style={styles.modalStatusLeft}>
                   {selectedOrder?.paymentStatus === 'PAID' ? (
-                    <CheckCircleIcon size={18} color="#10B981" />
+                    <CheckCircleIcon size={18} color={theme.green} />
                   ) : (
                     <ClockIcon
                       size={18}
-                      color={selectedOrder?.paymentStatus === 'CANCELLED' ? '#EF4444' : '#F59E0B'}
+                      color={selectedOrder?.paymentStatus === 'CANCELLED' ? theme.red : theme.amber}
                     />
                   )}
                   <Text
                     style={[
                       styles.modalStatusText,
-                      selectedOrder?.paymentStatus === 'PAID'
-                        ? isDarkMode && { color: '#34D399' }
-                        : selectedOrder?.paymentStatus === 'CANCELLED'
-                        ? { color: isDarkMode ? '#F87171' : '#991B1B' }
-                        : { color: isDarkMode ? '#FBBF24' : '#92400E' },
+                      {
+                        color:
+                          selectedOrder?.paymentStatus === 'PAID'
+                            ? theme.greenText
+                            : selectedOrder?.paymentStatus === 'CANCELLED'
+                            ? theme.redText
+                            : theme.amberText,
+                      },
                     ]}
                   >
-                    {selectedOrder?.paymentStatus === 'PAID' ? 'Payment Completed' : selectedOrder?.paymentStatus}
+                    {selectedOrder?.paymentStatus === 'PAID'
+                      ? 'Payment Completed'
+                      : selectedOrder?.paymentStatus}
                   </Text>
                 </View>
-                <Text style={[styles.modalTotalAmount, isDarkMode && { color: '#FFFFFF' }]}>₹{selectedOrder?.totalAmount.toFixed(2)}</Text>
+                <Text style={[styles.modalTotalAmount, { color: theme.textPrimary }, TabularNumsStyle]}>
+                  ₹{selectedOrder?.totalAmount.toFixed(2)}
+                </Text>
               </View>
 
-              {/* Items Breakdown Table */}
-              <Text style={[styles.modalSectionHeading, isDarkMode && { color: '#94A3B8' }]}>Purchased Items</Text>
-              <View style={[styles.itemsTable, isDarkMode && { backgroundColor: '#12141A', borderColor: '#2A2E39' }]}>
+              <Text style={[styles.modalSectionHeading, { color: theme.textMuted }]}>
+                Purchased Items
+              </Text>
+              <View
+                style={[
+                  styles.itemsTable,
+                  { backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              >
                 {selectedOrder?.items && selectedOrder.items.length > 0 ? (
                   selectedOrder.items.map((it, idx) => (
-                    <View key={it.id || idx} style={[styles.tableRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                    <View
+                      key={it.id || idx}
+                      style={[styles.tableRow, { borderBottomColor: theme.borderLight }]}
+                    >
                       <View style={styles.itemColLeft}>
-                        <Text style={[styles.tableItemName, isDarkMode && { color: '#FFFFFF' }]}>{it.productName}</Text>
-                        <Text style={[styles.tableItemUnit, isDarkMode && { color: '#94A3B8' }]}>₹{it.unitPrice.toFixed(0)} per unit</Text>
+                        <Text style={[styles.tableItemName, { color: theme.textPrimary }]}>
+                          {it.productName}
+                        </Text>
+                        <Text style={[styles.tableItemUnit, { color: theme.textMuted }, TabularNumsStyle]}>
+                          ₹{it.unitPrice.toFixed(0)} per unit
+                        </Text>
                       </View>
-                      <Text style={[styles.tableQty, isDarkMode && { color: '#94A3B8' }]}>
+                      <Text style={[styles.tableQty, { color: theme.textSecondary }, TabularNumsStyle]}>
                         {it.quantity < 1 ? formatQuantityWithUnit(it.quantity, 'KG') : `×${it.quantity}`}
                       </Text>
-                      <Text style={[styles.tableLineTotal, isDarkMode && { color: '#FFFFFF' }]}>₹{it.totalPrice.toFixed(2)}</Text>
+                      <Text style={[styles.tableLineTotal, { color: theme.textPrimary }, TabularNumsStyle]}>
+                        ₹{it.totalPrice.toFixed(2)}
+                      </Text>
                     </View>
                   ))
                 ) : (
-                  <View style={[styles.tableRow, isDarkMode && { borderBottomColor: '#20232B' }]}>
+                  <View style={[styles.tableRow, { borderBottomColor: theme.borderLight }]}>
                     <View style={styles.itemColLeft}>
-                      <Text style={[styles.tableItemName, isDarkMode && { color: '#FFFFFF' }]}>
+                      <Text style={[styles.tableItemName, { color: theme.textPrimary }]}>
                         {sanitizeHoldNote(selectedOrder?.holdNote) || 'Quick Sale / Standard Bill'}
                       </Text>
-                      <Text style={[styles.tableItemUnit, isDarkMode && { color: '#94A3B8' }]}>Over-the-counter transaction</Text>
+                      <Text style={[styles.tableItemUnit, { color: theme.textMuted }]}>
+                        Over-the-counter transaction
+                      </Text>
                     </View>
-                    <Text style={[styles.tableQty, isDarkMode && { color: '#94A3B8' }]}>×1</Text>
-                    <Text style={[styles.tableLineTotal, isDarkMode && { color: '#FFFFFF' }]}>₹{selectedOrder?.totalAmount.toFixed(2)}</Text>
+                    <Text style={[styles.tableQty, { color: theme.textSecondary }]}>×1</Text>
+                    <Text style={[styles.tableLineTotal, { color: theme.textPrimary }, TabularNumsStyle]}>
+                      ₹{selectedOrder?.totalAmount.toFixed(2)}
+                    </Text>
                   </View>
                 )}
               </View>
 
-              {/* Bill Totals Summary */}
-              <View style={[styles.modalBillSummary, isDarkMode && { backgroundColor: '#20232B' }]}>
+              <View style={[styles.modalBillSummary, { backgroundColor: theme.surfaceRaised }]}>
                 <View style={styles.summaryLine}>
-                  <Text style={[styles.summaryLabel, isDarkMode && { color: '#94A3B8' }]}>Taxable Amount</Text>
-                  <Text style={[styles.summaryVal, isDarkMode && { color: '#FFFFFF' }]}>₹{(selectedOrder?.taxableSubtotal || selectedOrder?.subtotal || selectedOrder?.totalAmount || 0).toFixed(2)}</Text>
+                  <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>Taxable Amount</Text>
+                  <Text style={[styles.summaryVal, { color: theme.textPrimary }, TabularNumsStyle]}>
+                    ₹{(selectedOrder?.taxableSubtotal || selectedOrder?.subtotal || selectedOrder?.totalAmount || 0).toFixed(2)}
+                  </Text>
                 </View>
                 {selectedOrder?.discount ? (
                   <View style={styles.summaryLine}>
-                    <Text style={[styles.summaryLabel, { color: '#10B981' }]}>Discount</Text>
-                    <Text style={[styles.summaryVal, { color: '#10B981' }]}>-₹{selectedOrder.discount.toFixed(2)}</Text>
+                    <Text style={[styles.summaryLabel, { color: theme.green }]}>Discount</Text>
+                    <Text style={[styles.summaryVal, { color: theme.green }, TabularNumsStyle]}>
+                      -₹{selectedOrder.discount.toFixed(2)}
+                    </Text>
                   </View>
                 ) : null}
                 {selectedOrder?.taxAmount ? (
                   <>
                     {selectedOrder.isInterState || (selectedOrder.igstAmount && selectedOrder.igstAmount > 0) ? (
                       <View style={styles.summaryLine}>
-                        <Text style={[styles.summaryLabel, isDarkMode && { color: '#94A3B8' }]}>Integrated GST (IGST)</Text>
-                        <Text style={[styles.summaryVal, isDarkMode && { color: '#FFFFFF' }]}>
+                        <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>
+                          Integrated GST (IGST)
+                        </Text>
+                        <Text style={[styles.summaryVal, { color: theme.textPrimary }, TabularNumsStyle]}>
                           ₹{(selectedOrder.igstAmount || selectedOrder.taxAmount).toFixed(2)}
                         </Text>
                       </View>
                     ) : (
                       <>
                         <View style={styles.summaryLine}>
-                          <Text style={[styles.summaryLabel, isDarkMode && { color: '#94A3B8' }]}>Central GST (CGST)</Text>
-                          <Text style={[styles.summaryVal, isDarkMode && { color: '#FFFFFF' }]}>
+                          <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>
+                            Central GST (CGST)
+                          </Text>
+                          <Text style={[styles.summaryVal, { color: theme.textPrimary }, TabularNumsStyle]}>
                             ₹{(selectedOrder.cgstAmount !== undefined ? selectedOrder.cgstAmount : selectedOrder.taxAmount / 2).toFixed(2)}
                           </Text>
                         </View>
                         <View style={styles.summaryLine}>
-                          <Text style={[styles.summaryLabel, isDarkMode && { color: '#94A3B8' }]}>State GST (SGST)</Text>
-                          <Text style={[styles.summaryVal, isDarkMode && { color: '#FFFFFF' }]}>
+                          <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>
+                            State GST (SGST)
+                          </Text>
+                          <Text style={[styles.summaryVal, { color: theme.textPrimary }, TabularNumsStyle]}>
                             ₹{(selectedOrder.sgstAmount !== undefined ? selectedOrder.sgstAmount : selectedOrder.taxAmount / 2).toFixed(2)}
                           </Text>
                         </View>
                       </>
                     )}
                     <View style={[styles.summaryLine, { marginTop: 2 }]}>
-                      <Text style={[styles.summaryLabel, { fontWeight: '700' }, isDarkMode && { color: '#FFFFFF' }]}>Total GST</Text>
-                      <Text style={[styles.summaryVal, { fontWeight: '700' }, isDarkMode && { color: '#FFFFFF' }]}>₹{selectedOrder.taxAmount.toFixed(2)}</Text>
+                      <Text style={[styles.summaryLabel, { fontWeight: '700', color: theme.textPrimary }]}>
+                        Total GST
+                      </Text>
+                      <Text style={[styles.summaryVal, { fontWeight: '700', color: theme.textPrimary }, TabularNumsStyle]}>
+                        ₹{selectedOrder.taxAmount.toFixed(2)}
+                      </Text>
                     </View>
-                    {selectedOrder.gstSlabSummaries && selectedOrder.gstSlabSummaries.length > 1 && (
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 4 }}>
-                        {selectedOrder.gstSlabSummaries.map((slab) => (
-                          <View key={slab.taxRate} style={{ backgroundColor: isDarkMode ? '#16181F' : '#F1F3F5', borderWidth: 1, borderColor: isDarkMode ? '#2A2E39' : '#E5E7EB', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                            <Text style={{ fontSize: 10, color: isDarkMode ? '#94A3B8' : '#4B5563', fontWeight: '600' }}>
-                              {slab.taxRate}% Slab: Tax ₹{slab.totalTax.toFixed(2)}
-                            </Text>
-                          </View>
-                        ))}
-                      </View>
-                    )}
                   </>
                 ) : null}
-                <View style={[styles.summaryLine, styles.summaryTotalLine, isDarkMode && { borderTopColor: '#2A2E39' }]}>
-                  <Text style={[styles.summaryTotalLabel, isDarkMode && { color: '#FFFFFF' }]}>Grand Total</Text>
-                  <Text style={[styles.summaryTotalVal, isDarkMode && { color: '#FFFFFF' }]}>₹{selectedOrder?.totalAmount.toFixed(2)}</Text>
+                <View style={[styles.summaryLine, styles.summaryTotalLine, { borderTopColor: theme.border }]}>
+                  <Text style={[styles.summaryTotalLabel, { color: theme.textPrimary }]}>Grand Total</Text>
+                  <Text style={[styles.summaryTotalVal, { color: theme.textPrimary }, TabularNumsStyle]}>
+                    ₹{selectedOrder?.totalAmount.toFixed(2)}
+                  </Text>
                 </View>
               </View>
 
-              {/* Payment Details */}
-              <View style={[styles.paymentDetailsBox, isDarkMode && { backgroundColor: '#12141A', borderColor: '#2A2E39' }]}>
-                <Text style={[styles.paymentDetailsLabel, isDarkMode && { color: '#94A3B8' }]}>Payment Method</Text>
-                <Text style={[styles.paymentDetailsVal, isDarkMode && { color: '#FFFFFF' }]}>
+              <View
+                style={[
+                  styles.paymentDetailsBox,
+                  { backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              >
+                <Text style={[styles.paymentDetailsLabel, { color: theme.textMuted }]}>Payment Method</Text>
+                <Text style={[styles.paymentDetailsVal, { color: theme.textPrimary }]}>
                   {selectedOrder?.paymentMode}
                   {selectedOrder?.paymentReference ? ` · Ref: ${selectedOrder.paymentReference}` : ''}
                 </Text>
                 {(() => {
                   const cleanNote = sanitizeHoldNote(selectedOrder?.holdNote);
                   return cleanNote ? (
-                    <Text style={[styles.paymentNoteVal, isDarkMode && { color: '#FBBF24' }]}>Note: {cleanNote}</Text>
+                    <Text style={[styles.paymentNoteVal, { color: theme.amberText }]}>Note: {cleanNote}</Text>
                   ) : null;
                 })()}
               </View>
             </ScrollView>
 
-            {/* Modal Bottom Actions */}
-            <View style={[styles.modalFooter, isDarkMode && { borderTopColor: '#20232B' }]}>
+            <View style={[styles.modalFooter, { borderTopColor: theme.borderLight }]}>
               <TouchableOpacity
-                style={styles.modalActionWhatsApp}
+                style={[styles.modalActionWhatsApp, WebInteractiveStyle]}
                 onPress={() => {
                   if (selectedOrder) {
                     setSelectedOrder(null);
@@ -749,13 +718,19 @@ export function InvoicesView({
                   }
                 }}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Send invoice on WhatsApp"
               >
                 <WhatsAppIcon size={16} color="#FFFFFF" strokeWidth={2.4} />
                 <Text style={styles.modalActionWhatsAppText}>Send WhatsApp</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.modalActionPrint, isDarkMode && { backgroundColor: '#20232B', borderColor: '#2A2E39' }]}
+                style={[
+                  styles.modalActionPrint,
+                  { backgroundColor: theme.surfaceRaised, borderColor: theme.border },
+                  WebInteractiveStyle,
+                ]}
                 onPress={() => {
                   if (selectedOrder) {
                     setSelectedOrder(null);
@@ -763,27 +738,34 @@ export function InvoicesView({
                   }
                 }}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Print thermal receipt"
               >
-                <PrinterIcon size={16} color={isDarkMode ? '#FFFFFF' : '#111827'} strokeWidth={2.4} />
-                <Text style={[styles.modalActionPrintText, isDarkMode && { color: '#FFFFFF' }]}>Print Thermal</Text>
+                <PrinterIcon size={16} color={theme.textPrimary} strokeWidth={2.3} />
+                <Text style={[styles.modalActionPrintText, { color: theme.textPrimary }]}>Print Thermal</Text>
               </TouchableOpacity>
 
-              {isOwner && selectedOrder?.paymentStatus === 'CANCELLED' && onDeleteOrder && (
-                <TouchableOpacity
-                  style={[
-                    styles.modalActionDelete,
-                    isDarkMode && { backgroundColor: 'rgba(239, 68, 68, 0.15)', borderColor: 'rgba(248, 113, 113, 0.30)' },
-                  ]}
-                  onPress={() => {
-                    if (selectedOrder) {
-                      confirmDeleteCancelledOrder(selectedOrder);
-                    }
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <TrashIcon size={16} color={isDarkMode ? '#F87171' : '#991B1B'} strokeWidth={2.4} />
-                </TouchableOpacity>
-              )}
+              {isOwner &&
+                (selectedOrder?.paymentStatus === 'CANCELLED' || selectedOrder?.paymentStatus === 'PAID') &&
+                onDeleteOrder && (
+                  <TouchableOpacity
+                    style={[
+                      styles.modalActionDelete,
+                      { backgroundColor: theme.redBg, borderColor: theme.redBorder },
+                      WebInteractiveStyle,
+                    ]}
+                    onPress={() => {
+                      if (selectedOrder) {
+                        confirmDeleteOrder(selectedOrder);
+                      }
+                    }}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Delete invoice"
+                  >
+                    <TrashIcon size={16} color={theme.redText} strokeWidth={2.3} />
+                  </TouchableOpacity>
+                )}
             </View>
           </View>
         </View>
@@ -795,7 +777,6 @@ export function InvoicesView({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8F9FA',
   },
   headerComponentContainer: {
     paddingTop: 4,
@@ -805,92 +786,62 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
     paddingTop: 4,
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#000000',
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
   },
   headerSub: {
-    fontSize: 12,
-    color: '#64748B',
+    fontSize: 12.5,
+    fontWeight: '500',
     marginTop: 2,
   },
   totalBadge: {
-    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: Radius.md,
     alignItems: 'center',
   },
   totalBadgeNum: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
-    color: '#111827',
   },
   totalBadgeLabel: {
     fontSize: 9.5,
-    fontWeight: '600',
-    color: '#64748B',
+    fontWeight: '700',
     textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   kpiRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginBottom: 10,
+    gap: 10,
+    marginBottom: 12,
   },
   kpiCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: Radius.lg,
+    padding: 14,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
   },
   kpiLabel: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    color: '#64748B',
-    letterSpacing: 0.5,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   kpiValue: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '800',
-    color: '#000000',
-    marginTop: 2,
+    marginTop: 4,
+    letterSpacing: -0.4,
   },
   kpiSub: {
-    fontSize: 10.5,
-    color: '#94A3B8',
-    marginTop: 1,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    height: 40,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    marginBottom: 10,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 12.5,
-    color: '#000000',
-    paddingVertical: 0,
+    fontSize: 11,
+    marginTop: 2,
+    fontWeight: '500',
   },
   filterScrollWrapper: {
     marginHorizontal: -16,
@@ -898,48 +849,42 @@ const styles = StyleSheet.create({
   },
   filterScroll: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
     paddingHorizontal: 16,
     paddingBottom: 4,
   },
   filterPill: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    paddingVertical: 6.5,
+    borderRadius: Radius.pill,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  filterPillActive: {
-    backgroundColor: '#000000',
-    borderColor: '#000000',
   },
   filterPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
-  },
-  filterPillTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
   listContent: {
     paddingHorizontal: 16,
     paddingTop: 4,
-    gap: 12,
+    gap: 10,
     paddingBottom: 110,
   },
+  listContentWide: {
+    paddingHorizontal: 24,
+    paddingTop: 14,
+    paddingBottom: 48,
+  },
+  gridRow: {
+    justifyContent: 'space-between',
+    gap: 12,
+  },
   invoiceCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: Radius.lg,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 2,
+  },
+  invoiceCardHalf: {
+    width: '49%',
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -950,12 +895,11 @@ const styles = StyleSheet.create({
   invoiceIdWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   invoiceIdText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
-    color: '#000000',
     letterSpacing: -0.2,
   },
   statusAndTimeRow: {
@@ -965,55 +909,7 @@ const styles = StyleSheet.create({
   },
   timestampText: {
     fontSize: 11,
-    color: '#64748B',
-  },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 6,
-    backgroundColor: '#F1F3F5',
-  },
-  statusBadgePaid: {
-    backgroundColor: '#ECFDF5',
-  },
-  statusBadgePending: {
-    backgroundColor: '#FFFBEB',
-  },
-  statusBadgeCancelled: {
-    backgroundColor: '#FEF2F2',
-  },
-  statusDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: '#94A3B8',
-  },
-  statusDotPaid: {
-    backgroundColor: '#10B981',
-  },
-  statusDotPending: {
-    backgroundColor: '#F59E0B',
-  },
-  statusDotCancelled: {
-    backgroundColor: '#EF4444',
-  },
-  statusText: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    color: '#4B5563',
-    textTransform: 'uppercase',
-  },
-  statusTextPaid: {
-    color: '#065F46',
-  },
-  statusTextPending: {
-    color: '#92400E',
-  },
-  statusTextCancelled: {
-    color: '#991B1B',
+    fontWeight: '500',
   },
   cardMainRow: {
     flexDirection: 'row',
@@ -1024,29 +920,25 @@ const styles = StyleSheet.create({
   amountBlock: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 3,
+    gap: 2,
   },
   currencySymbol: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#000000',
   },
   totalAmountText: {
-    fontSize: 20,
+    fontSize: 21,
     fontWeight: '800',
-    color: '#000000',
     letterSpacing: -0.5,
   },
   paymentModePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 7,
-    backgroundColor: '#F8F9FA',
+    borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
   },
   paymentModeText: {
     fontSize: 10.5,
@@ -1056,43 +948,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F8F9FA',
-    borderRadius: 8,
+    borderRadius: Radius.sm + 2,
     paddingHorizontal: 10,
     paddingVertical: 8,
     marginBottom: 10,
   },
   itemsSummaryText: {
     flex: 1,
-    fontSize: 11,
-    color: '#4B5563',
+    fontSize: 11.5,
     fontWeight: '500',
-    marginRight: 6,
+    marginRight: 8,
   },
   itemCountBadge: {
-    backgroundColor: '#E5E7EB',
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: 6,
+    borderWidth: 1,
   },
   itemCountBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#111827',
   },
   noteBox: {
-    backgroundColor: '#FFFBEB',
-    borderRadius: 6,
+    borderRadius: Radius.sm,
     paddingHorizontal: 8,
-    paddingVertical: 4,
-    marginBottom: 8,
+    paddingVertical: 5,
+    marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#FDE68A',
   },
   noteText: {
-    fontSize: 10.5,
-    color: '#92400E',
-    fontWeight: '500',
+    fontSize: 11,
+    fontWeight: '600',
   },
   cardActionsRow: {
     flexDirection: 'row',
@@ -1100,171 +986,127 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
   },
   actionBtnWhatsApp: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    backgroundColor: '#ECFDF5',
     borderWidth: 1,
-    borderColor: '#A7F3D0',
-    paddingHorizontal: 10,
-    height: 30,
-    borderRadius: 7,
+    paddingHorizontal: 11,
+    height: 32,
+    borderRadius: Radius.sm,
   },
   actionBtnWhatsAppText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '700',
-    color: '#065F46',
   },
-  actionBtnPrint: {
+  actionBtnIcon: {
     width: 32,
-    height: 30,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F1F3F5',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 7,
-  },
-  actionBtnDelete: {
-    width: 32,
-    height: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    borderRadius: 7,
+    borderRadius: Radius.sm,
   },
   actionBtnDetails: {
     marginLeft: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: 3,
+    gap: 4,
     paddingVertical: 6,
-    paddingLeft: 6,
+    paddingLeft: 8,
   },
   actionBtnDetailsText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '600',
-    color: '#64748B',
   },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-    paddingHorizontal: 20,
-  },
-  emptyIconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#000000',
-    marginBottom: 6,
-  },
-  emptySub: {
-    fontSize: 12.5,
-    color: '#64748B',
-    textAlign: 'center',
-    lineHeight: 18,
-    maxWidth: 260,
-  },
-  // Modal styles
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(9, 11, 16, 0.6)',
     justifyContent: 'flex-end',
   },
+  modalBackdropCentered: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
   modalCard: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: Platform.OS === 'android' ? '82%' : '88%',
+    borderTopLeftRadius: Radius.xl,
+    borderTopRightRadius: Radius.xl,
+    borderTopWidth: 1,
+    maxHeight: Platform.OS === 'android' ? '84%' : '88%',
     paddingBottom: Platform.OS === 'ios' ? 24 : 16,
+  },
+  modalCardCentered: {
+    width: '100%',
+    maxWidth: 560,
+    borderRadius: Radius.xl,
+    borderWidth: 1,
+    maxHeight: '86%',
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 12,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
   },
   modalInvoiceTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#000000',
   },
   modalInvoiceDate: {
     fontSize: 12,
-    color: '#64748B',
     marginTop: 2,
   },
   modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#F1F5F9',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalScroll: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingHorizontal: 18,
+    paddingTop: 14,
   },
   modalStatusBanner: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F8F9FA',
-    padding: 12,
-    borderRadius: 10,
+    padding: 13,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   modalStatusLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   modalStatusText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#065F46',
   },
   modalTotalAmount: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '800',
-    color: '#000000',
   },
   modalSectionHeading: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#4B5563',
+    fontSize: 11.5,
+    fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
     marginBottom: 8,
   },
   itemsTable: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
     overflow: 'hidden',
     marginBottom: 14,
   },
@@ -1272,43 +1114,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
   },
   itemColLeft: {
     flex: 1,
+    paddingRight: 8,
   },
   tableItemName: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#000000',
   },
   tableItemUnit: {
-    fontSize: 10.5,
-    color: '#64748B',
-    marginTop: 1,
+    fontSize: 11,
+    marginTop: 2,
   },
   tableQty: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#4B5563',
-    width: 40,
+    fontSize: 12.5,
+    fontWeight: '700',
+    width: 48,
     textAlign: 'center',
   },
   tableLineTotal: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#000000',
-    width: 65,
+    width: 72,
     textAlign: 'right',
   },
   modalBillSummary: {
-    backgroundColor: '#F8F9FA',
-    borderRadius: 10,
-    padding: 12,
-    gap: 6,
+    borderRadius: Radius.md,
+    padding: 14,
+    gap: 7,
     marginBottom: 14,
   },
   summaryLine: {
@@ -1317,61 +1154,50 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   summaryLabel: {
-    fontSize: 12,
-    color: '#64748B',
+    fontSize: 12.5,
   },
   summaryVal: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '600',
-    color: '#000000',
   },
   summaryTotalLine: {
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-    paddingTop: 8,
+    paddingTop: 10,
     marginTop: 4,
   },
   summaryTotalLabel: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#000000',
   },
   summaryTotalVal: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '800',
-    color: '#000000',
   },
   paymentDetailsBox: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    padding: 10,
+    padding: 12,
     marginBottom: 16,
   },
   paymentDetailsLabel: {
     fontSize: 11,
-    color: '#64748B',
     fontWeight: '600',
-    marginBottom: 2,
+    marginBottom: 3,
   },
   paymentDetailsVal: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#000000',
   },
   paymentNoteVal: {
     fontSize: 11.5,
-    color: '#92400E',
     marginTop: 4,
   },
   modalFooter: {
     flexDirection: 'row',
     gap: 8,
-    paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingHorizontal: 18,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#F3F4F6',
   },
   modalActionWhatsApp: {
     flex: 1,
@@ -1380,8 +1206,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     backgroundColor: '#10B981',
-    height: 42,
-    borderRadius: 10,
+    height: 44,
+    borderRadius: Radius.md,
   },
   modalActionWhatsAppText: {
     fontSize: 13,
@@ -1394,24 +1220,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#F1F3F5',
-    height: 42,
-    borderRadius: 10,
+    height: 44,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
   },
   modalActionPrintText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#111827',
   },
   modalActionDelete: {
     width: 44,
-    height: 42,
-    borderRadius: 10,
-    backgroundColor: '#FEF2F2',
+    height: 44,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#FECACA',
     alignItems: 'center',
     justifyContent: 'center',
   },

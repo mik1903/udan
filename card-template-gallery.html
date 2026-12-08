@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Udan | Card collection</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f1ea;color:#27251f;font:16px/1.5 Inter,system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:44px clamp(16px,4vw,46px)}header{border-block:1px solid;padding:24px 0;margin-bottom:28px}h1{font:normal clamp(38px,7vw,78px)/1 Georgia,serif;letter-spacing:-.055em;margin:10px 0}p{margin:8px 0}button,summary{cursor:pointer}button{border:1px solid;background:transparent;border-radius:22px;padding:9px 16px;font:inherit;margin-top:10px}.gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}figure{margin:0;min-width:0}figcaption{font-size:14px;padding:8px 0}.card{position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;aspect-ratio:1.78;padding:6%;display:flex;flex-direction:column;justify-content:space-between;border-radius:3px;box-shadow:0 3px 9px #20180815}.card h2{font-size:9cqw;line-height:.98;letter-spacing:-.045em;margin:0}.card small{font:700 2.6cqw/1.3 monospace;text-transform:uppercase;letter-spacing:.08em}.card p,.card i{font-size:3.6cqw}.card footer{font:500 3.1cqw/1.35 system-ui}.card section{position:relative}.card span:focus{outline:2px dotted currentColor}
+.press{background:#fffaf0;border:1px solid #302e29}.press small{border-block:3px double;padding:1% 0}.press h2{font: bold 13cqw/.9 Georgia;letter-spacing:-.08em}.press footer{border-top:1px solid;padding-top:2%}
+.ticket{background:#ffcb55;color:#422317;flex-direction:row;padding:0}.ticket aside{writing-mode:vertical-rl;text-align:center;transform:rotate(180deg);border-left:2px dashed;padding:4%;font:bold 3cqw monospace;letter-spacing:.25em}.ticket section{flex:1;padding:5%;display:grid;align-content:space-between}.ticket h2{font-family:Georgia}.ticket p{margin:0}
+.palm{background:#d9e6c3;color:#194a38;flex-direction:row;align-items:center;gap:6%}.arch{flex:0 0 33%;height:90%;border-radius:100px 100px 0 0;background:#27533c;color:#d9e6c3;display:grid;place-items:center;font:19cqw Georgia}.palm h2,.flower h2{font-family:Georgia;font-weight:400}.palm footer,.flower footer,.maker footer{margin-top:6%}
+.field{background-color:#2344a1;background-image:linear-gradient(#ffffff1d 1px,transparent 1px),linear-gradient(90deg,#ffffff1d 1px,transparent 1px);background-size:18px 18px;color:white}.field h2{max-width:58%;font:7.8cqw monospace}.plan{position:absolute;right:8%;top:18%;width:23%;height:49%;border:2px solid #a6caff;box-shadow:7px 7px 0 -2px #2344a1,7px 7px 0 0 #a6caff}.plan:after{content:'';position:absolute;inset:16% -15% 23% 20%;border:1px solid #a6caff}
+.vinyl{background:#ff7868;color:#271b27;justify-content:center}.vinyl section{width:53%}.vinyl h2{margin:6% 0}.disc{position:absolute;right:-20%;top:-6%;width:66%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#201d26 0 2%,#ffc592 2% 20%,transparent 20%),repeating-radial-gradient(circle,#241f28 0 3px,#413743 4px 5px)}
+.grocer{align-items:center;background:#fff0c6;color:#245334;text-align:center;padding-top:13%}.awning{position:absolute;inset:0 0 auto;height:16%;background:repeating-linear-gradient(90deg,#326349 0 7%,#f9d997 7% 14%);border-bottom:3px solid}.grocer h2{font:bold italic 9cqw Georgia}.grocer p{margin:0}.grocer footer{border-top:2px dotted;padding-top:2%;width:70%}
+.night{background:#16181e;color:#ebff48}.night h2{font-size:11cqw;max-width:65%;text-transform:uppercase;font-style:italic}.beam{position:absolute;right:6%;top:-5%;height:115%;width:20%;transform:skew(-22deg);background:repeating-linear-gradient(90deg,#ebff48 0 4px,transparent 4px 9px);z-index:-1}
+.maker{background:#ecc4a5;color:#65371e;flex-direction:row;align-items:center;gap:8%}.seal{border:5px double;border-radius:50%;aspect-ratio:1;flex:0 0 30%;display:grid;place-items:center;font:italic 8cqw Georgia;transform:rotate(-12deg)}.maker h2{font:italic 9cqw Georgia}
+.parcel{background:#dac4a0;color:#32271c}.parcel h2{font:900 10cqw monospace;letter-spacing:-.09em}.ship{display:flex;align-items:center;justify-content:space-between;background:#fffaf0;padding:3%;border:1px solid}.barcode{width:35%;height:8cqw;background:repeating-linear-gradient(90deg,#222 0 2px,transparent 2px 5px,#222 5px 6px,transparent 6px 8px)}
+.flower{background:#edd6f1;color:#6a2251;justify-content:center}.flower section{width:62%}.flower h2{font-size:11cqw}.petals{position:absolute;right:-9%;top:50%;transform:translateY(-50%) rotate(12deg);font:54cqw/1 Georgia;color:#be5375}
+details{margin-top:32px;border-top:1px solid;padding-top:16px}summary{font-weight:650}details .gallery{margin-top:18px}img{width:100%;display:block}a{color:inherit}@media(max-width:620px){.gallery{grid-template-columns:1fr}}@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}figure{break-inside:avoid}button,details,header p{display:none}main{padding:0}}
+.concept{background-color:var(--bg);color:var(--ink)}.concept h2{font-family:Georgia,serif}.concept .art{position:absolute;pointer-events:none;z-index:-1}.concept footer{line-height:1.3}nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:24px}nav a{font-size:14px}section.collection{margin-bottom:36px}.collection>h2{font:normal 26px Georgia;border-top:1px solid #bcb8ac;padding-top:14px}@media print{nav{display:none}.collection>h2{break-after:avoid}}
+
+.folio{outline:4px double var(--ac);outline-offset:-11px;text-align:center;align-items:center}.folio .art{position:static;height:auto;font:8cqw Georgia}.folio h2{font-variant:small-caps}
+.receipt{border-left:1.4em solid var(--ac);font-family:monospace}.receipt h2{font:800 8cqw monospace}.receipt footer{border-top:2px dashed;padding-top:3%}.receipt .art{bottom:10%;right:6%;width:22%;height:12%;background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,transparent 5px 8px)}
+.margin{padding-left:19%;background-image:linear-gradient(90deg,transparent 12%,var(--ac) 12% 12.5%,transparent 12.5%),repeating-linear-gradient(0deg,transparent 0 17px,#9eb6d566 17px 18px)}.margin h2{font-style:italic}
+.stamp{border:6px solid;border-image:repeating-linear-gradient(135deg,var(--ink) 0 8px,var(--bg) 8px 16px,var(--ac) 16px 24px,var(--bg) 24px 32px) 6}.stamp .art{right:5%;top:9%;border:3px double;border-radius:50%;padding:3%;transform:rotate(14deg);font:3cqw monospace}
+.ledger{background-image:linear-gradient(90deg,transparent 64%,var(--ac) 64% 64.3%,transparent 64.3%),repeating-linear-gradient(0deg,transparent 0 21px,#77978466 21px 22px)}.ledger footer{text-align:right}.ledger h2{max-width:62%}
+.proof{border-bottom:10px solid var(--ink)}.proof .art{right:7%;top:10%;width:8%;aspect-ratio:1;border-radius:50%;background:#2cb5d2;box-shadow:6px 5px #e84b68,-4px 7px #e5cf45}.proof h2{font-family:monospace}
+.binder{padding-left:18%}.binder .art{inset:0 auto 0 3%;width:7%;background:radial-gradient(ellipse at center,#342c27 38%,transparent 40%) 0 0/100% 15% repeat-y}.binder h2{transform:rotate(-4deg)}
+.label{padding:16% 7% 5%;background:linear-gradient(170deg,var(--bg) 0 28%,var(--ac) 28.3%);color:#493626}.label .art{top:5%;right:6%;color:white;font:3cqw monospace}.label footer{border-top:1px solid}
+.fold{background:linear-gradient(142deg,transparent 69%,var(--ac) 69.2% 83%,#ab687c 83.3%)}.fold h2{font-style:italic}.fold footer{max-width:60%}
+.column{padding-left:30%}.column .art{left:5%;top:8%;bottom:8%;width:18%;border-right:2px solid;background:repeating-linear-gradient(0deg,var(--ink) 0 1px,transparent 1px 5px);opacity:.5}.column h2{font-weight:bold}
+.kiln{align-items:center;text-align:center}.kiln .art{top:6%;width:82%;height:110%;border:1.2cqw solid var(--ac);border-radius:50% 50% 0 0}.kiln h2{font-style:italic}
+.loom{padding-right:33%}.loom .art{inset:0 0 0 auto;width:28%;background:repeating-linear-gradient(0deg,transparent 0 4px,#402d3266 4px 7px),repeating-linear-gradient(90deg,var(--ac) 0 5px,var(--bg) 5px 9px)}
+.quilt{padding-top:17%}.quilt .art{inset:0 0 auto;height:25%;background:conic-gradient(from 45deg,var(--ac) 25%,var(--ink) 0 50%,var(--bg) 0 75%,#de9974 0) 0 0/14cqw 14cqw}
+.grain{padding-right:27%}.grain .art{inset:0 0 0 auto;width:30%;background:repeating-radial-gradient(ellipse at 160% 50%,transparent 0 4%,var(--ac) 5% 6%)}
+.tile{padding-left:34%}.tile .art{inset:0 auto 0 0;width:27%;background:radial-gradient(circle,var(--bg) 0 15%,transparent 16%),conic-gradient(from 45deg,var(--ac) 25%,var(--bg) 0 50%,var(--ac) 0 75%,var(--bg) 0);background-size:9cqw 9cqw}
+.thread{outline:2px dashed var(--ac);outline-offset:-9px}.thread .art{right:8%;top:10%;font:italic 8cqw Georgia;color:var(--ac)}.thread h2{font-style:italic}
+.wheel{align-items:end;text-align:right;padding-left:34%}.wheel .art{width:64%;aspect-ratio:1;left:-33%;top:-5%;border-radius:50%;background:repeating-radial-gradient(var(--ac) 0 2px,var(--bg) 3px 8px)}
+.facet{padding-right:34%}.facet .art{inset:10% 5% 10% 63%;clip-path:polygon(50% 0,100% 35%,70% 100%,15% 82%,0 30%);background:conic-gradient(from 40deg,#305b51,var(--ac),#bad7cb,#467568,#305b51)}
+.wax .art{right:6%;bottom:10%;background:var(--ac);color:#fff1d5;border:4px double #ab6b64;border-radius:46% 52% 47% 44%;width:17%;aspect-ratio:1;display:grid;place-items:center;font:italic 5cqw Georgia}.wax footer{border-top:1px solid;width:68%}
+.swatch{background:linear-gradient(to right,var(--bg) 63%,#bb806e 63% 75%,#bda78e 75% 87%,#657b71 87%);padding-right:39%}.swatch h2{font-family:system-ui}
+.platform{border-top:1.5cqw solid var(--ac)}.platform .art{right:5%;top:13%;font:bold 10cqw system-ui;color:var(--ac)}.platform h2{font-family:system-ui;max-width:75%}
+.route{padding-left:20%}.route .art{left:8%;top:7%;height:86%;width:4%;background:radial-gradient(circle,var(--bg) 20%,var(--ink) 22% 40%,transparent 43%) center/100% 33.33%,linear-gradient(to right,transparent 40%,var(--ac) 40% 60%,transparent 60%)}
+.flag{padding-right:35%}.flag .art{inset:0 0 0 auto;width:30%;transform:skew(-12deg) translateX(12%);background:repeating-conic-gradient(var(--ink) 0 25%,var(--bg) 0 50%) 0 0/8cqw 8cqw}.flag h2{font:bold italic 9cqw system-ui}
+.score{border:6px double var(--ac)}.score .art{right:6%;bottom:12%;font:bold 7cqw monospace;border:1px solid var(--ac);padding:1% 3%}.score h2{font-family:monospace}.score footer{max-width:64%}
+.compass{padding-left:30%}.compass .art{left:6%;top:29%;font:18cqw/1 Georgia;color:var(--ac)}.compass h2{font-style:italic}
+.sail .art{inset:0 0 0 auto;width:40%;background:linear-gradient(118deg,transparent 46%,var(--ac) 46.3% 65%,transparent 65.3%),linear-gradient(62deg,transparent 42%,#4c83a3 42.3% 63%,transparent 63.3%)}.sail h2,.sail footer{max-width:64%}
+.trail{padding-right:36%}.trail .art{inset:0 0 0 auto;width:35%;background:repeating-linear-gradient(145deg,transparent 0 16px,var(--ac) 17px 19px);clip-path:polygon(60% 0,100% 0,62% 43%,90% 51%,24% 100%,0 100%,55% 57%,25% 49%)}
+.signal{padding-right:33%}.signal .art{inset:0 0 0 auto;width:34%;background:repeating-radial-gradient(circle at 100% 100%,transparent 0 12%,var(--ac) 13% 14%,transparent 15%)}
+.horizon{background:linear-gradient(var(--bg) 0 58%,#ae6981 58% 61%,#f09a72 61% 64%,#d48079 64% 69%,var(--bg) 69%)}.horizon .art{right:12%;top:16%;width:26%;aspect-ratio:1;border-radius:50%;background:var(--ac);clip-path:inset(0 0 30%)}.horizon h2{max-width:58%}
+.court{outline:2px solid var(--ac);outline-offset:-10px;padding-left:10%}.court .art{inset:0 6% 0 auto;width:25%;border-inline:2px solid var(--ac);background:linear-gradient(0deg,transparent 49.5%,var(--ac) 49.5% 50.5%,transparent 50.5%)}.court h2{max-width:70%}
+.iris .art{right:-7%;top:6%;width:49%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--ink) 0 24%,transparent 25%),repeating-conic-gradient(from 20deg,var(--ac) 0 34deg,#aea7c2 34deg 60deg)}.iris h2,.iris footer{max-width:60%}
+.cine{align-items:center;text-align:center;border-block:7px dotted var(--ac)}.cine .art{top:12%;height:75%;aspect-ratio:1;border-radius:50%;border:4px double #dfba6166}.cine h2{font-family:monospace}
+.keys{padding-bottom:17%}.keys .art{bottom:0;left:0;right:0;height:23%;border-top:2px solid;background:repeating-linear-gradient(to right,var(--ink) 0 4%,transparent 4% 9%) 0 0/100% 65% no-repeat,repeating-linear-gradient(to right,#fffaf0 0 8.5%,var(--ink) 8.5% 9%)}
+.sound{padding-right:43%}.sound .art{right:5%;top:9%;width:33%;height:82%;background:repeating-linear-gradient(90deg,var(--ac) 0 3px,transparent 3px 6px);clip-path:polygon(0 44%,13% 30%,25% 41%,45% 2%,57% 36%,73% 14%,100% 45%,100% 55%,73% 86%,57% 64%,45% 98%,25% 59%,13% 70%,0 56%)}
+.poster{background:linear-gradient(165deg,var(--bg) 65%,var(--ac) 65.3%)}.poster h2{font:1000 italic 14cqw/.8 system-ui;text-transform:uppercase;transform:rotate(-8deg);letter-spacing:-.09em}
+.gallerylabel{padding-left:34%}.gallerylabel .art{left:6%;top:15%;width:22%;height:56%;background:linear-gradient(48deg,#233b59 0 35%,var(--ac) 35% 69%,#e6ae56 69%);border:4px solid white;box-shadow:0 2px 5px #0003}.gallerylabel h2{font-family:system-ui}
+.screen{background:repeating-linear-gradient(0deg,transparent 0 4px,#7d94ee19 4px 5px),var(--bg)}.screen .art{right:7%;bottom:10%;color:var(--ac);font:7cqw monospace}.screen h2{font:8cqw monospace;border-left:1cqw solid var(--ac);padding-left:3%}
+.moon{align-items:center;text-align:center;padding-top:15%}.moon .art{top:6%;font:6cqw/1 Georgia;letter-spacing:.2em;color:var(--ac)}
+.ribbon{padding-inline:18%;text-align:center}.ribbon .art{inset:0;background:linear-gradient(80deg,var(--ac) 0 11%,transparent 11.4%),linear-gradient(-80deg,var(--ac) 0 11%,transparent 11.4%)}.ribbon h2{font-style:italic}
+.frame{padding:9% 12%}.frame .art{inset:7%;background:linear-gradient(var(--ac),var(--ac)) top left/15% 2px,linear-gradient(var(--ac),var(--ac)) top left/2px 30%,linear-gradient(var(--ac),var(--ac)) bottom right/15% 2px,linear-gradient(var(--ac),var(--ac)) bottom right/2px 30%;background-repeat:no-repeat}.frame h2{letter-spacing:.02em}
+
+
+/* The second volume shares field behaviour; each trade has a drawn emblem. */
+.volume-two {background:var(--paper);color:var(--type);border-radius:2px}
+.volume-two .symbol {position:absolute;pointer-events:none;color:var(--pigment);overflow:visible}
+.volume-two .symbol path {fill:none;stroke:currentColor;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+.volume-two .copy {position:relative;display:flex;flex-direction:column;justify-content:space-between;height:100%;min-width:0}
+.volume-two h2 {font:600 8cqw/.98 Georgia,serif;letter-spacing:-.045em;overflow-wrap:anywhere}
+.volume-two small {font-size:2.65cqw}
+.volume-two .contact {display:flex;flex-direction:column;font:3cqw/1.3 system-ui}
+.volume-two .symbol-panel {width:42%;height:100%;right:0;top:0;background:var(--pigment);color:var(--paper);padding:4%}
+.panel-card .copy {width:57%}
+.stack-card .symbol {width:30%;height:43%;top:4%;left:35%}
+.stack-card {text-align:center;padding-top:24%}
+.stack-card h2 {font-style:italic}
+.stack-card .contact {flex-direction:row;gap:4%;justify-content:center}
+.band-card {border-bottom:1.8cqw solid var(--pigment)}
+.band-card .symbol {right:5%;bottom:11%;width:28%;height:52%}
+.band-card .copy {width:67%}
+.band-card h2 {font:800 9cqw/.98 system-ui}
+.medal-card .symbol {left:5%;top:15%;width:34%;height:68%;padding:3%;border:3px double;border-radius:50%}
+.medal-card .copy {margin-left:43%}
+.split-card {background:linear-gradient(117deg,var(--paper) 0 64%,var(--pigment) 64.2%)}
+.split-card .symbol {right:2%;bottom:4%;height:57%;width:31%;color:var(--paper)}
+.split-card .copy {width:64%}
+.split-card h2 {font-style:italic}
+.strip-card .symbol {left:0;top:0;width:33%;height:100%;padding:3%;border-right:2px dashed}
+.strip-card .copy {margin-left:34%}
+.strip-card h2 {font:bold 8.3cqw/1 monospace}
+.crest-card {outline:3px double var(--pigment);outline-offset:-8px}
+.crest-card .symbol {right:5%;top:9%;width:25%;height:41%}
+.crest-card .copy {width:70%}
+.crest-card .contact {padding-top:4%;border-top:1px solid}
+.side-card {background:var(--pigment);color:var(--paper)}
+.side-card .symbol {left:4%;bottom:3%;width:35%;height:68%;color:var(--paper)}
+.side-card .copy {margin-left:40%}
+.side-card h2 {font:750 8cqw/.98 system-ui}
+.banner-card {padding-bottom:17%}
+.banner-card .symbol {width:30%;height:47%;right:5%;top:4%}
+.banner-card h2 {width:75%}
+.banner-card .copy {position:static}
+.banner-card .contact {position:absolute;bottom:0;left:0;right:0;background:var(--type);color:var(--paper);padding:3% 6%;flex-direction:row;justify-content:space-between}
+.oval-card .symbol {width:38%;height:82%;right:4%;top:9%;background:var(--type);color:var(--paper);border-radius:50% 50% 5% 5%;padding:4%}
+.oval-card .copy {width:58%}
+
+</style></head><body><main><header><small>UDAN / BUSINESS CARDS</small><h1>100 business card templates</h1><p>Click a business name or contact detail to try your own. Print to keep a copy of your edits.</p><button onclick="window.print()">Print collection</button></header><nav aria-label="Jump to a collection"><a href="#set-1">Original collection</a><a href="#set-2">Paper &amp; print</a><a href="#set-3">Materials &amp; craft</a><a href="#set-4">Sport &amp; travel</a><a href="#set-5">Arts &amp; performance</a><a href="#set-6">Food &amp; drink</a><a href="#set-7">Gardens &amp; coast</a><a href="#set-8">Tools &amp; technology</a><a href="#set-9">Fashion &amp; accessories</a><a href="#set-10">Places &amp; hospitality</a></nav><section class="collection" id="set-1"><h2>Original collection</h2><div class="gallery"><figure><div class="card press"><small>Independent editions</small><h2><span contenteditable="true">Daily Press</span></h2><i><span contenteditable="true">Independent print studio</span></i><footer><span contenteditable="true">Print enquiries<br>+91 00000 00000</span></footer></div><figcaption>01 &nbsp; Pressroom</figcaption></figure>
+<figure><div class="card ticket"><aside aria-hidden="true">ADMIT ONE</aside><section><small>Trade counter</small><h2><span contenteditable="true">Market Hall</span></h2><p><span contenteditable="true">Wholesale produce</span></p><footer><span contenteditable="true">Order desk<br>+91 00000 00000</span></footer></section></div><figcaption>02 &nbsp; Market Ticket</figcaption></figure>
+<figure><div class="card palm"><div class="arch" aria-hidden="true">❧</div><section><p><span contenteditable="true">Plants & pottery</span></p><h2><span contenteditable="true">Palm House</span></h2><footer><span contenteditable="true">Visit the nursery<br>+91 00000 00000</span></footer></section></div><figcaption>03 &nbsp; Palm House</figcaption></figure>
+<figure><div class="card field"><small>Studio directory</small><h2><span contenteditable="true">Field Notes</span></h2><div class="plan" aria-hidden="true"></div><footer><span contenteditable="true">Architecture practice</span><br><span contenteditable="true">Studio enquiries<br>+91 00000 00000</span></footer></div><figcaption>04 &nbsp; Field Notes</figcaption></figure>
+<figure><div class="card vinyl"><div class="disc" aria-hidden="true"></div><section><small><span contenteditable="true">Independent record shop</span></small><h2><span contenteditable="true">Side B Records</span></h2><footer><span contenteditable="true">Listen in store<br>+91 00000 00000</span></footer></section></div><figcaption>05 &nbsp; Record Shop</figcaption></figure>
+<figure><div class="card grocer"><div class="awning"></div><p><span contenteditable="true">Pantry & provisions</span></p><h2><span contenteditable="true">Corner Grocer</span></h2><footer><span contenteditable="true">Local delivery<br>+91 00000 00000</span></footer></div><figcaption>06 &nbsp; Corner Grocer</figcaption></figure>
+<figure><div class="card night"><div class="beam"></div><small><span contenteditable="true">Lighting & electrical</span></small><h2><span contenteditable="true">Night Shift</span></h2><footer><span contenteditable="true">Trade counter<br>+91 00000 00000</span></footer></div><figcaption>07 &nbsp; Night Shift</figcaption></figure>
+<figure><div class="card maker"><div class="seal" aria-hidden="true">CW</div><section><small><span contenteditable="true">Hand-thrown ceramics</span></small><h2><span contenteditable="true">Clay Works</span></h2><footer><span contenteditable="true">Studio visits<br>+91 00000 00000</span></footer></section></div><figcaption>08 &nbsp; Maker’s Mark</figcaption></figure>
+<figure><div class="card parcel"><small><span contenteditable="true">Packaging supplies</span></small><h2><span contenteditable="true">Parcel Post</span></h2><div class="ship"><div class="barcode"></div><footer><span contenteditable="true">Dispatch desk<br>+91 00000 00000</span></footer></div></div><figcaption>09 &nbsp; Parcel Post</figcaption></figure>
+<figure><div class="card flower"><div class="petals" aria-hidden="true">✿</div><section><h2><span contenteditable="true">Flower Fold</span></h2><i><span contenteditable="true">Seasonal floral design</span></i><footer><span contenteditable="true">Bouquet orders<br>+91 00000 00000</span></footer></section></div><figcaption>10 &nbsp; Flower Fold</figcaption></figure></div></section><section class="collection" id="set-2"><h2>Paper &amp; print</h2><div class="gallery"><figure>
+  <div class="card concept folio" style="--bg:#f5ecd8;--ink:#342b25;--ac:#96442b">
+    <div class="art" aria-hidden="true">❦</div>
+    <small><span contenteditable="true">Independent bookseller</span></small>
+    <h2><span contenteditable="true">Folio Books</span></h2>
+    <footer><span contenteditable="true">Book requests</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>11 &nbsp; Bookplate</figcaption>
+</figure>
+<figure>
+  <div class="card concept receipt" style="--bg:#e2dfd6;--ink:#232321;--ac:#fffaf0">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Espresso bar</span></small>
+    <h2><span contenteditable="true">Counter Coffee</span></h2>
+    <footer><span contenteditable="true">Coffee orders</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>12 &nbsp; Till Roll</figcaption>
+</figure>
+<figure>
+  <div class="card concept margin" style="--bg:#fff9e7;--ink:#263c66;--ac:#cb6559">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Copy &amp; editorial</span></small>
+    <h2><span contenteditable="true">Index Studio</span></h2>
+    <footer><span contenteditable="true">Editorial desk</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>13 &nbsp; Red Margin</figcaption>
+</figure>
+<figure>
+  <div class="card concept stamp" style="--bg:#f5e7cc;--ink:#283e56;--ac:#b8523d">
+    <div class="art" aria-hidden="true">POST</div>
+    <small><span contenteditable="true">Stationery &amp; paper</span></small>
+    <h2><span contenteditable="true">Air Mail Goods</span></h2>
+    <footer><span contenteditable="true">Mail orders</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>14 &nbsp; Postmark</figcaption>
+</figure>
+<figure>
+  <div class="card concept ledger" style="--bg:#d9e7d5;--ink:#203d34;--ac:#779784">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Bookkeeping services</span></small>
+    <h2><span contenteditable="true">Balance House</span></h2>
+    <footer><span contenteditable="true">Appointments</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>15 &nbsp; Double Entry</figcaption>
+</figure>
+<figure>
+  <div class="card concept proof" style="--bg:#f6f3e9;--ink:#262522;--ac:#e84b68">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Commercial printing</span></small>
+    <h2><span contenteditable="true">Offset Works</span></h2>
+    <footer><span contenteditable="true">Print quotes</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>16 &nbsp; Printer’s Proof</figcaption>
+</figure>
+<figure>
+  <div class="card concept binder" style="--bg:#ffcc63;--ink:#312821;--ac:#433629">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Illustration studio</span></small>
+    <h2><span contenteditable="true">Draft Room</span></h2>
+    <footer><span contenteditable="true">Commissions</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>17 &nbsp; Spiral Bound</figcaption>
+</figure>
+<figure>
+  <div class="card concept label" style="--bg:#86553c;--ink:#fff6df;--ac:#eedcb2">
+    <div class="art" aria-hidden="true">FILE COPY</div>
+    <small><span contenteditable="true">Rare &amp; used books</span></small>
+    <h2><span contenteditable="true">Chapter Two</span></h2>
+    <footer><span contenteditable="true">Catalogue enquiries</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>18 &nbsp; Library Pocket</figcaption>
+</figure>
+<figure>
+  <div class="card concept fold" style="--bg:#ffedde;--ink:#502b40;--ac:#cb7f91">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Personal stationery</span></small>
+    <h2><span contenteditable="true">Dear Sunday</span></h2>
+    <footer><span contenteditable="true">Custom orders</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>19 &nbsp; Folded Note</figcaption>
+</figure>
+<figure>
+  <div class="card concept column" style="--bg:#eae6d9;--ink:#242626;--ac:#ab632b">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Neighbourhood magazine</span></small>
+    <h2><span contenteditable="true">Local Edit</span></h2>
+    <footer><span contenteditable="true">Advertising desk</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>20 &nbsp; Sunday Column</figcaption>
+</figure></div></section><section class="collection" id="set-3"><h2>Materials &amp; craft</h2><div class="gallery"><figure>
+  <div class="card concept kiln" style="--bg:#edc8ab;--ink:#532e23;--ac:#af6449">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Wheel-thrown pottery</span></small>
+    <h2><span contenteditable="true">Ochre Kiln</span></h2>
+    <footer><span contenteditable="true">Studio visits</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>21 &nbsp; Kiln Arch</figcaption>
+</figure>
+<figure>
+  <div class="card concept loom" style="--bg:#f0dec7;--ink:#402d32;--ac:#974d57">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Handwoven textiles</span></small>
+    <h2><span contenteditable="true">Warp &amp; Weft</span></h2>
+    <footer><span contenteditable="true">Swatch requests</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>22 &nbsp; Selvedge</figcaption>
+</figure>
+<figure>
+  <div class="card concept quilt" style="--bg:#f4d8c3;--ink:#563028;--ac:#b35c48">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Fabric &amp; quilting</span></small>
+    <h2><span contenteditable="true">Piece Goods</span></h2>
+    <footer><span contenteditable="true">Fabric orders</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>23 &nbsp; Patchwork</figcaption>
+</figure>
+<figure>
+  <div class="card concept grain" style="--bg:#54382c;--ink:#fff1d7;--ac:#b98958">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Custom joinery</span></small>
+    <h2><span contenteditable="true">Heartwood</span></h2>
+    <footer><span contenteditable="true">Project enquiries</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>24 &nbsp; End Grain</figcaption>
+</figure>
+<figure>
+  <div class="card concept tile" style="--bg:#ecebdc;--ink:#233d70;--ac:#40648e">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Decorative ceramics</span></small>
+    <h2><span contenteditable="true">Azul Tile</span></h2>
+    <footer><span contenteditable="true">Sample requests</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>25 &nbsp; Tile Register</figcaption>
+</figure>
+<figure>
+  <div class="card concept thread" style="--bg:#49384d;--ink:#fff2df;--ac:#e7bca9">
+    <div class="art" aria-hidden="true">∿</div>
+    <small><span contenteditable="true">Alterations &amp; tailoring</span></small>
+    <h2><span contenteditable="true">Hem House</span></h2>
+    <footer><span contenteditable="true">Fitting appointments</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>26 &nbsp; Running Stitch</figcaption>
+</figure>
+<figure>
+  <div class="card concept wheel" style="--bg:#e4cfaf;--ink:#493526;--ac:#a16d4b">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Ceramics workshops</span></small>
+    <h2><span contenteditable="true">Round Earth</span></h2>
+    <footer><span contenteditable="true">Class bookings</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>27 &nbsp; Potter’s Wheel</figcaption>
+</figure>
+<figure>
+  <div class="card concept facet" style="--bg:#e1e9e4;--ink:#21483f;--ac:#7ca494">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Bespoke jewellery</span></small>
+    <h2><span contenteditable="true">Facet Bench</span></h2>
+    <footer><span contenteditable="true">Private appointments</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>28 &nbsp; Stone Cut</figcaption>
+</figure>
+<figure>
+  <div class="card concept wax" style="--bg:#f5e2c7;--ink:#5d3030;--ac:#8a3e43">
+    <div class="art" aria-hidden="true">W</div>
+    <small><span contenteditable="true">Hand-poured candles</span></small>
+    <h2><span contenteditable="true">Wick Atelier</span></h2>
+    <footer><span contenteditable="true">Wholesale enquiries</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>29 &nbsp; Wax Seal</figcaption>
+</figure>
+<figure>
+  <div class="card concept swatch" style="--bg:#e8e1d4;--ink:#333436;--ac:#9e5544">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Interior colour studio</span></small>
+    <h2><span contenteditable="true">Tone Lab</span></h2>
+    <footer><span contenteditable="true">Colour consultations</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>30 &nbsp; Paint Chip</figcaption>
+</figure></div></section><section class="collection" id="set-4"><h2>Sport &amp; travel</h2><div class="gallery"><figure>
+  <div class="card concept platform" style="--bg:#17384b;--ink:#fff5d7;--ac:#ffca54">
+    <div class="art" aria-hidden="true">↗</div>
+    <small><span contenteditable="true">Cycle repairs</span></small>
+    <h2><span contenteditable="true">Platform Nine</span></h2>
+    <footer><span contenteditable="true">Workshop bookings</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>31 &nbsp; Platform Sign</figcaption>
+</figure>
+<figure>
+  <div class="card concept route" style="--bg:#f7eee0;--ink:#333a44;--ac:#ec7844">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Local delivery</span></small>
+    <h2><span contenteditable="true">Wayfinder</span></h2>
+    <footer><span contenteditable="true">Dispatch desk</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>32 &nbsp; Transit Line</figcaption>
+</figure>
+<figure>
+  <div class="card concept flag" style="--bg:#edeedb;--ink:#202c27;--ac:#86a544">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Running equipment</span></small>
+    <h2><span contenteditable="true">Lap Time</span></h2>
+    <footer><span contenteditable="true">Store enquiries</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>33 &nbsp; Finish Line</figcaption>
+</figure>
+<figure>
+  <div class="card concept score" style="--bg:#164632;--ink:#f3f0d8;--ac:#c1d96d">
+    <div class="art" aria-hidden="true">15 / 30</div>
+    <small><span contenteditable="true">Racquet sports</span></small>
+    <h2><span contenteditable="true">Match Point</span></h2>
+    <footer><span contenteditable="true">Court bookings</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>34 &nbsp; Scoreboard</figcaption>
+</figure>
+<figure>
+  <div class="card concept compass" style="--bg:#e6e0cd;--ink:#2a4640;--ac:#b47843">
+    <div class="art" aria-hidden="true">✥</div>
+    <small><span contenteditable="true">Walking tours</span></small>
+    <h2><span contenteditable="true">True North</span></h2>
+    <footer><span contenteditable="true">Tour bookings</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>35 &nbsp; Compass Rose</figcaption>
+</figure>
+<figure>
+  <div class="card concept sail" style="--bg:#deedf0;--ink:#183850;--ac:#db6450">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Sailing equipment</span></small>
+    <h2><span contenteditable="true">Blue Tack</span></h2>
+    <footer><span contenteditable="true">Chandlery desk</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>36 &nbsp; Regatta</figcaption>
+</figure>
+<figure>
+  <div class="card concept trail" style="--bg:#f0ddb0;--ink:#444231;--ac:#85714c">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Outdoor supplies</span></small>
+    <h2><span contenteditable="true">Ridge Walk</span></h2>
+    <footer><span contenteditable="true">Equipment desk</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>37 &nbsp; Switchback</figcaption>
+</figure>
+<figure>
+  <div class="card concept signal" style="--bg:#302f46;--ink:#f0edff;--ac:#bb9be8">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Sound equipment hire</span></small>
+    <h2><span contenteditable="true">Relay Audio</span></h2>
+    <footer><span contenteditable="true">Hire enquiries</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>38 &nbsp; Signal Tower</figcaption>
+</figure>
+<figure>
+  <div class="card concept horizon" style="--bg:#322d55;--ink:#fff1d8;--ac:#f09a72">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Travel photography</span></small>
+    <h2><span contenteditable="true">Last Light</span></h2>
+    <footer><span contenteditable="true">Print orders</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>39 &nbsp; Sunset Strip</figcaption>
+</figure>
+<figure>
+  <div class="card concept court" style="--bg:#bb5943;--ink:#fffbea;--ac:#f2ceb4">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Tennis coaching</span></small>
+    <h2><span contenteditable="true">Baseline</span></h2>
+    <footer><span contenteditable="true">Lesson bookings</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>40 &nbsp; Centre Court</figcaption>
+</figure></div></section><section class="collection" id="set-5"><h2>Arts &amp; performance</h2><div class="gallery"><figure>
+  <div class="card concept iris" style="--bg:#dddce8;--ink:#24223a;--ac:#786f9b">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Portrait photography</span></small>
+    <h2><span contenteditable="true">Iris Room</span></h2>
+    <footer><span contenteditable="true">Session bookings</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>41 &nbsp; Aperture</figcaption>
+</figure>
+<figure>
+  <div class="card concept cine" style="--bg:#282722;--ink:#f7efd3;--ac:#dfba61">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Film editing</span></small>
+    <h2><span contenteditable="true">Cut House</span></h2>
+    <footer><span contenteditable="true">Editing enquiries</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>42 &nbsp; Film Leader</figcaption>
+</figure>
+<figure>
+  <div class="card concept keys" style="--bg:#f6e8d7;--ink:#342b28;--ac:#b36e57">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Piano lessons</span></small>
+    <h2><span contenteditable="true">Octave Room</span></h2>
+    <footer><span contenteditable="true">Lesson bookings</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>43 &nbsp; Piano Keys</figcaption>
+</figure>
+<figure>
+  <div class="card concept sound" style="--bg:#18333a;--ink:#d5ffdc;--ac:#83d5a9">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Recording studio</span></small>
+    <h2><span contenteditable="true">Echo Line</span></h2>
+    <footer><span contenteditable="true">Studio bookings</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>44 &nbsp; Waveform</figcaption>
+</figure>
+<figure>
+  <div class="card concept poster" style="--bg:#f7aeb0;--ink:#3f1b36;--ac:#dc5b66">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Letterpress posters</span></small>
+    <h2><span contenteditable="true">Loud Type</span></h2>
+    <footer><span contenteditable="true">Edition enquiries</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>45 &nbsp; Gig Poster</figcaption>
+</figure>
+<figure>
+  <div class="card concept gallerylabel" style="--bg:#f7f5ed;--ink:#252627;--ac:#e05035">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Contemporary art</span></small>
+    <h2><span contenteditable="true">White Wall</span></h2>
+    <footer><span contenteditable="true">Exhibition enquiries</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>46 &nbsp; Gallery Label</figcaption>
+</figure>
+<figure>
+  <div class="card concept screen" style="--bg:#171b2e;--ink:#f0f3ff;--ac:#7d94ee">
+    <div class="art" aria-hidden="true">[ ▪ ]</div>
+    <small><span contenteditable="true">Motion graphics</span></small>
+    <h2><span contenteditable="true">Pixel Dept.</span></h2>
+    <footer><span contenteditable="true">Project enquiries</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>47 &nbsp; Screen Test</figcaption>
+</figure>
+<figure>
+  <div class="card concept moon" style="--bg:#2c3049;--ink:#f2e8d3;--ac:#d2b583">
+    <div class="art" aria-hidden="true">◐ ● ◑</div>
+    <small><span contenteditable="true">Evening yoga</span></small>
+    <h2><span contenteditable="true">Moon Room</span></h2>
+    <footer><span contenteditable="true">Class bookings</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>48 &nbsp; Lunar Phase</figcaption>
+</figure>
+<figure>
+  <div class="card concept ribbon" style="--bg:#f2d6c6;--ink:#501e31;--ac:#a33d55">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Live performance venue</span></small>
+    <h2><span contenteditable="true">Encore Hall</span></h2>
+    <footer><span contenteditable="true">Box office</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>49 &nbsp; Ribbon Cut</figcaption>
+</figure>
+<figure>
+  <div class="card concept frame" style="--bg:#f0ebe0;--ink:#233829;--ac:#8d673a">
+    <div class="art" aria-hidden="true"></div>
+    <small><span contenteditable="true">Archival framing</span></small>
+    <h2><span contenteditable="true">Frame Shop</span></h2>
+    <footer><span contenteditable="true">Framing quotes</span><br><span contenteditable="true">+91 00000 00000</span></footer>
+  </div>
+  <figcaption>50 &nbsp; Crop Marks</figcaption>
+</figure></div></section><section class="collection" id="set-6"><h2>Food &amp; drink</h2><div class="gallery"><figure>
+  <div class="card volume-two panel-card" style="--paper:#fff2b6;--type:#263e30;--pigment:#e8ad22">
+    <svg class="symbol symbol-panel" viewBox="0 0 100 100" aria-hidden="true"><path d="M5 52 A45 45 0 0 0 95 52 Z M50 52 L18 71 M50 52 L33 88 M50 52 L66 88 M50 52 L83 71"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Fresh juice counter</span></small>
+      <h2><span contenteditable="true">Pip &amp; Pith</span></h2>
+      <div class="contact"><span contenteditable="true">Seasonal orders</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>51 &nbsp; Citrus Slice</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two stack-card" style="--paper:#ffdbd0;--type:#572726;--pigment:#c75c46">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 57 Q17 46 28 51 Q39 34 51 47 Q66 38 74 51 Q90 46 92 58 L85 74 H17 Z M17 81 H85 M30 38 Q20 28 32 18 M51 33 Q41 23 53 13 M73 38 Q63 28 75 18"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Steamed buns</span></small>
+      <h2><span contenteditable="true">Bao Street</span></h2>
+      <div class="contact"><span contenteditable="true">Catering enquiries</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>52 &nbsp; Steam Table</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two band-card" style="--paper:#e6c6a6;--type:#362b26;--pigment:#94654b">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 20 H88 L59 64 H42 Z M23 29 L41 51 M41 29 L48 49 M59 29 L54 49 M49 69 V76 M22 81 H77 L73 93 H27 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Small batch coffee</span></small>
+      <h2><span contenteditable="true">Filter House</span></h2>
+      <div class="contact"><span contenteditable="true">Bean orders</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>53 &nbsp; Pour Over</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two medal-card" style="--paper:#f7dfa1;--type:#602d24;--pigment:#c76832">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 22 L49 40 L86 22 L82 33 L89 43 L83 54 L89 67 L84 78 L51 59 L15 78 L19 67 L11 56 L17 44 L11 33 Z M26 44 L45 49 M73 44 L55 49 M26 60 L45 53 M73 60 L55 53"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Fresh pasta maker</span></small>
+      <h2><span contenteditable="true">Semola</span></h2>
+      <div class="contact"><span contenteditable="true">Kitchen orders</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>54 &nbsp; Pasta Loop</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two split-card" style="--paper:#e3ecd3;--type:#2b4939;--pigment:#89a47c">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M8 12 H92 V88 H8 Z M49 12 V88 M49 53 H92 M19 30 Q30 20 39 30 Q30 42 19 30 Z M60 26 H81 M60 35 H81 M61 66 H82 M61 74 H75"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Bento kitchen</span></small>
+      <h2><span contenteditable="true">Lunchbox</span></h2>
+      <div class="contact"><span contenteditable="true">Lunch bookings</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>55 &nbsp; Bento Grid</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two strip-card" style="--paper:#f3ddea;--type:#54314b;--pigment:#c27b9c">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M24 51 Q17 36 32 29 Q30 12 49 12 Q65 10 71 28 Q90 31 77 51 Z M29 56 H73 L51 94 Z M37 59 L59 78 M48 58 L66 69"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Gelato parlour</span></small>
+      <h2><span contenteditable="true">Soft Peak</span></h2>
+      <div class="contact"><span contenteditable="true">Event scoops</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>56 &nbsp; Gelato Stack</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two crest-card" style="--paper:#eadada;--type:#492538;--pigment:#9e647b">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M39 8 H60 V21 H57 V37 Q72 46 72 56 V91 H28 V56 Q28 45 43 37 V21 H39 Z M32 58 H68 V76 H32 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Wine shop</span></small>
+      <h2><span contenteditable="true">Vine Row</span></h2>
+      <div class="contact"><span contenteditable="true">Tasting bookings</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>57 &nbsp; Cellar Tag</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two side-card" style="--paper:#f6e1c1;--type:#543824;--pigment:#b4804e">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 71 Q9 41 36 24 Q62 6 84 25 Q98 45 77 70 Q53 92 22 85 Q13 83 10 71 Z M32 46 Q38 46 46 57 M44 35 Q52 36 60 47 M59 27 Q66 28 73 37"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Sourdough bakery</span></small>
+      <h2><span contenteditable="true">Crumb Lane</span></h2>
+      <div class="contact"><span contenteditable="true">Bread orders</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>58 &nbsp; Bread Score</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two banner-card" style="--paper:#f7e4b0;--type:#413326;--pigment:#bd8623">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 13 L65 22 V40 L50 49 L35 40 V22 Z M34 43 L49 52 V70 L34 79 L19 70 V52 Z M67 43 L82 52 V70 L67 79 L52 70 V52 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Local apiary</span></small>
+      <h2><span contenteditable="true">Amber Hive</span></h2>
+      <div class="contact"><span contenteditable="true">Honey orders</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>59 &nbsp; Honeycomb</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two oval-card" style="--paper:#d2e4d2;--type:#243e31;--pigment:#679572">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M16 46 H69 V60 Q66 83 43 83 Q17 82 16 60 Z M70 49 Q91 44 84 60 Q80 68 69 68 M10 89 H81 M42 40 Q41 18 64 12 Q65 32 42 40 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Loose leaf tea</span></small>
+      <h2><span contenteditable="true">Leaf &amp; Cup</span></h2>
+      <div class="contact"><span contenteditable="true">Tea enquiries</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>60 &nbsp; Tea Leaf</figcaption>
+</figure></div></section>
+<section class="collection" id="set-7"><h2>Gardens &amp; coast</h2><div class="gallery"><figure>
+  <div class="card volume-two medal-card" style="--paper:#f0e6bd;--type:#39482a;--pigment:#8e9e50">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M19 10 H81 V90 H19 Z M20 22 H80 M50 78 V49 M50 61 Q28 63 30 42 Q49 42 50 61 Z M50 52 Q51 33 71 32 Q70 51 50 52 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Kitchen garden seeds</span></small>
+      <h2><span contenteditable="true">First Sprout</span></h2>
+      <div class="contact"><span contenteditable="true">Seed orders</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>61 &nbsp; Seed Packet</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two split-card" style="--paper:#d5eeee;--type:#214751;--pigment:#65a9ad">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M6 73 H93 M12 77 V17 M16 52 Q28 14 39 49 T62 53 T88 42 M23 77 V82 M46 77 V82 M69 77 V82"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Coastal guides</span></small>
+      <h2><span contenteditable="true">Tidepool</span></h2>
+      <div class="contact"><span contenteditable="true">Shore walks</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>62 &nbsp; Tide Chart</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two strip-card" style="--paper:#e1e2f5;--type:#34375d;--pigment:#888bbc">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M32 10 V74 Q32 93 49 93 Q68 93 68 74 V10 M33 49 Q43 43 52 49 T67 49 M59 22 H67 M55 33 H67 M59 61 H67 M55 72 H67"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Landscape design</span></small>
+      <h2><span contenteditable="true">Rain Garden</span></h2>
+      <div class="contact"><span contenteditable="true">Site visits</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>63 &nbsp; Rain Gauge</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two crest-card" style="--paper:#d1e1be;--type:#2d462c;--pigment:#81a65c">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 91 V16 M50 72 Q21 72 12 48 Q37 49 50 72 Z M50 60 Q75 60 86 34 Q63 38 50 60 Z M50 46 Q28 45 23 25 Q41 27 50 46 Z M50 34 Q64 31 70 13 Q53 15 50 34 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Indoor plant shop</span></small>
+      <h2><span contenteditable="true">Fernery</span></h2>
+      <div class="contact"><span contenteditable="true">Plant enquiries</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>64 &nbsp; Frond Fan</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two side-card" style="--paper:#f6dbcc;--type:#613d41;--pigment:#cd897b">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 83 Q20 74 9 44 Q8 33 19 34 Q15 17 31 24 Q33 9 43 20 Q53 5 60 20 Q76 11 75 28 Q93 21 89 39 Q100 53 50 83 Z M50 80 L20 40 M50 80 L33 29 M50 80 L46 25 M50 80 L61 25 M50 80 L75 35"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Seaside ceramics</span></small>
+      <h2><span contenteditable="true">Scallop Bay</span></h2>
+      <div class="contact"><span contenteditable="true">Studio orders</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>65 &nbsp; Shell Ribs</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two banner-card" style="--paper:#d5e1bd;--type:#294732;--pigment:#78a177">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M45 91 V62 Q23 72 16 54 Q4 43 20 31 Q18 16 36 19 Q48 3 62 18 Q81 9 84 29 Q101 42 87 55 Q81 67 57 62 V91 Z M48 61 L33 45 M54 61 L71 42"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Arborist services</span></small>
+      <h2><span contenteditable="true">Crown Arbor</span></h2>
+      <div class="contact"><span contenteditable="true">Tree assessments</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>66 &nbsp; Tree Canopy</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two oval-card" style="--paper:#d9ece1;--type:#24464b;--pigment:#7aaba2">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M9 70 Q21 52 46 57 L52 69 L59 54 Q83 53 92 68 Q84 85 50 85 Q18 86 9 70 Z M31 46 Q33 29 46 40 Q44 21 52 13 Q64 26 58 39 Q73 29 77 43 Q56 60 31 46 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Water gardens</span></small>
+      <h2><span contenteditable="true">Still Pond</span></h2>
+      <div class="contact"><span contenteditable="true">Garden consultations</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>67 &nbsp; Water Lily</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two panel-card" style="--paper:#e2ead9;--type:#364a3a;--pigment:#8ca58b">
+    <svg class="symbol symbol-panel" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 86 V42 L50 11 L90 42 V86 Z M10 44 H90 M28 30 V86 M72 30 V86 M10 62 H90 M39 86 V56 H60 V86"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Propagation nursery</span></small>
+      <h2><span contenteditable="true">Glasshouse</span></h2>
+      <div class="contact"><span contenteditable="true">Nursery visits</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>68 &nbsp; Greenhouse Bay</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two stack-card" style="--paper:#f1dec4;--type:#554632;--pigment:#b29a6a">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M6 66 Q23 46 48 58 T94 44 M5 77 Q26 55 48 68 T95 56 M5 87 Q26 66 47 78 T95 66 M56 43 A13 13 0 1 1 82 43 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Coastal landscaping</span></small>
+      <h2><span contenteditable="true">Sandbar</span></h2>
+      <div class="contact"><span contenteditable="true">Design enquiries</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>69 &nbsp; Dune Ripples</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two band-card" style="--paper:#f0edda;--type:#424735;--pigment:#94a17b">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M30 92 Q45 68 64 11 M40 71 Q18 72 16 49 Q34 47 40 71 Z M47 52 Q68 33 83 40 Q72 59 47 52 Z M55 35 Q36 35 35 16 Q50 14 55 35 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Botanical prints</span></small>
+      <h2><span contenteditable="true">Stem Archive</span></h2>
+      <div class="contact"><span contenteditable="true">Print orders</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>70 &nbsp; Herbarium</figcaption>
+</figure></div></section>
+<section class="collection" id="set-8"><h2>Tools &amp; technology</h2><div class="gallery"><figure>
+  <div class="card volume-two crest-card" style="--paper:#dde3e7;--type:#293943;--pigment:#889da9">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M11 30 H90 V40 H11 Z M17 40 V70 L31 57 V40 M54 40 V67 L45 58 V40 M50 24 H65 V47 H50 Z M24 30 V35 M33 30 V35 M75 30 V35"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Precision tooling</span></small>
+      <h2><span contenteditable="true">Fine Gauge</span></h2>
+      <div class="contact"><span contenteditable="true">Workshop quotes</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>71 &nbsp; Caliper</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two side-card" style="--paper:#f2dca8;--type:#463c2d;--pigment:#be9250">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M29 12 H71 L92 49 L72 86 H29 L8 49 Z M36 28 H64 L77 49 L64 71 H36 L23 49 Z M50 36 A13 13 0 1 0 50.1 36"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Fasteners &amp; fittings</span></small>
+      <h2><span contenteditable="true">Hex Supply</span></h2>
+      <div class="contact"><span contenteditable="true">Trade orders</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>72 &nbsp; Socket Set</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two banner-card" style="--paper:#183c38;--type:#e4f3cd;--pigment:#8ebd87">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 24 H32 L48 40 H67 M10 50 H34 L54 70 H88 M24 88 L40 72 V62 M74 39 H88 V22 M65 33 H77 V45 H65 Z M8 18 H17 V29 H8 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Electronics repair</span></small>
+      <h2><span contenteditable="true">Via Lab</span></h2>
+      <div class="contact"><span contenteditable="true">Repair bookings</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>73 &nbsp; Circuit Trace</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two oval-card" style="--paper:#25273a;--type:#ebf2db;--pigment:#a3c496">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 19 H88 V80 H12 Z M12 31 H88 M22 42 L37 54 L22 66 M45 65 H65"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Software consultancy</span></small>
+      <h2><span contenteditable="true">Prompt Desk</span></h2>
+      <div class="contact"><span contenteditable="true">Project enquiries</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>74 &nbsp; Cursor Block</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two panel-card" style="--paper:#dbe6f3;--type:#263e5c;--pigment:#729bc1">
+    <svg class="symbol symbol-panel" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 28 Q15 16 28 20 H83 V69 H26 Q13 70 13 81 Z M13 80 Q13 65 26 69 Q37 72 31 83 Q21 92 13 80 Z M38 36 H68 V57 H55 V47 H38 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Technical drawing</span></small>
+      <h2><span contenteditable="true">Line Office</span></h2>
+      <div class="contact"><span contenteditable="true">Drafting quotes</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>75 &nbsp; Blueprint Roll</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two stack-card" style="--paper:#e9e4d7;--type:#333f40;--pigment:#7a9b8c">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M19 21 H77 Q93 21 93 37 Q92 51 77 51 H19 Q5 51 6 36 Q6 21 19 21 Z M71 28 A8 8 0 1 0 71.1 28 M22 69 H75 M22 80 H56"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Home automation</span></small>
+      <h2><span contenteditable="true">Toggle Works</span></h2>
+      <div class="contact"><span contenteditable="true">Setup bookings</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>76 &nbsp; Relay Switch</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two band-card" style="--paper:#ebddef;--type:#443653;--pigment:#ad86b6">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 22 H88 L51 40 Z M12 36 L51 54 L88 36 M12 50 L51 68 L88 50 M12 64 L51 82 L88 64"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">3D printing</span></small>
+      <h2><span contenteditable="true">Layer Lab</span></h2>
+      <div class="contact"><span contenteditable="true">Prototype quotes</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>77 &nbsp; Spool Feed</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two medal-card" style="--paper:#dae0cd;--type:#2d3931;--pigment:#8c9a75">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M68 12 Q45 11 44 33 L14 66 Q5 78 17 85 Q24 88 31 81 L60 47 Q88 48 89 22 L73 33 L60 26 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Mechanical repairs</span></small>
+      <h2><span contenteditable="true">Bolt Yard</span></h2>
+      <div class="contact"><span contenteditable="true">Service desk</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>78 &nbsp; Wrench Bench</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two split-card" style="--paper:#e8cebb;--type:#513b37;--pigment:#b17d6f">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 9 A41 41 0 1 0 50.1 9 M50 37 A13 13 0 1 0 50.1 37 M27 33 L34 38 M40 21 L43 29 M56 19 L55 28 M72 28 L66 35 M80 44 L72 46 M78 61 L70 57 M22 50 H29"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Audio restoration</span></small>
+      <h2><span contenteditable="true">Dial Tone</span></h2>
+      <div class="contact"><span contenteditable="true">Repair enquiries</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>79 &nbsp; Rotary Dial</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two strip-card" style="--paper:#d8e6eb;--type:#283e54;--pigment:#7ca2bc">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M8 69 H22 Q33 69 33 55 V31 Q33 17 23 22 Q14 26 23 38 L54 69 Q68 84 76 74 Q83 65 73 54 L55 33 Q44 20 51 16 Q61 10 67 22 L83 43 H93"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Cable assembly</span></small>
+      <h2><span contenteditable="true">Loop Wire</span></h2>
+      <div class="contact"><span contenteditable="true">Parts orders</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>80 &nbsp; Cable Coil</figcaption>
+</figure></div></section>
+<section class="collection" id="set-9"><h2>Fashion &amp; accessories</h2><div class="gallery"><figure>
+  <div class="card volume-two oval-card" style="--paper:#e9d6d0;--type:#4e3843;--pigment:#b78388">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M35 16 H66 L87 84 Q51 94 12 83 Z M42 21 L30 83 M49 21 L45 86 M56 21 L60 86 M61 21 L76 82"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Pleated clothing</span></small>
+      <h2><span contenteditable="true">Fold Form</span></h2>
+      <div class="contact"><span contenteditable="true">Collection enquiries</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>81 &nbsp; Pleat Study</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two panel-card" style="--paper:#dedff1;--type:#34334d;--pigment:#9296bf">
+    <svg class="symbol symbol-panel" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 9 A41 41 0 1 0 50.1 9 M50 17 A33 33 0 1 0 50.1 17 M35 36 L62 63 M62 36 L35 63"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Buttons &amp; trims</span></small>
+      <h2><span contenteditable="true">Four Holes</span></h2>
+      <div class="contact"><span contenteditable="true">Haberdashery orders</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>82 &nbsp; Button Card</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two stack-card" style="--paper:#333947;--type:#f2ebe1;--pigment:#b6a69b">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M24 12 L45 19 L51 77 L16 40 L29 36 L18 28 Z M75 12 L56 19 L51 77 L85 40 L72 36 L82 28 Z M49 21 H55 L53 31 H50 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Made-to-measure suits</span></small>
+      <h2><span contenteditable="true">Notch Tailor</span></h2>
+      <div class="contact"><span contenteditable="true">Fitting bookings</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>83 &nbsp; Lapels</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two band-card" style="--paper:#ecdfae;--type:#463c31;--pigment:#ac945d">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M22 59 Q9 46 23 33 L36 20 Q51 7 61 22 Q67 31 58 40 L45 53 M78 42 Q90 54 77 68 L62 83 Q50 93 39 81 Q31 71 42 60 L55 47 M32 67 L67 32"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Chain jewellery</span></small>
+      <h2><span contenteditable="true">Linksmith</span></h2>
+      <div class="contact"><span contenteditable="true">Custom orders</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>84 &nbsp; Chain Link</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two medal-card" style="--paper:#e8d3b5;--type:#4c382c;--pigment:#a97e56">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M11 61 Q23 57 29 31 Q43 42 48 33 Q56 52 77 55 Q91 56 90 70 H12 Z M11 76 H89 M48 44 L56 39 M56 49 L64 44"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Footwear repair</span></small>
+      <h2><span contenteditable="true">Last &amp; Sole</span></h2>
+      <div class="contact"><span contenteditable="true">Repair drop-off</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>85 &nbsp; Shoe Last</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two split-card" style="--paper:#dee5dd;--type:#263c39;--pigment:#839c90">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M37 9 H63 L66 23 M34 24 L37 9 M34 78 L37 91 H63 L66 78 M50 20 A30 30 0 1 0 50.1 20 M50 31 V50 L64 58"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Watch servicing</span></small>
+      <h2><span contenteditable="true">Minute Hand</span></h2>
+      <div class="contact"><span contenteditable="true">Service bookings</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>86 &nbsp; Watch Face</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two strip-card" style="--paper:#f0d2cb;--type:#553645;--pigment:#b77e91">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M44 43 Q22 11 12 24 Q6 41 33 52 L44 54 Z M57 43 Q79 11 89 25 Q96 41 65 53 L57 54 Z M43 41 H58 V57 H43 Z M42 57 L18 83 L32 79 L37 88 L50 60 M55 58 L66 87 L72 78 L85 83 L62 56"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Silk scarves</span></small>
+      <h2><span contenteditable="true">Bias Cut</span></h2>
+      <div class="contact"><span contenteditable="true">Stockist enquiries</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>87 &nbsp; Silk Knot</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two crest-card" style="--paper:#d8dfd1;--type:#313b31;--pigment:#92a38b">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M7 36 H42 V48 Q40 67 24 65 Q7 65 7 48 Z M58 36 H93 V48 Q91 67 75 65 Q58 65 58 48 Z M42 43 Q51 36 58 43 M7 36 L2 30 M93 36 L98 30"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Independent eyewear</span></small>
+      <h2><span contenteditable="true">Round Lens</span></h2>
+      <div class="contact"><span contenteditable="true">Frame fittings</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>88 &nbsp; Spectacle Line</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two side-card" style="--paper:#eddce9;--type:#4d3550;--pigment:#b68cb4">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M39 11 H62 V24 H39 Z M44 25 H57 V34 H72 Q80 34 80 43 V85 H21 V43 Q21 34 29 34 H44 Z M31 48 H69 V70 H31 Z"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Independent perfumery</span></small>
+      <h2><span contenteditable="true">Vial Studio</span></h2>
+      <div class="contact"><span contenteditable="true">Scent consultations</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>89 &nbsp; Perfume Label</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two banner-card" style="--paper:#eadbc6;--type:#493c39;--pigment:#ac9180">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M13 85 L69 19 Q80 7 86 14 Q92 22 79 31 Z M73 25 L82 17 M81 19 Q68 3 53 16 Q35 34 18 21"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Clothing repairs</span></small>
+      <h2><span contenteditable="true">Darning Room</span></h2>
+      <div class="contact"><span contenteditable="true">Mending bookings</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>90 &nbsp; Needle Eye</figcaption>
+</figure></div></section>
+<section class="collection" id="set-10"><h2>Places &amp; hospitality</h2><div class="gallery"><figure>
+  <div class="card volume-two band-card" style="--paper:#f4e3bd;--type:#4d3830;--pigment:#be945a">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M52 9 L78 34 L53 63 L28 36 Z M49 20 A4 4 0 1 0 49.1 20 M48 63 L32 88 L24 83 L28 77 L21 73 L28 64 L35 68 L41 59"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Boutique guesthouse</span></small>
+      <h2><span contenteditable="true">Key House</span></h2>
+      <div class="contact"><span contenteditable="true">Room reservations</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>91 &nbsp; Room Key</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two medal-card" style="--paper:#e6d9c9;--type:#4a3e3a;--pigment:#b18b77">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M9 84 V20 H91 V84 M17 84 V51 Q25 32 34 51 V84 M41 84 V51 Q50 32 59 51 V84 M66 84 V51 Q75 32 84 51 V84"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Neighbourhood tours</span></small>
+      <h2><span contenteditable="true">Portico</span></h2>
+      <div class="contact"><span contenteditable="true">Tour reservations</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>92 &nbsp; Arcade Walk</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two split-card" style="--paper:#eee0b4;--type:#414038;--pigment:#ac9c58">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M14 69 Q17 39 44 34 L46 28 H54 L56 34 Q83 39 86 69 Z M8 77 H92 V84 H8 Z M42 24 H58"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Guest services</span></small>
+      <h2><span contenteditable="true">Front Desk</span></h2>
+      <div class="contact"><span contenteditable="true">Concierge enquiries</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>93 &nbsp; Concierge Bell</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two strip-card" style="--paper:#dae5ea;--type:#344450;--pigment:#84a3af">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M15 14 H85 V79 H15 Z M50 14 V77 M15 45 H85 M8 84 H92 M27 65 L35 55 L43 65 M58 63 L66 51 L76 64"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Reading lounge</span></small>
+      <h2><span contenteditable="true">Bay Window</span></h2>
+      <div class="contact"><span contenteditable="true">Seat reservations</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>94 &nbsp; Window Seat</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two crest-card" style="--paper:#dce3c6;--type:#374634;--pigment:#8fa577">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M9 77 L49 17 L91 77 Z M29 77 L49 43 L67 77 M45 12 L54 23 M56 11 L45 26 M7 84 H93"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Campsite</span></small>
+      <h2><span contenteditable="true">Under Canvas</span></h2>
+      <div class="contact"><span contenteditable="true">Pitch bookings</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>95 &nbsp; Camp Pitch</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two side-card" style="--paper:#2f3445;--type:#f2edd9;--pigment:#b6aa7a">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M12 30 H88 V87 H12 Z M50 30 V87 M30 21 L39 11 L48 21 M54 12 L63 22 L72 12"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Coworking rooms</span></small>
+      <h2><span contenteditable="true">Level Five</span></h2>
+      <div class="contact"><span contenteditable="true">Desk bookings</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>96 &nbsp; Elevator Index</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two banner-card" style="--paper:#d4edf0;--type:#215064;--pigment:#69a8b8">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M37 66 V22 Q37 13 46 13 M62 67 V22 Q62 13 72 13 M38 32 H62 M38 45 H62 M38 57 H62 M7 74 Q17 65 27 74 T47 74 T67 74 T87 74 M7 85 Q17 76 27 85 T47 85 T67 85 T87 85"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Swim school</span></small>
+      <h2><span contenteditable="true">Poolside</span></h2>
+      <div class="contact"><span contenteditable="true">Lesson bookings</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>97 &nbsp; Bathing Steps</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two oval-card" style="--paper:#f2dbd4;--type:#54384a;--pigment:#b17e86">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M10 34 L50 13 L90 34 V69 H10 Z M18 39 L50 22 L82 39 V61 H18 Z M18 77 H82 M28 84 H72"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Private screenings</span></small>
+      <h2><span contenteditable="true">Lobby Cinema</span></h2>
+      <div class="contact"><span contenteditable="true">Screening enquiries</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>98 &nbsp; Marquee Lights</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two panel-card" style="--paper:#dbe4dc;--type:#33434a;--pigment:#819e9e">
+    <svg class="symbol symbol-panel" viewBox="0 0 100 100" aria-hidden="true"><path d="M29 88 L40 39 H60 L71 88 Z M35 36 H65 M39 32 V22 H61 V32 M34 20 L50 9 L66 20 Z M36 56 H64 M33 74 H67 M23 89 H77"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Harbour guest rooms</span></small>
+      <h2><span contenteditable="true">Beacon Stay</span></h2>
+      <div class="contact"><span contenteditable="true">Stay enquiries</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>99 &nbsp; Lighthouse</figcaption>
+</figure>
+<figure>
+  <div class="card volume-two stack-card" style="--paper:#ead9c6;--type:#51433c;--pigment:#b4957c">
+    <svg class="symbol" viewBox="0 0 100 100" aria-hidden="true"><path d="M9 15 H89 V87 H9 Z M21 27 H77 V75 H21 Z M32 38 H66 V64 H32 Z M45 87 V76 M55 87 V76 M42 51 H56 M49 44 V58"/></svg>
+    <div class="copy">
+      <small><span contenteditable="true">Event courtyard</span></small>
+      <h2><span contenteditable="true">Inner Court</span></h2>
+      <div class="contact"><span contenteditable="true">Venue bookings</span><span contenteditable="true">+91 00000 00000</span></div>
+    </div>
+  </div>
+  <figcaption>100 &nbsp; Courtyard Plan</figcaption>
+</figure></div></section><details><summary>Browse 10 Adobe Express templates</summary><div class="gallery"><figure><a href="https://adobesparkpost.app.link/CVJlNBJ7eJb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB"><img src="https://design-assets.adobeprojectm.com/content/download/express/public/urn:aaid:sc:VA6C2:7434e8f5-47e3-5a6d-b339-452380870dc9/component?assetType=TEMPLATE&amp;etag=5440a63ec6a64c80bf1a05e8e64ed7dd&amp;revision=fdbde737-b650-48b2-b402-ea6e686308c1&amp;component_id=a6b489cf-49a2-4e6c-8bec-8600ddfe75f6" alt="Black and Blue Minimalist Consultant Business Card" loading="lazy"></a><figcaption>1. Black and Blue Minimalist Consultant Business Card<br><a href="https://adobesparkpost.app.link/CVJlNBJ7eJb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB">Edit in Adobe Express ↗</a></figcaption></figure>
+<figure><a href="https://adobesparkpost.app.link/QwHAAEVC60b?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB"><img src="https://design-assets.adobeprojectm.com/content/download/express/public/urn:aaid:sc:VA6C2:68f15c64-1d3e-5a54-a2d9-0ec23f06f1f2/component?assetType=TEMPLATE&amp;etag=f1843beaeba24f50a36cb14f4a81c66c&amp;revision=9ac5d45b-38ae-4816-84e9-8132b73666a5&amp;component_id=42e182ad-6780-4e26-822f-7c960514c602" alt="Business Card layout" loading="lazy"></a><figcaption>2. Business Card layout<br><a href="https://adobesparkpost.app.link/QwHAAEVC60b?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB">Edit in Adobe Express ↗</a></figcaption></figure>
+<figure><a href="https://adobesparkpost.app.link/AEvSdNQ7WHb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB"><img src="https://design-assets.adobeprojectm.com/content/download/express/public/urn:aaid:sc:VA6C2:2090de43-43c4-5b02-90db-4687a15d889f/component?assetType=TEMPLATE&amp;etag=2d315788f10846b0860cf414e08c9943&amp;revision=c3989b2d-35de-46b7-96bc-b7966fcd661c&amp;component_id=58898724-9736-413f-8ac5-7c5a81908667" alt="Black and White Simple Business Card" loading="lazy"></a><figcaption>3. Black and White Simple Business Card<br><a href="https://adobesparkpost.app.link/AEvSdNQ7WHb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB">Edit in Adobe Express ↗</a></figcaption></figure>
+<figure><a href="https://adobesparkpost.app.link/Qs5yBaWC60b?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB"><img src="https://design-assets.adobeprojectm.com/content/download/express/public/urn:aaid:sc:VA6C2:c72cf97f-5d21-571a-9148-70c5d332fd72/component?assetType=TEMPLATE&amp;etag=87b900cc445040b781d8756c55ffb94a&amp;revision=5946f977-6a25-4e74-a4d8-7ead31025352&amp;component_id=062b5555-98f9-4ffe-b4b0-3af5a426d7fa" alt="Business Card layout" loading="lazy"></a><figcaption>4. Business Card layout<br><a href="https://adobesparkpost.app.link/Qs5yBaWC60b?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB">Edit in Adobe Express ↗</a></figcaption></figure>
+<figure><a href="https://adobesparkpost.app.link/XKUaN7x5oyb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB"><img src="https://design-assets.adobeprojectm.com/content/download/express/public/urn:aaid:sc:VA6C2:8abc0b02-a157-4539-ae57-e117d9e4a0b9/component?assetType=TEMPLATE&amp;etag=9e3fe36f56f44cd790bce7654b4ffcaf&amp;revision=0&amp;component_id=d4da124e-cb60-465d-9a64-edeebf0092bf" alt="White and Blue Simple Professional Business Card" loading="lazy"></a><figcaption>5. White and Blue Simple Professional Business Card<br><a href="https://adobesparkpost.app.link/XKUaN7x5oyb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB">Edit in Adobe Express ↗</a></figcaption></figure>
+<figure><a href="https://adobesparkpost.app.link/1LBzeKgxVIb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB"><img src="https://design-assets.adobeprojectm.com/content/download/express/public/urn:aaid:sc:VA6C2:1e135cb1-2ee3-57b8-bb63-61b697611d75/component?assetType=TEMPLATE&amp;etag=aeefd664d13549e9bf8751d1658f3d8f&amp;revision=a5a49d29-1ce2-426a-a0dd-fc193cdd4077&amp;component_id=76cb6b59-18c1-4319-872f-8a31294d5d22" alt="Green and Yellow Professional Business Card" loading="lazy"></a><figcaption>6. Green and Yellow Professional Business Card<br><a href="https://adobesparkpost.app.link/1LBzeKgxVIb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB">Edit in Adobe Express ↗</a></figcaption></figure>
+<figure><a href="https://adobesparkpost.app.link/4FOpYQccpyb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB"><img src="https://design-assets.adobeprojectm.com/content/download/express/public/urn:aaid:sc:VA6C2:6aec655a-c6c3-491a-88b4-2b5b5796c457/component?assetType=TEMPLATE&amp;etag=adefec3b8e5442adae3914e94467a408&amp;revision=0&amp;component_id=e69410f9-b2c1-4503-880d-a6ee1c985192" alt="Red and Beige Makeup Artist Business Card" loading="lazy"></a><figcaption>7. Red and Beige Makeup Artist Business Card<br><a href="https://adobesparkpost.app.link/4FOpYQccpyb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB">Edit in Adobe Express ↗</a></figcaption></figure>
+<figure><a href="https://adobesparkpost.app.link/PdjrCaWC60b?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB"><img src="https://design-assets.adobeprojectm.com/content/download/express/public/urn:aaid:sc:VA6C2:fbfe75cb-a8ec-5eac-a33b-c5ece14f4eb0/component?assetType=TEMPLATE&amp;etag=bd6bd5c66b6442fcba378f52957afdb7&amp;revision=2f6595d8-d10d-40c5-aed5-5a07bd3c0c8d&amp;component_id=cc473244-4f84-4843-b223-c18dfbdac4ad" alt="Business Card layout" loading="lazy"></a><figcaption>8. Business Card layout<br><a href="https://adobesparkpost.app.link/PdjrCaWC60b?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB">Edit in Adobe Express ↗</a></figcaption></figure>
+<figure><a href="https://adobesparkpost.app.link/1ZaJNVacpyb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB"><img src="https://design-assets.adobeprojectm.com/content/download/express/public/urn:aaid:sc:VA6C2:283e0f1a-59ca-44bc-b096-9ce405fb31c9/component?assetType=TEMPLATE&amp;etag=4c831bb5823a4975ad0be5748eace116&amp;revision=0&amp;component_id=a1647812-ae55-4354-ad51-716cac3dca1f" alt="Black and White Professional Business Card" loading="lazy"></a><figcaption>9. Black and White Professional Business Card<br><a href="https://adobesparkpost.app.link/1ZaJNVacpyb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB">Edit in Adobe Express ↗</a></figcaption></figure>
+<figure><a href="https://adobesparkpost.app.link/aaq6vwfIdEb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB"><img src="https://design-assets.adobeprojectm.com/content/download/express/public/urn:aaid:sc:VA6C2:f148733e-8c17-57e2-8872-110bdef862d8/component?assetType=TEMPLATE&amp;etag=b7be6652e34548d78a9cd850fa95c39f&amp;revision=36d55b95-83e4-4031-a428-f78d7e152c55&amp;component_id=a5e5150d-cd36-42b5-84c8-bffcc9e73d57" alt="Black Professor Business Card" loading="lazy"></a><figcaption>10. Black Professor Business Card<br><a href="https://adobesparkpost.app.link/aaq6vwfIdEb?referrer=afc_openai_chatgpt&amp;intent=search_design&amp;sdid=CMR41ZGB">Edit in Adobe Express ↗</a></figcaption></figure></div></details></main></body></html>

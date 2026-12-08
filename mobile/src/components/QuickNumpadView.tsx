@@ -20,9 +20,11 @@ import {
   CheckIcon,
   PercentIcon,
   BarcodeIcon,
+  WhatsAppIcon,
 } from './Icons';
-import { Colors } from '../theme/colors';
+import { getThemeColors, TabularNumsStyle, WebInteractiveStyle } from '../theme/colors';
 import { Product } from '../types';
+import { useResponsive } from '../hooks/useResponsive';
 
 export interface QuickBillDetails {
   baseAmount: number;
@@ -36,6 +38,7 @@ export interface QuickBillDetails {
   finalPayable: number;
   note: string;
   selectedProduct?: Product;
+  customerPhone?: string;
 }
 
 interface QuickNumpadViewProps {
@@ -55,12 +58,16 @@ export function QuickNumpadView({
   hapticEnabled = true,
   isDarkMode = false,
 }: QuickNumpadViewProps) {
+  const theme = getThemeColors(isDarkMode);
+  const { width } = useResponsive();
+  const isWide = width >= 640;
   // Calculator display and math
   const [displayValue, setDisplayValue] = useState<string>('0');
   const [expression, setExpression] = useState<string>('');
   const [operator, setOperator] = useState<'+' | '-' | null>(null);
   const [prevOperand, setPrevOperand] = useState<number | null>(null);
   const [note, setNote] = useState<string>('');
+  const [customerPhone, setCustomerPhone] = useState<string>('');
 
   // Item Search by Code or Name
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -316,6 +323,7 @@ export function QuickNumpadView({
     finalPayable,
     note: note.trim() || (selectedProduct ? selectedProduct.name : 'Quick Sale'),
     selectedProduct: selectedProduct || undefined,
+    customerPhone: customerPhone.trim() || undefined,
   });
 
   const handleCash = () => {
@@ -324,6 +332,7 @@ export function QuickNumpadView({
     onQuickCashCheckout(finalPayable, details.note, details);
     handleClear();
     setNote('');
+    setCustomerPhone('');
   };
 
   const handleUpi = () => {
@@ -332,6 +341,7 @@ export function QuickNumpadView({
     onQuickUpiCheckout(finalPayable, details.note, details);
     handleClear();
     setNote('');
+    setCustomerPhone('');
   };
 
   const handleAddCart = () => {
@@ -346,9 +356,12 @@ export function QuickNumpadView({
   const isTaxActive = taxRate > 0;
 
   return (
-    <View style={[styles.container, isDarkMode && { backgroundColor: '#0B0D13' }]}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isWide && { width: '100%', maxWidth: 540, alignSelf: 'center', paddingTop: 12 },
+        ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -707,6 +720,30 @@ export function QuickNumpadView({
               </Text>
             </TouchableOpacity>
           )}
+
+          <View
+            style={[
+              styles.quickPhoneRow,
+              isDarkMode && { backgroundColor: '#16181F', borderColor: '#2A2E39' },
+            ]}
+          >
+            <WhatsAppIcon size={14} color="#2563EB" />
+            <Text style={[styles.quickPhonePrefix, isDarkMode && { color: '#94A3B8' }]}>+91</Text>
+            <TextInput
+              style={[styles.quickPhoneInput, isDarkMode && { color: '#FFFFFF' }]}
+              placeholder="Customer mobile for auto SMS bill (optional)"
+              placeholderTextColor={isDarkMode ? '#64748B' : '#94A3B8'}
+              keyboardType="phone-pad"
+              maxLength={13}
+              value={customerPhone}
+              onChangeText={(txt) => setCustomerPhone(txt.replace(/\D/g, ''))}
+            />
+            {customerPhone.length >= 10 && (
+              <Text style={{ fontSize: 10, fontWeight: '800', color: '#10B981', marginRight: 4 }}>
+                ⚡ Auto
+              </Text>
+            )}
+          </View>
 
           <View style={styles.primaryActionsRow}>
             <TouchableOpacity
@@ -1406,5 +1443,30 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  quickPhoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    height: 38,
+    marginBottom: 8,
+  },
+  quickPhonePrefix: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+    marginLeft: 6,
+    marginRight: 6,
+  },
+  quickPhoneInput: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#0F172A',
+    paddingVertical: 0,
   },
 });

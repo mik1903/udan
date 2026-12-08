@@ -40,6 +40,7 @@ interface EditOrganizationModalProps {
     gstNumber: string | null;
     address?: string;
     phone?: string;
+    contactEmail?: string;
     orgImage?: string | null;
     legalName?: string;
     constitution?: string;
@@ -99,6 +100,7 @@ export function EditOrganizationModal({
   const [gstNumber, setGstNumber] = useState('');
   const [address, setAddress] = useState('');
   const [phone, setPhone] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
   const [orgImage, setOrgImage] = useState<string | null>(null);
   const [legalName, setLegalName] = useState('');
   const [constitution, setConstitution] = useState('Individual / Proprietorship');
@@ -122,6 +124,7 @@ export function EditOrganizationModal({
       setGstNumber(cleanGst);
       setAddress(organization.address && organization.address !== 'Not Configured' ? organization.address : '');
       setPhone(organization.phone || '');
+      setContactEmail(organization.featureDefaults?.contactEmail || '');
       setOrgImage(organization.orgImage || null);
       setLegalName(organization.legalName || '');
 
@@ -295,6 +298,10 @@ export function EditOrganizationModal({
       setError('Store / Organization name is required.');
       return;
     }
+    if (contactEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())) {
+      setError('Enter a valid contact email address.');
+      return;
+    }
 
     const isGst15 = gstNumber.trim().length === 15;
     if (hasGst && !gstNumber.trim()) {
@@ -319,6 +326,7 @@ export function EditOrganizationModal({
         gstNumber: finalHasGst ? gstNumber.trim().toUpperCase() : null,
         address: address.trim() || undefined,
         phone: phone.trim() || undefined,
+        contactEmail: contactEmail.trim(),
         orgImage,
         legalName: legalName.trim() || undefined,
         constitution,
@@ -689,6 +697,17 @@ export function EditOrganizationModal({
               placeholder="e.g. +91 98765 43210"
               placeholderTextColor={Colors.muted}
               keyboardType="phone-pad"
+            />
+            <Text style={[styles.label, { marginTop: 14 }]}>Business Contact Email</Text>
+            <TextInput
+              style={styles.input}
+              value={contactEmail}
+              onChangeText={setContactEmail}
+              placeholder="e.g. help@yourbusiness.com"
+              placeholderTextColor={Colors.muted}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
             />
 
             {/* Action Buttons */}

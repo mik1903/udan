@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { CartIcon, ArrowRightIcon, ChevronUpIcon, TrashIcon } from './Icons';
-import { Colors } from '../theme/colors';
+import { getThemeColors, LightColors, Radius, TabularNumsStyle, WebInteractiveStyle } from '../theme/colors';
 
 interface CartBottomBarProps {
   itemCount: number;
@@ -17,20 +17,25 @@ interface CartBottomBarProps {
 export function CartBottomBar({
   itemCount,
   totalAmount,
-  parkedCount = 0,
   onOpenCartSheet,
   onQuickCheckout,
   onClearCart,
-  onParkCart,
   isDarkMode = false,
 }: CartBottomBarProps) {
+  const theme = getThemeColors(isDarkMode);
+
   if (itemCount === 0) {
     return (
-      <View style={[styles.emptyBarContainer, isDarkMode && { backgroundColor: '#12141A', borderTopColor: '#20232B' }]}>
+      <View
+        style={[
+          styles.emptyBarContainer,
+          { backgroundColor: theme.surface, borderTopColor: theme.border },
+        ]}
+      >
         <View style={styles.emptyBarContent}>
-          <CartIcon size={15} color={isDarkMode ? '#64748B' : Colors.muted} />
-          <Text style={[styles.emptyBarText, isDarkMode && { color: '#94A3B8' }]}>
-            Cart empty • Tap items to add to customer bill
+          <CartIcon size={15} color={theme.textMuted} />
+          <Text style={[styles.emptyBarText, { color: theme.textMuted }]}>
+            Cart empty · Tap items to add to customer bill
           </Text>
         </View>
       </View>
@@ -38,51 +43,86 @@ export function CartBottomBar({
   }
 
   return (
-    <View style={[styles.barContainer, isDarkMode && { backgroundColor: '#12141A', borderTopColor: '#20232B' }]}>
+    <View
+      style={[
+        styles.barContainer,
+        { backgroundColor: theme.surface, borderTopColor: theme.border },
+      ]}
+    >
       <TouchableOpacity
-        style={styles.summarySection}
+        style={[styles.summarySection, WebInteractiveStyle]}
         onPress={onOpenCartSheet}
         activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel={`Open cart with ${itemCount} items totaling ₹${totalAmount.toFixed(2)}`}
       >
-        <View style={[styles.cartBadgeContainer, isDarkMode && { backgroundColor: '#1E212B', borderColor: '#2E3544' }]}>
-          <CartIcon size={18} color={isDarkMode ? '#FFFFFF' : Colors.black} />
-          <View style={[styles.badgePill, isDarkMode && { backgroundColor: '#FFFFFF', borderColor: '#12141A' }]}>
-            <Text style={[styles.badgeText, isDarkMode && { color: '#0F1115' }]}>{itemCount}</Text>
+        <View
+          style={[
+            styles.cartBadgeContainer,
+            { backgroundColor: theme.surfaceRaised, borderColor: theme.border },
+          ]}
+        >
+          <CartIcon size={18} color={theme.textPrimary} />
+          <View
+            style={[
+              styles.badgePill,
+              { backgroundColor: theme.primary, borderColor: theme.surface },
+            ]}
+          >
+            <Text style={[styles.badgeText, { color: theme.primaryText }, TabularNumsStyle]}>
+              {itemCount}
+            </Text>
           </View>
         </View>
 
         <View style={styles.priceInfo}>
-          <Text style={[styles.itemCountLabel, isDarkMode && { color: '#94A3B8' }]} numberOfLines={1}>
+          <Text style={[styles.itemCountLabel, { color: theme.textMuted }]} numberOfLines={1}>
             {itemCount} {itemCount === 1 ? 'item' : 'items'} in bill
           </Text>
-          <Text style={[styles.totalDisplay, isDarkMode && { color: '#FFFFFF' }]} numberOfLines={1}>₹{totalAmount.toFixed(2)}</Text>
+          <Text
+            style={[styles.totalDisplay, { color: theme.textPrimary }, TabularNumsStyle]}
+            numberOfLines={1}
+          >
+            ₹{totalAmount.toFixed(2)}
+          </Text>
         </View>
 
-        <View style={[styles.chevronPill, isDarkMode && { backgroundColor: '#1E212B' }]}>
-          <ChevronUpIcon size={14} color={isDarkMode ? '#FFFFFF' : Colors.black} />
+        <View style={[styles.chevronPill, { backgroundColor: theme.surfaceRaised }]}>
+          <ChevronUpIcon size={14} color={theme.textPrimary} />
         </View>
       </TouchableOpacity>
 
       <View style={styles.rightActionsGroup}>
         {onClearCart && (
           <TouchableOpacity
-            style={[styles.clearCartBtn, isDarkMode && { backgroundColor: 'rgba(239, 68, 68, 0.15)', borderColor: 'rgba(239, 68, 68, 0.3)' }]}
+            style={[
+              styles.clearCartBtn,
+              { backgroundColor: theme.redBg, borderColor: theme.redBorder },
+              WebInteractiveStyle,
+            ]}
             onPress={onClearCart}
             activeOpacity={0.75}
+            accessibilityRole="button"
             accessibilityLabel="Clear cart"
             hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
           >
-            <TrashIcon size={16} color="#EF4444" strokeWidth={2.2} />
+            <TrashIcon size={16} color={theme.redText} strokeWidth={2.2} />
           </TouchableOpacity>
         )}
 
         <TouchableOpacity
-          style={[styles.checkoutBtn, isDarkMode && { backgroundColor: '#FFFFFF' }]}
+          style={[
+            styles.checkoutBtn,
+            { backgroundColor: theme.primary },
+            WebInteractiveStyle,
+          ]}
           onPress={onQuickCheckout}
           activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Proceed to checkout"
         >
-          <Text style={[styles.checkoutBtnText, isDarkMode && { color: '#0F1115' }]}>CHECKOUT</Text>
-          <ArrowRightIcon size={13} color={isDarkMode ? '#0F1115' : '#FFFFFF'} strokeWidth={2.8} />
+          <Text style={[styles.checkoutBtnText, { color: theme.primaryText }]}>CHECKOUT</Text>
+          <ArrowRightIcon size={13} color={theme.primaryText} strokeWidth={2.8} />
         </TouchableOpacity>
       </View>
     </View>
@@ -127,7 +167,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -4,
     right: -4,
-    backgroundColor: Colors.black,
+    backgroundColor: LightColors.black,
     borderRadius: 10,
     minWidth: 18,
     height: 18,
@@ -148,7 +188,7 @@ const styles = StyleSheet.create({
   },
   itemCountLabel: {
     fontSize: 10,
-    color: Colors.muted,
+    color: LightColors.muted,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
@@ -156,7 +196,7 @@ const styles = StyleSheet.create({
   totalDisplay: {
     fontSize: 17,
     fontWeight: '800',
-    color: Colors.black,
+    color: LightColors.black,
     letterSpacing: -0.3,
   },
   chevronPill: {
@@ -210,7 +250,7 @@ const styles = StyleSheet.create({
   },
   emptyBarText: {
     fontSize: 11.5,
-    color: Colors.muted,
+    color: LightColors.muted,
     fontWeight: '500',
   },
 });

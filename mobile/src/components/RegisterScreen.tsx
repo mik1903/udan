@@ -26,6 +26,9 @@ import {
 } from './Icons';
 import { SupabaseAuth, UserProfile, TeamMember } from '../services/supabaseAuth';
 import { ImageService } from '../services/imageService';
+import { useResponsive } from '../hooks/useResponsive';
+import { FadeInSlide } from './ui/DesignSystem';
+import { LightColors, Radius, WebInteractiveStyle } from '../theme/colors';
 
 interface RegisterScreenProps {
   onBack: () => void;
@@ -39,6 +42,8 @@ export function RegisterScreen({
   onAuthSuccess,
 }: RegisterScreenProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const { width } = useResponsive();
+  const isWide = width >= 640;
 
   // Step 1: Store & Admin Details
   const [orgName, setOrgName] = useState('');
@@ -186,17 +191,38 @@ export function RegisterScreen({
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+    <SafeAreaView style={[styles.safeArea, isWide && styles.safeAreaWide]}>
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor={isWide ? LightColors.background : LightColors.surface}
+        translucent={false}
+      />
 
       {/* Top Navigation Bar */}
-      <View style={styles.navBar}>
-        <TouchableOpacity style={styles.backBtn} onPress={handleTopBack} activeOpacity={0.75}>
-          <ArrowLeftIcon size={18} color="#111827" strokeWidth={2.4} />
+      <View style={[styles.navBar, isWide && styles.navBarWide]}>
+        <TouchableOpacity
+          style={[styles.backBtn, WebInteractiveStyle]}
+          onPress={handleTopBack}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <ArrowLeftIcon size={18} color={LightColors.textPrimary} strokeWidth={2.4} />
         </TouchableOpacity>
 
-        <View style={styles.stepBadge}>
+        <View style={styles.stepProgressWrap}>
           <Text style={styles.stepBadgeText}>Step {step} of 3</Text>
+          <View style={styles.stepProgressTrack}>
+            {[1, 2, 3].map((idx) => (
+              <View
+                key={idx}
+                style={[
+                  styles.stepProgressBar,
+                  idx <= step && styles.stepProgressBarActive,
+                ]}
+              />
+            ))}
+          </View>
         </View>
 
         <View style={styles.brandLogoBox}>
@@ -213,12 +239,13 @@ export function RegisterScreen({
       >
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, isWide && styles.scrollContentWide]}
           keyboardShouldPersistTaps="handled"
         >
+          <FadeInSlide offset={8} style={[styles.formCard, isWide && styles.formCardWide]}>
           {/* Error Banner */}
           {error && (
-            <View style={styles.errorBox}>
+            <View style={styles.errorBox} accessibilityRole="alert">
               <Text style={styles.errorText}>{error}</Text>
             </View>
           )}
@@ -642,10 +669,11 @@ export function RegisterScreen({
           {/* Footer link to switch to Login */}
           <View style={styles.footerRow}>
             <Text style={styles.footerPrompt}>Already have a store account?</Text>
-            <TouchableOpacity onPress={onNavigateLogin} activeOpacity={0.8}>
+            <TouchableOpacity onPress={onNavigateLogin} activeOpacity={0.8} style={WebInteractiveStyle}>
               <Text style={styles.footerAction}>Sign In</Text>
             </TouchableOpacity>
           </View>
+          </FadeInSlide>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -655,8 +683,11 @@ export function RegisterScreen({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: LightColors.surface,
     paddingTop: 0,
+  },
+  safeAreaWide: {
+    backgroundColor: LightColors.background,
   },
   keyboardContainer: {
     flex: 1,
@@ -666,31 +697,48 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingTop: 10,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+    borderBottomColor: LightColors.borderLight,
+    backgroundColor: LightColors.surface,
+  },
+  navBarWide: {
+    paddingHorizontal: 32,
+    borderBottomColor: LightColors.border,
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: LightColors.surfaceRaised,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: LightColors.border,
   },
-  stepBadge: {
-    backgroundColor: '#F3F4F6',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 14,
+  stepProgressWrap: {
+    alignItems: 'center',
+    gap: 5,
+  },
+  stepProgressTrack: {
+    flexDirection: 'row',
+    gap: 5,
+    width: 112,
+  },
+  stepProgressBar: {
+    flex: 1,
+    height: 3.5,
+    borderRadius: 2,
+    backgroundColor: LightColors.border,
+  },
+  stepProgressBarActive: {
+    backgroundColor: LightColors.primary,
   },
   stepBadgeText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
-    color: '#4B5563',
+    color: LightColors.textSecondary,
   },
   brandLogoBox: {
     width: 36,
@@ -712,6 +760,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 24,
     paddingBottom: 40,
+  },
+  scrollContentWide: {
+    flexGrow: 1,
+    alignItems: 'center',
+    paddingVertical: 36,
+  },
+  formCard: {
+    width: '100%',
+  },
+  formCardWide: {
+    maxWidth: 520,
+    backgroundColor: LightColors.surface,
+    borderRadius: Radius.xl,
+    borderWidth: 1,
+    borderColor: LightColors.border,
+    padding: 32,
   },
   headerBlock: {
     marginBottom: 24,

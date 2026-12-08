@@ -43,6 +43,10 @@ jobs:
           cache: 'npm'
           cache-dependency-path: mobile/package-lock.json
 
+      - name: Read app version
+        id: app_version
+        run: echo "version=$(node -p \"require('./mobile/package.json').version\")" >> "$GITHUB_OUTPUT"
+
       - name: 3. Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -99,19 +103,19 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist-apk/udan-pos.apk
-          tag_name: v1.0.6-build-${{ github.run_number }}
-          name: Udan POS Android APK v1.0.6 (Build #${{ github.run_number }})
+          tag_name: v${{ steps.app_version.outputs.version }}-build-${{ github.run_number }}
+          name: Udan POS Android APK v${{ steps.app_version.outputs.version }} (Build #${{ github.run_number }})
           body: |
             ## 🚀 Udan POS Android APK Release
 
-            - **Version:** `v1.0.6`
+            - **Version:** `v${{ steps.app_version.outputs.version }}`
             - **Build Number:** #${{ github.run_number }}
             - **Commit:** `${{ github.sha }}`
             - **Branch:** `${{ github.ref_name }}`
             - **File Size:** ${{ env.APK_SIZE }}
 
             ### 📲 One-Click Direct Download:
-            - **[Download udan-pos.apk](https://github.com/${{ github.repository }}/releases/download/v1.0.6-build-${{ github.run_number }}/udan-pos.apk)**
+            - **[Download udan-pos.apk](https://github.com/${{ github.repository }}/releases/download/v${{ steps.app_version.outputs.version }}-build-${{ github.run_number }}/udan-pos.apk)**
 
             ---
             *Built and packaged automatically by Udan POS GitHub Actions CI.*
@@ -142,18 +146,18 @@ jobs:
               </p>
               <div style="background: #f9fafb; padding: 16px; border-radius: 8px; margin: 20px 0; border: 1px solid #e5e7eb;">
                 <p style="margin: 4px 0; color: #374151; font-size: 14px;"><strong>Build:</strong> #${{ github.run_number }}</p>
-                <p style="margin: 4px 0; color: #374151; font-size: 14px;"><strong>Version:</strong> v1.0.6</p>
+                <p style="margin: 4px 0; color: #374151; font-size: 14px;"><strong>Version:</strong> v${{ steps.app_version.outputs.version }}</p>
                 <p style="margin: 4px 0; color: #374151; font-size: 14px;"><strong>Size:</strong> ${{ env.APK_SIZE }}</p>
                 <p style="margin: 4px 0; color: #374151; font-size: 14px;"><strong>Branch:</strong> ${{ github.ref_name }}</p>
               </div>
               <div style="text-align: center; margin: 28px 0;">
-                <a href="https://github.com/${{ github.repository }}/releases/download/v1.0.6-build-${{ github.run_number }}/udan-pos.apk"
+                <a href="https://github.com/${{ github.repository }}/releases/download/v${{ steps.app_version.outputs.version }}-build-${{ github.run_number }}/udan-pos.apk"
                    style="background: #10b981; color: #ffffff; font-weight: 700; font-size: 16px; padding: 14px 28px; border-radius: 8px; text-decoration: none; display: inline-block;">
                   📲 Download udan-pos.apk
                 </a>
               </div>
               <p style="font-size: 13px; color: #6b7280; text-align: center;">
-                Release Page: <a href="https://github.com/${{ github.repository }}/releases/tag/v1.0.6-build-${{ github.run_number }}" style="color: #2563eb;">View Release on GitHub</a>
+                Release Page: <a href="https://github.com/${{ github.repository }}/releases/tag/v${{ steps.app_version.outputs.version }}-build-${{ github.run_number }}" style="color: #2563eb;">View Release on GitHub</a>
               </p>
             </div>
 
@@ -162,7 +166,7 @@ jobs:
           echo "## 🎉 Udan POS Android APK Build Complete!" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### 📥 Download Links:" >> $GITHUB_STEP_SUMMARY
-          echo "- **Direct Download:** [udan-pos.apk](https://github.com/${{ github.repository }}/releases/download/v1.0.6-build-${{ github.run_number }}/udan-pos.apk)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Direct Download:** [udan-pos.apk](https://github.com/${{ github.repository }}/releases/download/v${{ steps.app_version.outputs.version }}-build-${{ github.run_number }}/udan-pos.apk)" >> $GITHUB_STEP_SUMMARY
           echo "- **GitHub Releases:** https://github.com/${{ github.repository }}/releases" >> $GITHUB_STEP_SUMMARY
           echo "- **Artifact Size:** ${{ env.APK_SIZE }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Recipient Email:** ${{ github.event.inputs.notify_email || 'mihirjariwala334@gmail.com' }}" >> $GITHUB_STEP_SUMMARY

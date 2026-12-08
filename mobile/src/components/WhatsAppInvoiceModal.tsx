@@ -26,6 +26,9 @@ import {
 } from './Icons';
 import { Colors } from '../theme/colors';
 import { WhatsAppService, CustomerContact } from '../services/whatsappService';
+import { MessageTemplateService } from '../services/messageTemplateService';
+// [DISABLED] Automatic WhatsApp backend disabled in favor of Android SIM SMS (manual WhatsApp kept enabled)
+// import { WhatsAppAutomationService } from '../services/whatsappAutomationService';
 import { GstinService } from '../services/gstinService';
 
 interface WhatsAppInvoiceModalProps {
@@ -37,6 +40,7 @@ interface WhatsAppInvoiceModalProps {
   isGstStore?: boolean;
   onClose: () => void;
   onSent?: (phone: string) => void;
+  onEditTemplate?: () => void;
 }
 
 export function WhatsAppInvoiceModal({
@@ -48,6 +52,7 @@ export function WhatsAppInvoiceModal({
   isDarkMode = false,
   onClose,
   onSent,
+  onEditTemplate,
 }: WhatsAppInvoiceModalProps) {
   const [phone, setPhone] = useState<string>(initialPhone);
   const [customerName, setCustomerName] = useState<string>('');
@@ -59,10 +64,21 @@ export function WhatsAppInvoiceModal({
   const [recentCustomers, setRecentCustomers] = useState<CustomerContact[]>([]);
   const [showPreview, setShowPreview] = useState<boolean>(false);
   const [isSending, setIsSending] = useState<boolean>(false);
+  const [, setTemplateVersion] = useState<number>(0);
   const styles = useMemo(() => createStyles(isDarkMode), [isDarkMode]);
 
   useEffect(() => {
+    const unsub = MessageTemplateService.subscribe(() => {
+      setTemplateVersion((v) => v + 1);
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
     if (visible) {
+      MessageTemplateService.ensureLoaded(organization?.id).then(() => {
+        setTemplateVersion((v) => v + 1);
+      });
       const orderPhone = order?.customerPhone || initialPhone;
       if (orderPhone) {
         const clean = orderPhone.startsWith('91') && orderPhone.length === 12
@@ -94,7 +110,15 @@ export function WhatsAppInvoiceModal({
 
   const rawDigits = phone.replace(/\D/g, '');
   const isValidPhone = rawDigits.length >= 10;
-  const previewText = WhatsAppService.formatInvoiceMessage(order, organization);
+  const previewOrder: Order = {
+    ...order,
+    customerPhone: phone.trim() || order.customerPhone,
+    customerName: customerName.trim() || order.customerName,
+    customerGst: customerGst.trim() || order.customerGst,
+    customerTradeName: customerTradeName.trim() || order.customerTradeName,
+    customerAddress: customerAddress.trim() || order.customerAddress,
+  };
+  const previewText = WhatsAppService.formatInvoiceMessage(previewOrder, organization);
 
   const handleSelectRecent = (c: CustomerContact) => {
     // Strip country code 91 if present for display in 10-digit input
@@ -170,7 +194,21 @@ export function WhatsAppInvoiceModal({
         customerAddress.trim() || undefined
       );
 
-      // 2. Open WhatsApp
+      // 2. Manual WhatsApp send (automatic WhatsApp backend is disabled)
+      /*
+      if (WhatsAppAutomationService.isAutoInvoiceReady()) {
+        const autoRes = await WhatsAppAutomationService.tryAutoSendInvoice(order, organization, {
+          force: true,
+          overridePhone: phone,
+        });
+        if (autoRes.sent) {
+          if (onSent) onSent(phone);
+          onClose();
+          return;
+        }
+      }
+      */
+
       await WhatsAppService.sendInvoice(phone, order, organization);
 
       if (onSent) onSent(phone);
@@ -362,21 +400,32 @@ export function WhatsAppInvoiceModal({
             )}
 
             {/* Invoice Message Preview Toggle */}
-            <TouchableOpacity
-              style={styles.previewToggle}
-              onPress={() => setShowPreview(!showPreview)}
-              activeOpacity={0.7}
-            >
-              <View style={styles.previewToggleLeft}>
-                <ReceiptIcon size={14} color="#64748B" />
-                <Text style={styles.previewToggleText}>Preview Message Preview</Text>
-              </View>
-              {showPreview ? (
-                <ChevronUpIcon size={16} color="#64748B" />
-              ) : (
-                <ChevronDownIcon size={16} color="#64748B" />
-              )}
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
+              <TouchableOpacity
+                style={[styles.previewToggle, { flex: 1, marginTop: 0 }]}
+                onPress={() => setShowPreview(!showPreview)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.previewToggleLeft}>
+                  <ReceiptIcon size={14} color="#64748B" />
+                  <Text style={styles.previewToggleText}>Preview Invoice Message</Text>
+                </View>
+                {showPreview ? (
+                  <ChevronUpIcon size={16} color="#64748B" />
+                ) : (
+                  <ChevronDownIcon size={16} color="#64748B" />
+                )}
+              </TouchableOpacity>
+              {onEditTemplate ? (
+                <TouchableOpacity
+                  onPress={onEditTemplate}
+                  style={{ marginLeft: 10, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: isDarkMode ? '#20232B' : '#F1F5F9', borderWidth: 1, borderColor: isDarkMode ? '#2E3544' : '#E2E8F0' }}
+                  activeOpacity={0.75}
+                >
+                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: isDarkMode ? '#34D399' : '#059669' }}>Edit Template</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
 
             {showPreview && (
               <View style={styles.previewBox}>

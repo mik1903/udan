@@ -1,7 +1,7 @@
 import { Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Order } from '../types';
-import { formatQuantityWithUnit } from '../utils/unitHelper';
+import { MessageTemplateService } from './messageTemplateService';
 
 export interface CustomerContact {
   phone: string;
@@ -42,93 +42,10 @@ export const WhatsAppService = {
   },
 
   /**
-   * Formats a professional, high-clarity tax invoice for WhatsApp chats.
+   * Formats a professional, high-clarity tax invoice for WhatsApp chats using the active store template.
    */
   formatInvoiceMessage(order: Order, organization?: any | null): string {
-    const storeName = organization?.businessName || organization?.name || 'Udan Store';
-    const phone = organization?.phone || '';
-    const address = organization?.address || '';
-    const gstin = organization?.gstNumber || organization?.taxNumber || '';
-    const orderNum = order.orderNumber;
-
-    const dateStr = new Date(order.createdAt || Date.now()).toLocaleDateString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
-    const timeStr = new Date(order.createdAt || Date.now()).toLocaleTimeString('en-IN', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    const divider = '━━━━━━━━━━━━━━━━━━━━';
-
-    let itemsList = '';
-    if (order.items && order.items.length > 0) {
-      itemsList = order.items
-        .map((it) => {
-          const qtyText = it.quantity < 1 ? formatQuantityWithUnit(it.quantity, 'KG') : `${it.quantity}x`;
-          const unit = it.unitPrice.toFixed(2);
-          const total = (it.totalPrice || it.quantity * it.unitPrice).toFixed(2);
-          const taxText = it.taxRate && it.taxRate > 0 ? ` (${it.taxRate}% GST)` : '';
-          return `• *${qtyText}* ${it.productName}${taxText}\n   @ ₹${unit} = *₹${total}*`;
-        })
-        .join('\n\n');
-    } else {
-      itemsList = `• *1x* Quick Sale = *₹${order.totalAmount.toFixed(2)}*`;
-    }
-
-    const subtotal = (order.taxableSubtotal || order.subtotal || order.totalAmount).toFixed(2);
-    let taxSection = '';
-    if (order.taxAmount && order.taxAmount > 0) {
-      if (order.isInterState || (order.igstAmount && order.igstAmount > 0)) {
-        taxSection = `IGST: ₹${(order.igstAmount || order.taxAmount).toFixed(2)}\nTotal GST: ₹${order.taxAmount.toFixed(2)}\n`;
-      } else if (order.cgstAmount !== undefined && order.sgstAmount !== undefined) {
-        taxSection = `CGST: ₹${order.cgstAmount.toFixed(2)}\nSGST: ₹${order.sgstAmount.toFixed(2)}\nTotal GST: ₹${order.taxAmount.toFixed(2)}\n`;
-      } else {
-        const half = (order.taxAmount / 2).toFixed(2);
-        taxSection = `CGST: ₹${half}\nSGST: ₹${half}\nTotal GST: ₹${order.taxAmount.toFixed(2)}\n`;
-      }
-    }
-    const discountSection =
-      order.discount && order.discount > 0
-        ? `Discount Applied: -₹${order.discount.toFixed(2)}\n`
-        : '';
-
-    const statusText = order.paymentStatus === 'PAID' ? 'PAID ✅' : 'PENDING ⏳';
-    let modeLine = '';
-    if (order.paymentMode === 'SPLIT') {
-      const cashPart = order.cashAmount !== undefined ? order.cashAmount.toFixed(2) : '0.00';
-      const upiPart = order.upiAmount !== undefined ? order.upiAmount.toFixed(2) : order.totalAmount.toFixed(2);
-      modeLine = `*Payment:* SPLIT (${statusText})\n💵 Cash Collected: ₹${cashPart}\n📲 UPI Received: ₹${upiPart}`;
-    } else {
-      const mode = order.paymentMode === 'UPI' ? 'UPI / QR' : 'Cash';
-      modeLine = `*Payment:* ${mode} (${statusText})`;
-    }
-
-    const refText = order.paymentReference && !order.paymentReference.startsWith('SPLIT:') ? `UTR / Ref: ${order.paymentReference}\n` : '';
-
-    const customerSection = (order.customerGst || order.customerName || order.customerPhone)
-      ? `👤 *BILLED TO (CUSTOMER):*\n${order.customerTradeName ? `🏢 *${order.customerTradeName.toUpperCase()}*\n` : ''}${order.customerName ? `👤 Contact: ${order.customerName}\n` : ''}${order.customerPhone ? `📞 Mobile: +91 ${order.customerPhone.replace(/^91/, '')}\n` : ''}${order.customerGst ? `🏛 *GSTIN:* ${order.customerGst}\n` : ''}${order.customerAddress ? `📍 ${order.customerAddress}\n` : ''}${divider}\n`
-      : '';
-
-    return `🧾 *${order.customerGst ? 'B2B TAX INVOICE' : 'TAX INVOICE / RECEIPT'}*
-🏪 *${storeName.toUpperCase()}*
-${address ? `📍 ${address}\n` : ''}${phone ? `📞 Contact: ${phone}\n` : ''}${gstin ? `🏛 GSTIN: ${gstin}\n` : ''}${divider}
-${customerSection}*Bill No:* #${orderNum}
-*Date & Time:* ${dateStr}, ${timeStr}
-
-*ITEMS PURCHASED:*
-${itemsList}
-${divider}
-Subtotal: ₹${subtotal}
-${taxSection}${discountSection}*GRAND TOTAL: ₹${order.totalAmount.toFixed(2)}*
-
-${modeLine}
-${refText}${divider}
-✨ _Thank you for shopping with us!_
-_Please visit again._
-🚀 _Fast & Paperless Billing by Udan for Sales_`;
+    return MessageTemplateService.renderWhatsAppInvoice(order, organization);
   },
 
   /**
@@ -139,6 +56,7 @@ _Please visit again._
     order: Order,
     organization?: any | null
   ): Promise<boolean> {
+    await MessageTemplateService.ensureLoaded(organization?.id);
     const cleanPhone = this.cleanPhoneNumber(phone);
     const message = this.formatInvoiceMessage(order, organization);
     const encoded = encodeURIComponent(message);
