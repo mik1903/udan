@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
+import { WebView } from 'react-native-webview';
 import { LayoutTemplate, SlidersHorizontal, Type, Eye } from 'lucide-react-native';
 import {
   Modal,
@@ -33,6 +34,7 @@ import {
 } from '../theme/colors';
 import { useResponsive } from '../hooks/useResponsive';
 import { confirmPlatformAction, showPlatformAlert } from '../utils/platformAlert';
+import { buildRemoveBgHtml, removeLogoBackgroundWeb } from '../utils/removeLogoBackground';
 import { SegmentedTabs } from './ui/DesignSystem';
 import { CardTemplatePicker } from './CardTemplatePicker';
 import { businessCards, expressCards } from '../services/businessCardCatalog';
@@ -93,6 +95,8 @@ export function HomeCardModal({
   const [isSharingPdf, setIsSharingPdf] = useState<boolean>(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [selectedElement, setSelectedElement] = useState<CardElementId>('name');
+  const [removingBg, setRemovingBg] = useState(false);
+  const [bgRemovalHtml, setBgRemovalHtml] = useState<string | null>(null);
   const [dragMode, setDragMode] = useState(false);
   const [cardColorInput, setCardColorInput] = useState('');
   const cardCapture = useRef<ViewShot>(null);
@@ -552,6 +556,63 @@ export function HomeCardModal({
                       {selectedElement === 'logo' && <>
                         <Text style={[styles.sectionLabel, { marginTop: 14 }]}>LOGO BACKGROUND</Text>
                         {renderOptionChips([{ id: 'transparent', label: 'Transparent' }, { id: 'white', label: 'White' }], draft.logoBackground || 'transparent', value => updateField('logoBackground', value))}
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4, marginBottom: 4 }}>
+                          <TouchableOpacity
+                            disabled={removingBg}
+                            onPress={async () => {
+                              const sourceUri = (draft as any).customLogoUrl || organization?.orgImage;
+                              if (!sourceUri) {
+                                showPlatformAlert('No Logo', 'Upload a store logo first to remove its background.');
+                                return;
+                              }
+                              setRemovingBg(true);
+                              if (Platform.OS === 'web') {
+                                try {
+                                  const dataUrl = await removeLogoBackgroundWeb(sourceUri);
+                                  setDraft(prev => ({ ...prev, customLogoUrl: dataUrl, logoBackground: 'transparent' } as HomeCardConfig));
+                                } catch (err: any) {
+                                  showPlatformAlert('Background Removal Failed', err?.message || 'Could not process logo image.');
+                                } finally {
+                                  setRemovingBg(false);
+                                }
+                              } else {
+                                setBgRemovalHtml(buildRemoveBgHtml(sourceUri));
+                              }
+                            }}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 6,
+                              paddingHorizontal: 12,
+                              paddingVertical: 8,
+                              borderRadius: 10,
+                              borderWidth: 1,
+                              borderColor: theme.borderStrong,
+                              backgroundColor: theme.surface,
+                              opacity: removingBg ? 0.6 : 1,
+                            }}
+                          >
+                            {removingBg && <ActivityIndicator size="small" color={theme.primary} />}
+                            <Text style={{ color: theme.textPrimary, fontSize: 12, fontWeight: '700' }}>
+                              {removingBg ? 'Removing...' : 'Remove Background'}
+                            </Text>
+                          </TouchableOpacity>
+                          {Boolean((draft as any).customLogoUrl) && (
+                            <TouchableOpacity
+                              onPress={() => setDraft(prev => ({ ...prev, customLogoUrl: undefined } as HomeCardConfig))}
+                              style={{
+                                paddingHorizontal: 12,
+                                paddingVertical: 8,
+                                borderRadius: 10,
+                                borderWidth: 1,
+                                borderColor: theme.border,
+                                backgroundColor: theme.surface,
+                              }}
+                            >
+                              <Text style={{ color: theme.textMuted, fontSize: 12, fontWeight: '600' }}>Reset Logo</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
                         <Text style={[styles.sectionLabel, { marginTop: 14 }]}>CROP LOGO · {Math.round((draft.logoCrop?.zoom ?? 1) * 100)}%</Text>
                         {renderOptionChips([{ id: 'out', label: '− Zoom' }, { id: 'in', label: '+ Zoom' }, { id: 'reset', label: 'Reset crop' }], '', action => {
                           const zoom = draft.logoCrop?.zoom ?? 1;
@@ -891,6 +952,33 @@ export function HomeCardModal({
           </View>
         </View>
       </KeyboardAvoidingView>
+      {bgRemovalHtml && Platform.OS !== 'web' && (
+        <View pointerEvents="none" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}>
+          <WebView
+            originWhitelist={['*']}
+            source={{ html: bgRemovalHtml }}
+            onMessage={(event) => {
+              setBgRemovalHtml(null);
+              setRemovingBg(false);
+              try {
+                const res = JSON.parse(event.nativeEvent.data);
+                if (res?.ok && res?.dataUrl) {
+                  setDraft(prev => ({ ...prev, customLogoUrl: res.dataUrl, logoBackground: 'transparent' } as HomeCardConfig));
+                } else {
+                  showPlatformAlert('Background Removal Failed', res?.error || 'Could not process logo image.');
+                }
+              } catch {
+                showPlatformAlert('Background Removal Failed', 'Could not process logo image.');
+              }
+            }}
+            onError={() => {
+              setBgRemovalHtml(null);
+              setRemovingBg(false);
+              showPlatformAlert('Background Removal Failed', 'Could not load image processor.');
+            }}
+          />
+        </View>
+      )}
     </Modal>
   );
 }

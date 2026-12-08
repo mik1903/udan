@@ -416,7 +416,7 @@ export const HomeCardService = {
     const address = config.showAddress ? (config.address?.trim() || organization?.address || '').trim() : '';
     const gstin = config.showGst ? (organization?.gstNumber || organization?.taxNumber || '').trim() : '';
     const footerNote = config.footerNote?.trim() || '';
-    const orgImage = config.showLogo ? organization?.orgImage : undefined;
+    const orgImage = config.showLogo ? (config.customLogoUrl || organization?.orgImage) : undefined;
 
     return {
       theme,
