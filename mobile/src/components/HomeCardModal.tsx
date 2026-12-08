@@ -16,6 +16,7 @@ import {
   Platform,
   ActivityIndicator,
   Clipboard,
+  PanResponder,
 } from 'react-native';
 import {
   CloseIcon,
@@ -35,6 +36,7 @@ import {
 import { useResponsive } from '../hooks/useResponsive';
 import { confirmPlatformAction, showPlatformAlert } from '../utils/platformAlert';
 import { buildRemoveBgHtml, removeLogoBackgroundWeb } from '../utils/removeLogoBackground';
+import { supabaseData } from '../services/supabaseData';
 import { SegmentedTabs } from './ui/DesignSystem';
 import { CardTemplatePicker } from './CardTemplatePicker';
 import { businessCards, expressCards } from '../services/businessCardCatalog';
@@ -69,6 +71,83 @@ interface HomeCardModalProps {
 }
 
 type CustomizeSection = 'design' | 'position' | 'details';
+
+function RangeSlider({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  formatValue,
+  onChange,
+  theme,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  formatValue?: (v: number) => string;
+  onChange: (v: number) => void;
+  theme: ThemeColors;
+}) {
+  const trackWidth = useRef(1);
+  const latestRef = useRef({ onChange, min, max, step });
+  latestRef.current = { onChange, min, max, step };
+
+  const updateFromX = (x: number) => {
+    const { onChange: cb, min: lo, max: hi, step: st } = latestRef.current;
+    const ratio = Math.max(0, Math.min(1, x / Math.max(1, trackWidth.current)));
+    const raw = lo + ratio * (hi - lo);
+    const snapped = Math.round(raw / st) * st;
+    cb(Math.max(lo, Math.min(hi, Number(snapped.toFixed(2)))));
+  };
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (e) => updateFromX(e.nativeEvent.locationX),
+      onPanResponderMove: (e) => updateFromX(e.nativeEvent.locationX),
+    })
+  ).current;
+  const pct = Math.max(0, Math.min(100, ((value - min) / Math.max(0.0001, max - min)) * 100));
+
+  return (
+    <View style={{ marginBottom: 10 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+        <Text style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+        <Text style={{ color: theme.textPrimary, fontSize: 12, fontWeight: '700' }}>
+          {formatValue ? formatValue(value) : String(value)}
+        </Text>
+      </View>
+      <View
+        onLayout={(e) => {
+          trackWidth.current = e.nativeEvent.layout.width;
+        }}
+        {...panResponder.panHandlers}
+        style={{ height: 28, justifyContent: 'center' }}
+      >
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: theme.border, overflow: 'hidden' }}>
+          <View style={{ width: `${pct}%`, height: '100%', backgroundColor: theme.primary }} />
+        </View>
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: `${pct}%`,
+            marginLeft: -9,
+            width: 18,
+            height: 18,
+            borderRadius: 9,
+            backgroundColor: theme.primary,
+            borderWidth: 2,
+            borderColor: theme.surface,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
 
 export function HomeCardModal({
   visible,
@@ -161,6 +240,15 @@ export function HomeCardModal({
     setNotice(null);
     try {
       const saved = await HomeCardService.saveConfig(draft, organization?.id);
+      if (organization?.id) {
+        const nextDefaults = { ...(organization.featureDefaults || {}), homeCard: saved };
+        await supabaseData.updateOrganization(organization.id, { featureDefaults: nextDefaults });
+        if (organization.featureDefaults) {
+          organization.featureDefaults.homeCard = saved;
+        } else {
+          organization.featureDefaults = nextDefaults;
+        }
+      }
       if (onSaveConfig) {
         await onSaveConfig(saved);
       }
@@ -312,52 +400,54 @@ export function HomeCardModal({
             ]}
           />
 
-          <ScrollView style={styles.toolsScroll} contentContainerStyle={styles.toolsContent} scrollEnabled={!dragMode} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-            {notice ? (
-              <View style={styles.noticeBanner}>
-                <CheckCircleIcon size={14} color={theme.green} />
-                <Text style={styles.noticeText}>{notice}</Text>
-              </View>
-            ) : null}
-
-            {/* Live Card Preview */}
-            <View style={styles.previewHeader}>
-              <View style={styles.previewLabel}><Eye size={13} color={theme.textMuted} /><Text style={styles.previewLabelText}>{activeTab === 'share' ? 'CLIENT PREVIEW' : 'LIVE PREVIEW'}</Text></View>
-              <Text numberOfLines={1} style={styles.previewName}>{businessCards.find(card => card.id === draft.templateId)?.name || expressCards.find(card => card.id === draft.templateId)?.name || 'Standard card'}</Text>
+          {notice ? (
+            <View style={[styles.noticeBanner, { marginHorizontal: 18, marginTop: 8, marginBottom: 0 }]}>
+              <CheckCircleIcon size={14} color={theme.green} />
+              <Text style={styles.noticeText}>{notice}</Text>
             </View>
-            <View style={styles.previewStage}>
-              <View style={[styles.previewCanvas, { width: Math.min(width - 54, 320), minHeight: draft.templateId ? Math.ceil(Math.min(width - 54, 320) / 1.78) : 160 }]}>
-              <ViewShot ref={cardCapture} style={{ width: '100%' }} options={{ format: 'png', quality: 1, result: 'tmpfile' }}>
-              <StoreHeroCard
-                config={draft}
-                organization={organization}
-                totalStockValue={totalStockValue}
-                productCount={totalProductsCount}
-                isSharePreview={activeTab === 'share'}
-                onElementChange={activeTab === 'customize' && editSection === 'position' && dragMode && !!draft.templateId ? (id, x, y) => {
-                  if (!['name', 'tag', 'contact', 'phone', 'email', 'logo'].includes(id)) return;
-                  const element = id as CardElementId;
-                  setSelectedElement(element);
-                  if (typeof x === 'number' && typeof y === 'number') updatePlacement(element, { x, y });
-                } : undefined}
-              />
-              </ViewShot>
-              </View>
-            </View>
+          ) : null}
 
-            {activeTab === 'customize' && <View style={styles.toolBar}>
-              {([
-                { id: 'design' as const, label: 'Design', Icon: LayoutTemplate },
-                { id: 'details' as const, label: 'Details', Icon: Type },
-                { id: 'position' as const, label: 'Arrange', Icon: SlidersHorizontal },
-              ]).map(({ id, label, Icon }) => {
-                const selected = editSection === id;
-                return <TouchableOpacity key={id} accessibilityRole="tab" accessibilityLabel={`${label} tools`} accessibilityState={{ selected }} onPress={() => { setDragMode(false); setEditSection(id); }} style={[styles.toolTab, selected && styles.toolTabActive]}>
-                  <Icon size={16} color={selected ? theme.primaryText : theme.textMuted} strokeWidth={2} />
-                  <Text style={[styles.toolTabText, selected && styles.toolTabTextActive]}>{label}</Text>
-                </TouchableOpacity>;
-              })}
-            </View>}
+          <ScrollView style={styles.toolsScroll} contentContainerStyle={styles.toolsContent} stickyHeaderIndices={[0]} scrollEnabled={!dragMode} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            {/* Pinned Live Card Preview + Tool Bar */}
+            <View style={{ backgroundColor: theme.background, paddingTop: 6, paddingBottom: 2 }}>
+              <View style={styles.previewHeader}>
+                <View style={styles.previewLabel}><Eye size={13} color={theme.textMuted} /><Text style={styles.previewLabelText}>{activeTab === 'share' ? 'CLIENT PREVIEW' : 'LIVE PREVIEW'}</Text></View>
+                <Text numberOfLines={1} style={styles.previewName}>{businessCards.find(card => card.id === draft.templateId)?.name || expressCards.find(card => card.id === draft.templateId)?.name || 'Standard card'}</Text>
+              </View>
+              <View style={styles.previewStage}>
+                <View style={[styles.previewCanvas, { width: Math.min(width - 36, 360), minHeight: draft.templateId ? Math.ceil(Math.min(width - 36, 360) / 1.78) : 160 }]}>
+                <ViewShot ref={cardCapture} style={{ width: '100%' }} options={{ format: 'png', quality: 1, result: 'tmpfile' }}>
+                <StoreHeroCard
+                  config={draft}
+                  organization={organization}
+                  totalStockValue={totalStockValue}
+                  productCount={totalProductsCount}
+                  isSharePreview={activeTab === 'share'}
+                  onElementChange={activeTab === 'customize' && editSection === 'position' && dragMode && !!draft.templateId ? (id, x, y) => {
+                    if (!['name', 'tag', 'contact', 'phone', 'email', 'logo'].includes(id)) return;
+                    const element = id as CardElementId;
+                    setSelectedElement(element);
+                    if (typeof x === 'number' && typeof y === 'number') updatePlacement(element, { x, y });
+                  } : undefined}
+                />
+                </ViewShot>
+                </View>
+              </View>
+
+              {activeTab === 'customize' && <View style={styles.toolBar}>
+                {([
+                  { id: 'design' as const, label: 'Design', Icon: LayoutTemplate },
+                  { id: 'details' as const, label: 'Details', Icon: Type },
+                  { id: 'position' as const, label: 'Arrange', Icon: SlidersHorizontal },
+                ]).map(({ id, label, Icon }) => {
+                  const selected = editSection === id;
+                  return <TouchableOpacity key={id} accessibilityRole="tab" accessibilityLabel={`${label} tools`} accessibilityState={{ selected }} onPress={() => { setDragMode(false); setEditSection(id); }} style={[styles.toolTab, selected && styles.toolTabActive]}>
+                    <Icon size={16} color={selected ? theme.primaryText : theme.textMuted} strokeWidth={2} />
+                    <Text style={[styles.toolTabText, selected && styles.toolTabTextActive]}>{label}</Text>
+                  </TouchableOpacity>;
+                })}
+              </View>}
+            </View>
 
             {activeTab === 'customize' ? (
               <View style={styles.formSection}>
@@ -613,29 +703,79 @@ export function HomeCardModal({
                             </TouchableOpacity>
                           )}
                         </View>
-                        <Text style={[styles.sectionLabel, { marginTop: 14 }]}>CROP LOGO · {Math.round((draft.logoCrop?.zoom ?? 1) * 100)}%</Text>
-                        {renderOptionChips([{ id: 'out', label: '− Zoom' }, { id: 'in', label: '+ Zoom' }, { id: 'reset', label: 'Reset crop' }], '', action => {
-                          const zoom = draft.logoCrop?.zoom ?? 1;
-                          if (action === 'reset') updateCrop({ zoom: 1, x: 0, y: 0 });
-                          else updateCrop({ zoom: Math.max(1, Math.min(3, zoom + (action === 'in' ? .2 : -.2))) });
-                        })}
-                        <Text style={{ color: theme.textMuted, marginBottom: 8 }}>Shift the image inside its frame:</Text>
-                        {renderOptionChips([{ id: 'left', label: '←' }, { id: 'right', label: '→' }, { id: 'up', label: '↑' }, { id: 'down', label: '↓' }], '', action => {
-                          const crop = draft.logoCrop || { zoom: 1, x: 0, y: 0 };
-                          updateCrop({ x: Math.max(-50, Math.min(50, crop.x + (action === 'left' ? -5 : action === 'right' ? 5 : 0))), y: Math.max(-50, Math.min(50, crop.y + (action === 'up' ? -5 : action === 'down' ? 5 : 0))) });
-                        })}
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, marginBottom: 6 }}>
+                          <Text style={[styles.sectionLabel, { marginBottom: 0 }]}>CROP LOGO</Text>
+                          <TouchableOpacity onPress={() => updateCrop({ zoom: 1, x: 0, y: 0 })}>
+                            <Text style={{ color: theme.primary, fontSize: 11.5, fontWeight: '700' }}>Reset crop</Text>
+                          </TouchableOpacity>
+                        </View>
+                        <RangeSlider
+                          label="Zoom"
+                          value={draft.logoCrop?.zoom ?? 1}
+                          min={1}
+                          max={3}
+                          step={0.05}
+                          formatValue={(v) => `${Math.round(v * 100)}%`}
+                          onChange={(v) => updateCrop({ zoom: v })}
+                          theme={theme}
+                        />
+                        <RangeSlider
+                          label="Pan Horizontal"
+                          value={draft.logoCrop?.x ?? 0}
+                          min={-50}
+                          max={50}
+                          step={1}
+                          formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}`}
+                          onChange={(v) => updateCrop({ x: v })}
+                          theme={theme}
+                        />
+                        <RangeSlider
+                          label="Pan Vertical"
+                          value={draft.logoCrop?.y ?? 0}
+                          min={-50}
+                          max={50}
+                          step={1}
+                          formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}`}
+                          onChange={(v) => updateCrop({ y: v })}
+                          theme={theme}
+                        />
                       </>}
-                      <Text style={[styles.sectionLabel, { marginTop: 12 }]}>NUDGE POSITION</Text>
-                      {renderOptionChips([{ id: 'left', label: '← Left' }, { id: 'right', label: 'Right →' }, { id: 'up', label: '↑ Up' }, { id: 'down', label: '↓ Down' }], '', action => {
-                        const current = draft.elementPlacements?.[selectedElement] || { x: 0, y: 0, scale: 1 };
-                        updatePlacement(selectedElement, { x: Math.max(-100, Math.min(100, current.x + (action === 'left' ? -2 : action === 'right' ? 2 : 0))), y: Math.max(-100, Math.min(100, current.y + (action === 'up' ? -2 : action === 'down' ? 2 : 0))) });
-                      })}
-                      <Text style={[styles.sectionLabel, { marginTop: 12 }]}>SIZE · {Math.round((draft.elementPlacements?.[selectedElement]?.scale ?? 1) * 100)}%</Text>
-                      {renderOptionChips([{ id: 'smaller', label: '− Smaller' }, { id: 'larger', label: '+ Larger' }, { id: 'reset', label: 'Reset position & size' }], '', action => {
-                        const current = draft.elementPlacements?.[selectedElement]?.scale ?? 1;
-                        if (action === 'reset') updatePlacement(selectedElement, { x: 0, y: 0, scale: 1 });
-                        else updatePlacement(selectedElement, { scale: Math.max(.5, Math.min(2, current + (action === 'larger' ? .1 : -.1))) });
-                      })}
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, marginBottom: 6 }}>
+                        <Text style={[styles.sectionLabel, { marginBottom: 0 }]}>POSITION &amp; SIZE</Text>
+                        <TouchableOpacity onPress={() => updatePlacement(selectedElement, { x: 0, y: 0, scale: 1 })}>
+                          <Text style={{ color: theme.primary, fontSize: 11.5, fontWeight: '700' }}>Reset</Text>
+                        </TouchableOpacity>
+                      </View>
+                      <RangeSlider
+                        label="Horizontal"
+                        value={draft.elementPlacements?.[selectedElement]?.x ?? 0}
+                        min={-100}
+                        max={100}
+                        step={1}
+                        formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}`}
+                        onChange={(v) => updatePlacement(selectedElement, { x: v })}
+                        theme={theme}
+                      />
+                      <RangeSlider
+                        label="Vertical"
+                        value={draft.elementPlacements?.[selectedElement]?.y ?? 0}
+                        min={-100}
+                        max={100}
+                        step={1}
+                        formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}`}
+                        onChange={(v) => updatePlacement(selectedElement, { y: v })}
+                        theme={theme}
+                      />
+                      <RangeSlider
+                        label="Size"
+                        value={draft.elementPlacements?.[selectedElement]?.scale ?? 1}
+                        min={0.5}
+                        max={2}
+                        step={0.05}
+                        formatValue={(v) => `${Math.round(v * 100)}%`}
+                        onChange={(v) => updatePlacement(selectedElement, { scale: v })}
+                        theme={theme}
+                      />
                     </>}
                     {!draft.templateId && <>
                     <Text style={styles.sectionLabel}>TEXT HORIZONTAL ALIGNMENT</Text>
@@ -1077,9 +1217,7 @@ const createStyles = (theme: ThemeColors, isDark: boolean) =>
     previewLabelText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: theme.textMuted },
     previewName: { color: theme.textSecondary, fontSize: 11, fontWeight: '600', maxWidth: '52%' },
     previewStage: {
-      alignItems: 'center', justifyContent: 'center', padding: 9, marginBottom: 10,
-      backgroundColor: theme.surfaceRaised, borderWidth: 1, borderColor: theme.border,
-      borderRadius: Radius.lg,
+      alignItems: 'center', justifyContent: 'center', padding: 0, marginBottom: 8,
     },
     previewCanvas: { maxWidth: '100%' },
     toolBar: { flexDirection: 'row', gap: 6, padding: 4, backgroundColor: theme.surfaceRaised, borderRadius: Radius.md, marginBottom: 10 },
