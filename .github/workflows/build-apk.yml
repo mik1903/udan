@@ -94,6 +94,7 @@ jobs:
 
       - name: 9. Upload Artifact to GitHub Run
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: Udan-POS-Android-APK
           path: dist-apk/udan-pos.apk
