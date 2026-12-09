@@ -36,7 +36,7 @@ import {
 import { useResponsive } from '../hooks/useResponsive';
 import { confirmPlatformAction, showPlatformAlert } from '../utils/platformAlert';
 import { buildRemoveBgHtml, removeLogoBackgroundWeb } from '../utils/removeLogoBackground';
-import { supabaseData } from '../services/supabaseData';
+import { SupabaseData } from '../services/supabaseData';
 import { SegmentedTabs } from './ui/DesignSystem';
 import { CardTemplatePicker } from './CardTemplatePicker';
 import { businessCards, expressCards } from '../services/businessCardCatalog';
@@ -242,11 +242,15 @@ export function HomeCardModal({
       const saved = await HomeCardService.saveConfig(draft, organization?.id);
       if (organization?.id) {
         const nextDefaults = { ...(organization.featureDefaults || {}), homeCard: saved };
-        await supabaseData.updateOrganization(organization.id, { featureDefaults: nextDefaults });
         if (organization.featureDefaults) {
           organization.featureDefaults.homeCard = saved;
         } else {
           organization.featureDefaults = nextDefaults;
+        }
+        try {
+          await SupabaseData.updateOrganization(organization.id, { featureDefaults: nextDefaults });
+        } catch {
+          // Local save succeeded; ignore transient network errors on remote sync
         }
       }
       if (onSaveConfig) {
@@ -423,7 +427,7 @@ export function HomeCardModal({
                   totalStockValue={totalStockValue}
                   productCount={totalProductsCount}
                   isSharePreview={activeTab === 'share'}
-                  onElementChange={activeTab === 'customize' && editSection === 'position' && dragMode && !!draft.templateId ? (id, x, y) => {
+                  onElementChange={activeTab === 'customize' && !!draft.templateId ? (id, x, y) => {
                     if (!['name', 'tag', 'contact', 'phone', 'email', 'logo'].includes(id)) return;
                     const element = id as CardElementId;
                     setSelectedElement(element);
@@ -633,11 +637,7 @@ export function HomeCardModal({
                 {editSection === 'position' && (
                   <View>
                     {!!draft.templateId && <>
-                      <Text style={styles.sectionLabel}>MOVE &amp; RESIZE CARD ELEMENTS</Text>
-                      <Text style={{ color: theme.textMuted, marginBottom: 10 }}>Turn on dragging, then move text or the logo on the preview. Turn it off to scroll and adjust sizes.</Text>
-                      <TouchableOpacity accessibilityRole="switch" accessibilityState={{ checked: dragMode }} onPress={() => setDragMode(value => !value)} style={{ alignSelf: 'flex-start', borderRadius: 10, borderWidth: 1, borderColor: theme.borderStrong, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10, backgroundColor: dragMode ? theme.primary : theme.surface }}>
-                        <Text style={{ color: dragMode ? theme.primaryText : theme.textPrimary, fontWeight: '700' }}>{dragMode ? 'Done moving' : 'Move elements on card'}</Text>
-                      </TouchableOpacity>
+                      <Text style={styles.sectionLabel}>SELECT ELEMENT</Text>
                       {draft.templateId.startsWith('express-') && <Text style={{ color: theme.textMuted, marginBottom: 10 }}>Imported artwork is a single image; its embedded text cannot be moved separately.</Text>}
                       {renderOptionChips<CardElementId>([
                         { id: 'name', label: 'Name' }, { id: 'tag', label: 'Tagline' },
@@ -925,11 +925,12 @@ export function HomeCardModal({
                     <Text style={[styles.sectionLabel, { marginTop: 14 }]}>BUSINESS DETAILS</Text>
                     <Text style={styles.fieldLabel}>Card Business Name</Text>
                     <TextInput
-                      style={styles.input}
+                      style={[styles.input, { minHeight: 56, textAlignVertical: 'top' }]}
                       value={draft.displayName || ''}
                       onChangeText={(v) => updateField('displayName', v)}
                       placeholder={organization?.name || 'Leave blank to use Store Name'}
                       placeholderTextColor={theme.textSubtle}
+                      multiline
                     />
 
                     <Text style={styles.fieldLabel}>Tagline / Headline</Text>

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Udan",
     "slug": "udan",
-    "version": "1.0.13",
+    "version": "1.0.14",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "udan",
@@ -13,7 +13,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.udan.app",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "deploymentTarget": "15.5",
       "icon": "./assets/icon.png",
       "config": {
@@ -25,7 +25,7 @@
     },
     "android": {
       "package": "com.udan.app",
-      "versionCode": 26,
+      "versionCode": 27,
       "adaptiveIcon": {
         "backgroundColor": "#0B0D13",
         "foregroundImage": "./assets/adaptive-icon.png"

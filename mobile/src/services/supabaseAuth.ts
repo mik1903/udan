@@ -37,9 +37,23 @@ export interface TeamMember {
  * Strips any legacy base64 image or teamMembers claims from Auth user_metadata so JWT tokens stay compact.
  */
 function scrubLegacyImageMetadata(metadata: Record<string, any>) {
-  if (metadata?.orgImage || metadata?.profileImage || metadata?.avatarUrl || metadata?.teamMembers) {
+  if (
+    metadata?.orgImage ||
+    metadata?.profileImage ||
+    metadata?.avatarUrl ||
+    metadata?.teamMembers ||
+    metadata?.orgFeatureDefaults
+  ) {
     supabase.auth
-      .updateUser({ data: { orgImage: null, profileImage: null, avatarUrl: null, teamMembers: null } })
+      .updateUser({
+        data: {
+          orgImage: null,
+          profileImage: null,
+          avatarUrl: null,
+          teamMembers: null,
+          orgFeatureDefaults: null,
+        },
+      })
       .catch(() => {});
   }
 }

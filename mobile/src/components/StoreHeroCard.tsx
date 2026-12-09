@@ -111,7 +111,7 @@ export function StoreHeroCard({
         >
           <Text
             style={[styles.logoText, { color: resolved.theme.pillText }]}
-            numberOfLines={1}
+            numberOfLines={3}
             ellipsizeMode="tail"
           >
             {resolved.businessName}
@@ -210,7 +210,7 @@ export function StoreHeroCard({
                   textAlign,
                 },
               ]}
-              numberOfLines={1}
+              numberOfLines={3}
             >
               {resolved.businessName}
             </Text>
